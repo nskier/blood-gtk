@@ -1725,3 +1725,85 @@ test "flat_path_inline_lengths_toolbar_and_abort_idempotency" {
         assert TestControl.counters().live_widgets == 0u64
     }
 }
+
+// ============================================================================
+// Ergonomic Sugar Layer (`sugar.blood`) Headless Tests
+// ============================================================================
+
+@derive(Eq, Show)
+priv enum SugarMsg {
+    Inc
+    Dec
+    Toggle { on: bool }
+    SetName { text: str }
+}
+
+priv struct SugarState {
+    count: i64 = 0i64
+    enabled: bool = false
+    name: str = "Ada"
+}
+
+priv fn draw_sugar_app(s: SugarState, mut v: View<SugarMsg>) {
+    v.page("Mini Counter", "Zero-key HIG sugar") { mut v =>
+        v.title1("${s.count}")
+        v.caption("Hello ${s.name}")
+        v.center_row(8i32) { mut v =>
+            v.pill("-1", SugarMsg.Dec)
+            v.primary_pill("+1", SugarMsg.Inc)
+        }
+        v.section("Options", "") { mut v =>
+            v.toggle_row("Active", "Toggle state", s.enabled, { b => SugarMsg.Toggle { on: b } })
+            v.text_row("Name", s.name, { t => SugarMsg.SetName { text: t.clone() } })
+            v.kv_row("Status", "Computed", if s.enabled { "ON" } else { "OFF" })
+        }
+    }
+}
+
+priv fn on_sugar_app(mut s: SugarState, move msg: SugarMsg, mut _cmds: Cmds<SugarMsg>) {
+    match move msg {
+        .Inc => s.count += 1i64
+        .Dec => s.count -= 1i64
+        .Toggle { on } => s.enabled = on
+        .SetName { text } => s.name = move text
+    }
+}
+
+test "sugar_auto_keys_and_hig_helpers" {
+    provide { TestBackend } {
+        let app = TestRunner.open<SugarState, SugarMsg>(RunConfig { title: "Sugar" }, SugarState {})?
+
+        let s0 = app.render(draw_sugar_app)?
+        assert s0.widgets_created > 8u64
+
+        // Steady frame must emit 0 mutations (deterministic auto-keys!)
+        let s_idle = app.render(draw_sugar_app)?
+        assert s_idle.prop_mutations == 0u64
+        assert s_idle.widgets_created == 0u64
+        assert s_idle.widgets_removed == 0u64
+
+        // Verify deterministic auto-keyed widgets, CSS classes, and full event round-trip
+        let w_title = require_widget("t1#0")?
+        assert w_title.text == "0"
+        assert w_title.css_classes.contains("title-1")
+
+        let w_inc = require_widget("btn#1")?
+        assert w_inc.text == "+1"
+        assert w_inc.css_classes.contains("pill")
+        assert w_inc.css_classes.contains("suggested-action")
+
+        assert TestControl.push_click("btn#1")
+        assert TestControl.push_toggle("sw#0", true)
+        assert TestControl.push_text("en#1", "Grace")
+        let handled = app.pump(draw_sugar_app, on_sugar_app)?
+        assert handled == 3u64
+        assert app.state.count == 1i64
+        assert app.state.enabled
+        assert app.state.name == "Grace"
+        assert require_widget("t1#0")?.text == "1"
+        assert require_widget("cap#1")?.text == "Hello Grace"
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}

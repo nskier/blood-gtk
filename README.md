@@ -34,34 +34,23 @@ Blood's built-in `pkg/ui` shines for custom GPU-rendered UIs (especially macOS/M
 
 ---
 
-## 30-Line Declarative App (`adw.app`)
+## 24-Line Declarative App (`adw.app`)
 
-No `Rc<RefCell<...>>`, no `glib::clone!`, no `std.Unsafe`, no manual `g_object_unref`:
+No manual widget keys, no `Rc<RefCell<...>>`, no `glib::clone!`, no `std.Unsafe`, no manual `g_object_unref`:
 
 ```blood
 namespace counter
 
-@derive(Copy, Eq, Show) pub enum Msg { Inc, Dec, Reset }
+@derive(Copy, Eq) pub enum Msg { Inc, Dec, Reset }
 @derive(Copy) pub struct State { count: i64 = 0i64 }
 
 fn draw(s: State, mut v: adw.app.View<Msg>) {
-    v.toolbar_view("root", "Blood Counter", "GTK4 + Libadwaita") { mut v =>
-        v.clamp("clamp", 420i32) { mut v =>
-            v.vbox("body", 16i32) { mut v =>
-                v.label("count", "${s.count}")
-                v.css("title-1")
-                v.hbox("actions", 10i32) { mut v =>
-                    v.button("dec", "−1", Msg.Dec)
-                    v.css("pill")
-                    v.button("inc", "+1", Msg.Inc)
-                    v.css("pill")
-                    v.css("suggested-action")
-                    v.button("reset", "Reset", Msg.Reset)
-                    v.css("pill")
-                }
-                v.align(.Center, .Center)
-            }
-            v.margin_all(24i32)
+    v.page("Blood Counter", "GTK4 + Libadwaita") { mut v =>
+        v.title1("${s.count}")
+        v.center_row(10i32) { mut v =>
+            v.pill("−1", Msg.Dec)
+            v.primary_pill("+1", Msg.Inc)
+            v.pill("Reset", Msg.Reset)
         }
     }
 }
@@ -74,10 +63,9 @@ fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
     }
 }
 
-pub fn main() -> u8 {
-    let cfg = adw.app.RunConfig { title: "Blood Counter", width: 440i32, height: 340i32 }
-    provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys, adw.app.LiveBackend } {
-        try { adw.app.run(cfg, State {}, draw, on)? } catch { _ => 1u8 }
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } {
+        adw.app.launch("Blood Counter", State {}, draw, on)
     }
 }
 ```

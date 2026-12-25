@@ -442,6 +442,7 @@ priv struct ScopeGuard {
     prev_last_child: u32
     prev_key_hash: u64
     prev_slot: ChildSlot
+    prev_child_ord: u32
 }
 
 /// Declarative UI builder passed by mutable borrow into an app's `draw(state, mut v)`.
@@ -452,6 +453,7 @@ pub struct View<Msg: Discard> {
     priv cur_key_hash: u64 = ROOT_KEY_HASH
     priv cur_slot: ChildSlot = .Main
     priv last_node: u32 = NO_NODE
+    priv cur_child_ord: u32 = 0u32
 }
 
 /// Begin a new frame targeting `decl`.
@@ -464,6 +466,7 @@ pub fn View.begin<Msg>(move decl: Decl<Msg>) -> View<Msg> {
         cur_key_hash: ROOT_KEY_HASH,
         cur_slot: .Main,
         last_node: NO_NODE,
+        cur_child_ord: 0u32,
     }
 }
 
@@ -483,6 +486,7 @@ pub fn View.reset<Msg>(mut v: View<Msg>) {
     v.cur_key_hash = ROOT_KEY_HASH
     v.cur_slot = .Main
     v.last_node = NO_NODE
+    v.cur_child_ord = 0u32
 }
 
 /// Reset cursor state for an inline event probe on a retained `View<Msg>`.
@@ -494,6 +498,7 @@ pub fn View.begin_probe<Msg>(mut v: View<Msg>, ev: gobject.RawEvent, text: str, 
     v.cur_key_hash = ROOT_KEY_HASH
     v.cur_slot = .Main
     v.last_node = NO_NODE
+    v.cur_child_ord = 0u32
 }
 
 /// Finish an inline event probe on a retained `View<Msg>`.
@@ -731,18 +736,21 @@ priv fn View.open_scope<Msg>(
     let prev_parent = v.cur_parent
     let prev_key_hash = v.cur_key_hash
     let prev_slot = v.cur_slot
+    let prev_child_ord = v.cur_child_ord
     if v.decl.probing {
         v.cur_key_hash = mix_key_hash(prev_key_hash, key)
         if kind != .Memo {
             v.cur_slot = .Main
         }
         v.last_node = NO_NODE
+        v.cur_child_ord = 0u32
         return ScopeGuard {
             node_idx: NO_NODE,
             prev_parent,
             prev_last_child: v.cur_last_child,
             prev_key_hash,
             prev_slot,
+            prev_child_ord,
         }
     }
     let idx = v.push_node(
@@ -752,6 +760,7 @@ priv fn View.open_scope<Msg>(
     v.cur_parent = idx
     v.cur_last_child = NO_NODE
     v.cur_key_hash = v.decl.nodes[idx.to_u64()].key_hash
+    v.cur_child_ord = 0u32
     if kind != .Memo {
         v.cur_slot = .Main
     }
@@ -761,6 +770,7 @@ priv fn View.open_scope<Msg>(
         prev_last_child: idx,
         prev_key_hash,
         prev_slot,
+        prev_child_ord,
     }
 }
 
@@ -771,6 +781,7 @@ priv fn View.close_scope<Msg>(mut v: View<Msg>, g: ScopeGuard) {
     v.cur_key_hash = g.prev_key_hash
     v.cur_slot = g.prev_slot
     v.last_node = g.node_idx
+    v.cur_child_ord = g.prev_child_ord
 }
 
 /// Fast zero-`DeclExtra` scope opener for `VBox`, `HBox`, `Scroll`, `Clamp`.
@@ -786,17 +797,20 @@ priv fn View.open_fast_scope<Msg>(
     let prev_parent = v.cur_parent
     let prev_key_hash = v.cur_key_hash
     let prev_slot = v.cur_slot
+    let prev_child_ord = v.cur_child_ord
     let kh = mix_key_hash(prev_key_hash, key)
     if v.decl.probing {
         v.cur_key_hash = kh
         v.cur_slot = .Main
         v.last_node = NO_NODE
+        v.cur_child_ord = 0u32
         return ScopeGuard {
             node_idx: NO_NODE,
             prev_parent,
             prev_last_child: v.cur_last_child,
             prev_key_hash,
             prev_slot,
+            prev_child_ord,
         }
     }
     let idx_u64 = v.decl.nodes.len()
@@ -829,12 +843,14 @@ priv fn View.open_fast_scope<Msg>(
     v.cur_last_child = NO_NODE
     v.cur_key_hash = kh
     v.cur_slot = .Main
+    v.cur_child_ord = 0u32
     ScopeGuard {
         node_idx: idx,
         prev_parent,
         prev_last_child: idx,
         prev_key_hash,
         prev_slot,
+        prev_child_ord,
     }
 }
 
@@ -850,17 +866,20 @@ priv fn View.open_toolbar_scope<Msg>(
     let prev_parent = v.cur_parent
     let prev_key_hash = v.cur_key_hash
     let prev_slot = v.cur_slot
+    let prev_child_ord = v.cur_child_ord
     let kh = mix_key_hash(prev_key_hash, key)
     if v.decl.probing {
         v.cur_key_hash = kh
         v.cur_slot = .Main
         v.last_node = NO_NODE
+        v.cur_child_ord = 0u32
         return ScopeGuard {
             node_idx: NO_NODE,
             prev_parent,
             prev_last_child: v.cur_last_child,
             prev_key_hash,
             prev_slot,
+            prev_child_ord,
         }
     }
     let idx_u64 = v.decl.nodes.len()
@@ -909,12 +928,14 @@ priv fn View.open_toolbar_scope<Msg>(
     v.cur_last_child = NO_NODE
     v.cur_key_hash = kh
     v.cur_slot = .Main
+    v.cur_child_ord = 0u32
     ScopeGuard {
         node_idx: idx,
         prev_parent,
         prev_last_child: idx,
         prev_key_hash,
         prev_slot,
+        prev_child_ord,
     }
 }
 
@@ -927,6 +948,27 @@ pub fn View.vbox<Msg>(mut v: View<Msg>, key: str, spacing: i32, body: (mut View<
     let g = v.open_fast_scope(.VBox, key, spacing, false)
     defer v.close_scope(g)
     body(mut v)
+}
+
+/// Standard Libadwaita page (`AdwToolbarView` + centered `AdwClamp(max_width)` + `VBox(16)` w/ 24px margins).
+pub fn View.page_with<Msg>(
+    mut v: View<Msg>,
+    title: str,
+    subtitle: str,
+    max_width: i32,
+    body: (mut View<Msg>) -> (),
+) {
+    let k_tv = v.next_key()
+    let g_tv = v.open_toolbar_scope(k_tv, title, subtitle)
+    defer v.close_scope(g_tv)
+
+    let k_cl = v.next_key()
+    let g_cl = v.open_fast_scope(.Clamp, k_cl, max_width, false)
+    defer v.close_scope(g_cl)
+
+    let k_bx = v.next_key()
+    v.vbox(k_bx, 16i32, body)
+    v.margin_all(24i32)
 }
 
 /// Horizontal `GtkBox` container with `spacing` pixels between children.

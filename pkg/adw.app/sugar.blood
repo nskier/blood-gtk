@@ -1,0 +1,259 @@
+/// Ergonomic zero-key GNOME HIG helpers for `adw.app.View<Msg>`.
+///
+/// Strictly additive on top of the keyed `View<Msg>` API:
+/// - Static layouts need zero manual string keys (`v.page`, `v.col`, `v.row`, `v.pill`, `v.toggle_row`, ...).
+/// - Positional auto-keys (`#0`, `#1`, ...) are scoped per container, deterministic across normal
+///   rendering, `v.memo` skips, and inline event probing, with zero heap allocation for `0..31`.
+/// - For dynamic/reordered lists, keep using explicit keyed methods (`v.label(key, ...)`, etc.).
+/// - Unused helpers are 100% dead-code-stripped by LLVM LTO (zero binary or runtime overhead).
+namespace adw.app
+
+priv fn auto_key_str(ord: u32) -> str {
+    match ord {
+        0u32 => "#0"
+        1u32 => "#1"
+        2u32 => "#2"
+        3u32 => "#3"
+        4u32 => "#4"
+        5u32 => "#5"
+        6u32 => "#6"
+        7u32 => "#7"
+        8u32 => "#8"
+        9u32 => "#9"
+        10u32 => "#10"
+        11u32 => "#11"
+        12u32 => "#12"
+        13u32 => "#13"
+        14u32 => "#14"
+        15u32 => "#15"
+        16u32 => "#16"
+        17u32 => "#17"
+        18u32 => "#18"
+        19u32 => "#19"
+        20u32 => "#20"
+        21u32 => "#21"
+        22u32 => "#22"
+        23u32 => "#23"
+        24u32 => "#24"
+        25u32 => "#25"
+        26u32 => "#26"
+        27u32 => "#27"
+        28u32 => "#28"
+        29u32 => "#29"
+        30u32 => "#30"
+        31u32 => "#31"
+        _ => "#${ord}"
+    }
+}
+
+/// Allocate the next deterministic positional key inside the current container scope.
+@overflow(wrap)
+pub fn View.next_key<Msg>(mut v: View<Msg>) -> str {
+    let ord = v.cur_child_ord
+    v.cur_child_ord = ord + 1u32
+    auto_key_str(ord)
+}
+
+/// Allocate a tagged deterministic positional key (e.g. `"btn#0"`, `"sw#1"`).
+@overflow(wrap)
+priv fn View.next_tagged_key<Msg>(mut v: View<Msg>, prefix: str) -> str {
+    let ord = v.cur_child_ord
+    v.cur_child_ord = ord + 1u32
+    "${prefix}#${ord}"
+}
+
+// ============================================================================
+// Auto-Keyed GNOME HIG Page & Layout Containers
+// ============================================================================
+
+/// Standard Libadwaita page (`AdwToolbarView` + `AdwClamp(560)` + `VBox(16)` w/ 24px margins).
+pub fn View.page<Msg>(
+    mut v: View<Msg>,
+    title: str,
+    subtitle: str,
+    body: (mut View<Msg>) -> (),
+) {
+    v.page_with(title, subtitle, 560i32, body)
+}
+
+/// Auto-keyed vertical `GtkBox` container with `spacing` px between children.
+pub fn View.col<Msg>(mut v: View<Msg>, spacing: i32, body: (mut View<Msg>) -> ()) {
+    let k = v.next_tagged_key("col")
+    v.vbox(k, spacing, body)
+}
+
+/// Auto-keyed horizontal `GtkBox` container with `spacing` px between children.
+pub fn View.row<Msg>(mut v: View<Msg>, spacing: i32, body: (mut View<Msg>) -> ()) {
+    let k = v.next_tagged_key("row")
+    v.hbox(k, spacing, body)
+}
+
+/// Auto-keyed horizontally centered `GtkBox` row (ideal for action pill groups).
+pub fn View.center_row<Msg>(mut v: View<Msg>, spacing: i32, body: (mut View<Msg>) -> ()) {
+    let k = v.next_tagged_key("crow")
+    v.hbox(k, spacing, body)
+    v.align(.Center, .Center)
+}
+
+/// Auto-keyed `AdwPreferencesGroup` section with title and optional description.
+pub fn View.section<Msg>(
+    mut v: View<Msg>,
+    title: str,
+    desc: str,
+    body: (mut View<Msg>) -> (),
+) {
+    let k = v.next_tagged_key("sec")
+    v.prefs_group(k, title, desc, body)
+}
+
+/// Auto-keyed `GtkScrolledWindow`.
+pub fn View.scrollable<Msg>(mut v: View<Msg>, body: (mut View<Msg>) -> ()) {
+    let k = v.next_tagged_key("scroll")
+    v.scroll(k, body)
+}
+
+/// Auto-keyed Libadwaita `boxed-list` card (`GtkListBox` with `.None` selection).
+pub fn View.card<Msg>(mut v: View<Msg>, body: (mut View<Msg>) -> ()) {
+    let k = v.next_tagged_key("card")
+    v.listbox_static(k, .None, body)
+    v.css("boxed-list")
+}
+
+// ============================================================================
+// Auto-Keyed GNOME HIG Typography
+// ============================================================================
+
+/// Auto-keyed plain `GtkLabel`.
+pub fn View.text<Msg>(mut v: View<Msg>, content: str) {
+    let k = v.next_tagged_key("lbl")
+    v.label(k, content)
+}
+
+/// Auto-keyed GNOME HIG `title-1` display label.
+pub fn View.title1<Msg>(mut v: View<Msg>, content: str) {
+    let k = v.next_tagged_key("t1")
+    v.label(k, content)
+    v.css("title-1")
+}
+
+/// Auto-keyed GNOME HIG `title-2` section heading.
+pub fn View.title2<Msg>(mut v: View<Msg>, content: str) {
+    let k = v.next_tagged_key("t2")
+    v.label(k, content)
+    v.css("title-2")
+}
+
+/// Auto-keyed GNOME HIG `heading` label.
+pub fn View.heading<Msg>(mut v: View<Msg>, content: str) {
+    let k = v.next_tagged_key("hd")
+    v.label(k, content)
+    v.css("heading")
+}
+
+/// Auto-keyed GNOME HIG muted `caption` label (wraps automatically).
+pub fn View.caption<Msg>(mut v: View<Msg>, content: str) {
+    let k = v.next_tagged_key("cap")
+    v.label(k, content)
+    v.css("dim-label")
+    v.css("caption")
+    v.wrap(true)
+}
+
+// ============================================================================
+// Auto-Keyed Buttons & Interactive Libadwaita Rows
+// ============================================================================
+
+/// Auto-keyed standard `GtkButton`.
+pub fn View.btn<Msg>(mut v: View<Msg>, label: str, move on_click: Msg) {
+    let k = v.next_tagged_key("btn")
+    v.button(k, label, move on_click)
+}
+
+/// Auto-keyed GNOME HIG `.pill` button.
+pub fn View.pill<Msg>(mut v: View<Msg>, label: str, move on_click: Msg) {
+    let k = v.next_tagged_key("btn")
+    v.button(k, label, move on_click)
+    v.css("pill")
+}
+
+/// Auto-keyed GNOME HIG primary `.pill` + `.suggested-action` button.
+pub fn View.primary_pill<Msg>(mut v: View<Msg>, label: str, move on_click: Msg) {
+    let k = v.next_tagged_key("btn")
+    v.button(k, label, move on_click)
+    v.css("pill")
+    v.css("suggested-action")
+}
+
+/// Auto-keyed GNOME HIG destructive `.pill` + `.destructive-action` button.
+pub fn View.danger_pill<Msg>(mut v: View<Msg>, label: str, move on_click: Msg) {
+    let k = v.next_tagged_key("btn")
+    v.button(k, label, move on_click)
+    v.css("pill")
+    v.css("destructive-action")
+}
+
+/// Auto-keyed flat icon button with tooltip.
+pub fn View.icon_btn<Msg>(mut v: View<Msg>, icon: str, tooltip: str, move on_click: Msg) {
+    let k = v.next_tagged_key("ibtn")
+    v.icon_button(k, icon, tooltip, move on_click)
+}
+
+/// Auto-keyed `AdwSwitchRow` inside a `section` / `prefs_group`.
+pub fn View.toggle_row<Msg: std.Storable>(
+    mut v: View<Msg>,
+    title: str,
+    subtitle: str,
+    active: bool,
+    on_toggle: (bool) -> Msg,
+) {
+    let k = v.next_tagged_key("sw")
+    v.switch_row(k, title, subtitle, active, on_toggle)
+}
+
+/// Auto-keyed `AdwEntryRow` inside a `section` / `prefs_group`.
+pub fn View.text_row<Msg: std.Storable>(
+    mut v: View<Msg>,
+    title: str,
+    text: str,
+    on_change: (str) -> Msg,
+) {
+    let k = v.next_tagged_key("en")
+    v.entry_row(k, title, text, on_change)
+}
+
+/// Auto-keyed clickable `AdwActionRow`.
+pub fn View.action<Msg>(mut v: View<Msg>, title: str, subtitle: str, move on_activate: Msg) {
+    let k = v.next_tagged_key("act")
+    v.action_row(k, title, subtitle, move on_activate)
+}
+
+/// Auto-keyed read-only key/value `AdwActionRow`.
+pub fn View.kv_row<Msg>(mut v: View<Msg>, title: str, subtitle: str, value: str) {
+    let k = v.next_tagged_key("kv")
+    v.info_row(k, title, subtitle, value)
+}
+
+/// Auto-keyed flexible spacer (`GtkBox` expanding in both axes).
+pub fn View.spacer<Msg>(mut v: View<Msg>) {
+    let k = v.next_tagged_key("sp")
+    v.vbox(k, 0i32) { _ => {} }
+    v.expand(true, true)
+}
+
+// ============================================================================
+// Modifier Shorthands
+// ============================================================================
+
+/// Attach multiple CSS classes to the last declared widget in one call.
+pub fn View.css_all<Msg>(mut v: View<Msg>, classes: [str]) {
+    let i: u64 = 0u64
+    while i < classes.len() {
+        v.css(classes[i])
+        i += 1u64
+    }
+}
+
+/// Shorthand for `v.margin_all(px)`.
+pub fn View.pad<Msg>(mut v: View<Msg>, px: i32) {
+    v.margin_all(px)
+}

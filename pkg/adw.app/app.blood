@@ -446,3 +446,33 @@ pub fn run<S, Msg: std.Storable + std.Clone>(
 
     0u8
 }
+
+/// One-line live launcher with full `RunConfig` — wires `LiveBackend` automatically and
+/// reports any startup error cleanly to stderr.
+pub fn launch_with<S, Msg: std.Storable + std.Clone>(
+    config: RunConfig,
+    move state: S,
+    draw: (S, mut View<Msg>) -> (),
+    on: (mut S, move Msg, mut Cmds<Msg>) -> (),
+) -> u8 needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys, std.sys.Stdio } {
+    provide { LiveBackend } {
+        try {
+            run(config, move state, draw, on)?
+        } catch {
+            e => {
+                std.sys.Stdio.eprintln("adw.app error: $e")
+                1u8
+            }
+        }
+    }
+}
+
+/// Minimal one-line live launcher for standard desktop apps (`800x600`, resizable, system theme).
+pub fn launch<S, Msg: std.Storable + std.Clone>(
+    title: str,
+    move state: S,
+    draw: (S, mut View<Msg>) -> (),
+    on: (mut S, move Msg, mut Cmds<Msg>) -> (),
+) -> u8 needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys, std.sys.Stdio } {
+    launch_with(RunConfig { title: title.clone() }, move state, draw, on)
+}
