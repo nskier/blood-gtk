@@ -16,6 +16,9 @@ pub enum Cmd<Msg> {
         on_confirm: Msg
     }
     SetColorScheme { scheme: adw.ColorScheme }
+    OpenFile { tag: str, title: str }
+    SaveFile { tag: str, title: str, initial_name: str }
+    SelectFolder { tag: str, title: str }
     Quit
 }
 
@@ -82,6 +85,25 @@ pub fn Cmds.alert<Msg>(
 /// Switch Libadwaita's `AdwStyleManager` color scheme live (light/dark/system).
 pub fn Cmds.set_color_scheme<Msg>(mut c: Cmds<Msg>, scheme: adw.ColorScheme) {
     c.items.push(.SetColorScheme { scheme })
+}
+
+/// Present an async native `GtkFileDialog` to open a file; result routes to `v.on_file(tag, ...)`.
+pub fn Cmds.open_file<Msg>(mut c: Cmds<Msg>, tag: str, title: str) {
+    c.items.push(.OpenFile { tag: tag.clone(), title: title.clone() })
+}
+
+/// Present an async native `GtkFileDialog` to save a file; result routes to `v.on_file(tag, ...)`.
+pub fn Cmds.save_file<Msg>(mut c: Cmds<Msg>, tag: str, title: str, initial_name: str) {
+    c.items.push(.SaveFile {
+        tag: tag.clone(),
+        title: title.clone(),
+        initial_name: initial_name.clone(),
+    })
+}
+
+/// Present an async native `GtkFileDialog` to select a folder; result routes to `v.on_file(tag, ...)`.
+pub fn Cmds.select_folder<Msg>(mut c: Cmds<Msg>, tag: str, title: str) {
+    c.items.push(.SelectFolder { tag: tag.clone(), title: title.clone() })
 }
 
 /// Close the window and exit the application cleanly.

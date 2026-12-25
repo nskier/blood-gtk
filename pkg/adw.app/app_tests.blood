@@ -662,3 +662,468 @@ test "warm_reconcile_zero_alloc_memo_and_fast_single_prop_diff" {
         assert TestControl.counters().live_widgets == 0u64
     }
 }
+
+// ============================================================================
+// Test 7: Async File Dialogs (Open / Save / SelectFolder, Chosen + Cancelled)
+// ============================================================================
+
+@derive(Eq, Show)
+enum FileMsg {
+    AskOpen
+    AskSave
+    AskFolder
+    Opened { path: Option<str> }
+    Saved { path: Option<str> }
+    FolderPicked { path: Option<str> }
+}
+
+struct FileState {
+    opened_path: str = ""
+    saved_path: str = ""
+    folder_path: str = ""
+    cancelled: u64 = 0u64
+    memo_rev: u64 = 1u64
+}
+
+fn draw_file_app(s: FileState, mut v: View<FileMsg>) {
+    v.on_file("open_doc", { opt => .Opened { path: opt.clone() } })
+    v.on_file("save_doc", { opt => .Saved { path: opt.clone() } })
+    v.vbox("file_root", 8i32) { mut v =>
+        v.button("btn_open", "Open", .AskOpen)
+        v.button("btn_save", "Save", .AskSave)
+        v.button("btn_folder", "Folder", .AskFolder)
+        v.memo("folder_memo", s.memo_rev) { mut v =>
+            v.on_file("pick_folder", { opt => .FolderPicked { path: opt.clone() } })
+            v.label("folder_lbl", s.folder_path)
+        }
+    }
+}
+
+fn on_file_app(mut s: FileState, move msg: FileMsg, mut cmds: Cmds<FileMsg>) {
+    match msg {
+        .AskOpen => cmds.open_file("open_doc", "Open Document")
+        .AskSave => cmds.save_file("save_doc", "Save Document", "notes.md")
+        .AskFolder => cmds.select_folder("pick_folder", "Select Workspace")
+        .Opened { path } => {
+            match path {
+                .Some(p) => s.opened_path = p.clone()
+                .None => s.cancelled += 1u64
+            }
+        }
+        .Saved { path } => {
+            match path {
+                .Some(p) => s.saved_path = p.clone()
+                .None => s.cancelled += 1u64
+            }
+        }
+        .FolderPicked { path } => {
+            match path {
+                .Some(p) => {
+                    s.folder_path = p.clone()
+                    s.memo_rev += 1u64
+                }
+                .None => s.cancelled += 1u64
+            }
+        }
+    }
+}
+
+test "async_file_dialogs_open_save_folder_chosen_and_cancelled" {
+    provide { TestBackend } {
+        let app = TestRunner.open<FileState, FileMsg>(RunConfig { title: "Files" }, FileState {})?
+        let _ = app.render(draw_file_app)?
+
+        // 1. open_file -> chosen
+        assert TestControl.push_click("btn_open")
+        assert app.pump(draw_file_app, on_file_app)? == 1u64
+        let dlgs1 = TestControl.file_dialogs()
+        assert dlgs1.len() == 1u64
+        assert dlgs1[0u64].tag == "open_doc"
+        assert dlgs1[0u64].mode == .Open
+        assert dlgs1[0u64].title == "Open Document"
+        assert TestControl.push_file_chosen("open_doc", .Some("/tmp/readme.md"))
+        assert !TestControl.push_file_chosen("open_doc", .Some("/tmp/dup.md"))
+        assert app.pump(draw_file_app, on_file_app)? == 1u64
+        assert app.state.opened_path == "/tmp/readme.md"
+        assert app.state.cancelled == 0u64
+
+        // 2. save_file -> cancelled (.None)
+        assert TestControl.push_click("btn_save")
+        assert app.pump(draw_file_app, on_file_app)? == 1u64
+        let dlgs2 = TestControl.file_dialogs()
+        assert dlgs2.len() == 2u64
+        assert dlgs2[1u64].tag == "save_doc"
+        assert dlgs2[1u64].mode == .Save
+        assert dlgs2[1u64].initial_name == "notes.md"
+        assert TestControl.push_file_chosen("save_doc", .None)
+        assert app.pump(draw_file_app, on_file_app)? == 1u64
+        assert app.state.saved_path == ""
+        assert app.state.cancelled == 1u64
+
+        // 3. select_folder -> chosen (handler declared inside `v.memo`!)
+        assert TestControl.push_click("btn_folder")
+        assert app.pump(draw_file_app, on_file_app)? == 1u64
+        let dlgs3 = TestControl.file_dialogs()
+        assert dlgs3.len() == 3u64
+        assert dlgs3[2u64].mode == .SelectFolder
+        assert TestControl.push_file_chosen("pick_folder", .Some("/home/nick/workspace"))
+        assert app.pump(draw_file_app, on_file_app)? == 1u64
+        assert app.state.folder_path == "/home/nick/workspace"
+        assert must_widget("folder_lbl")?.text == "/home/nick/workspace"
+
+        // Unknown tag returns false
+        assert !TestControl.push_file_chosen("nonexistent", .None)
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+// ============================================================================
+// Test 8: App Menus (`menu_button`) & Global Keyboard Shortcuts (`shortcut`)
+// ============================================================================
+
+@derive(Eq, Show)
+enum MenuMsg {
+    MenuAct { name: str }
+    FocusSearch
+    ToggleDark
+}
+
+struct MenuState {
+    last_menu: str = ""
+    search_hits: u64 = 0u64
+    dark: bool = false
+    alt_menu: bool = false
+    enable_search_shortcut: bool = true
+}
+
+fn draw_menu_app(s: MenuState, mut v: View<MenuMsg>) {
+    if s.enable_search_shortcut {
+        v.shortcut("find", "<Control>f", .FocusSearch)
+    }
+    v.shortcut("toggle_dark", "<Control>d", .ToggleDark)
+
+    v.toolbar_view("menu_tv", "Menus", "Shortcuts") { mut v =>
+        v.header_end { mut v =>
+            let items: Vec<MenuItem> = if s.alt_menu {
+                [
+                    MenuItem { label: "Preferences", action: "prefs", accel: "<Control>comma" },
+                    MenuItem { label: "Help", action: "help", accel: "F1" },
+                ]
+            } else {
+                [
+                    MenuItem { label: "Preferences", action: "prefs", accel: "<Control>comma" },
+                    MenuItem { label: "About", action: "about" },
+                    MenuItem { label: "Quit", action: "quit", accel: "<Control>q" },
+                ]
+            }
+            v.menu_button("primary_menu", "open-menu-symbolic", "Main Menu", items.view_of(), { act =>
+                .MenuAct { name: act.clone() }
+            })
+        }
+        v.label("menu_status", "Last: ${s.last_menu}")
+    }
+}
+
+fn on_menu_app(mut s: MenuState, move msg: MenuMsg, mut _cmds: Cmds<MenuMsg>) {
+    match msg {
+        .MenuAct { name } => s.last_menu = name.clone()
+        .FocusSearch => s.search_hits += 1u64
+        .ToggleDark => s.dark = !s.dark
+    }
+}
+
+test "menu_button_and_global_shortcuts" {
+    provide { TestBackend } {
+        let app = TestRunner.open<MenuState, MenuMsg>(RunConfig { title: "Menus" }, MenuState {})?
+        let _ = app.render(draw_menu_app)?
+
+        let mb = must_widget("primary_menu")?
+        assert mb.kind == .MenuButton
+        assert mb.icon == "open-menu-symbolic"
+        assert mb.tooltip == "Main Menu"
+        assert mb.menu_items.len() == 3u64
+
+        // Shortcuts include both `v.shortcut(...)` and menu items with non-empty accel
+        let scs = TestControl.shortcuts()
+        assert scs.len() == 4u64
+
+        // Identical redraw -> ZERO mutations!
+        TestControl.reset_counters()
+        let warm = app.render(draw_menu_app)?
+        assert warm.prop_mutations == 0u64
+
+        // Trigger menu item actions (with and without "app." prefix) and global shortcuts
+        assert TestControl.push_menu_action("prefs")
+        assert app.pump(draw_menu_app, on_menu_app)? == 1u64
+        assert app.state.last_menu == "prefs"
+
+        assert TestControl.push_menu_action("app.about")
+        assert app.pump(draw_menu_app, on_menu_app)? == 1u64
+        assert app.state.last_menu == "about"
+
+        assert TestControl.push_menu_action("find")
+        assert TestControl.push_menu_action("toggle_dark")
+        assert app.pump(draw_menu_app, on_menu_app)? == 2u64
+        assert app.state.search_hits == 1u64
+        assert app.state.dark
+        assert !TestControl.push_menu_action("unknown_action")
+
+        // Dynamically swap menu items & remove "find" shortcut
+        app.state.alt_menu = true
+        app.state.enable_search_shortcut = false
+        let _ = app.render(draw_menu_app)?
+        assert !TestControl.push_menu_action("about")
+        assert !TestControl.push_menu_action("find")
+        assert TestControl.push_menu_action("help")
+        assert app.pump(draw_menu_app, on_menu_app)? == 1u64
+        assert app.state.last_menu == "help"
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+        assert TestControl.shortcuts().is_empty()
+    }
+}
+
+// ============================================================================
+// Test 9: Background Async Task Wakeup Bridge (`on_wake` + `push_wake`)
+// ============================================================================
+
+@derive(Copy, Eq, Show)
+enum WakeMsg {
+    ZeroTag { val: i64 }
+    Progress { pct: i64 }
+}
+
+@derive(Copy)
+struct WakeState {
+    zero_val: i64 = 0i64
+    progress: i64 = 0i64
+    memo_rev: u64 = 1u64
+}
+
+fn draw_wake_app(s: WakeState, mut v: View<WakeMsg>) {
+    v.on_wake(0u32, { p => .ZeroTag { val: p } })
+    v.vbox("wake_root", 8i32) { mut v =>
+        v.label("wake_lbl", "${s.zero_val}:${s.progress}")
+        v.memo("wake_memo", s.memo_rev) { mut v =>
+            v.on_wake(42u32, { p => .Progress { pct: p } })
+            v.progress_bar("wake_bar", s.progress.to_f64() / 100.0, "Loading")
+        }
+    }
+}
+
+fn on_wake_app(mut s: WakeState, move msg: WakeMsg, mut _cmds: Cmds<WakeMsg>) {
+    match msg {
+        .ZeroTag { val } => s.zero_val = val
+        .Progress { pct } => {
+            s.progress = pct
+            s.memo_rev += 1u64
+        }
+    }
+}
+
+test "background_wake_bridge_routes_tags_including_zero_and_memo" {
+    provide { TestBackend } {
+        let app = TestRunner.open<WakeState, WakeMsg>(RunConfig { title: "Wake" }, WakeState {})?
+        let _ = app.render(draw_wake_app)?
+
+        TestControl.push_wake(0u32, -99i64)
+        TestControl.push_wake(42u32, 75i64)
+        TestControl.push_wake(999u32, 123i64) // unmatched tag safely ignored
+        assert app.pump(draw_wake_app, on_wake_app)? == 2u64
+        assert app.state.zero_val == -99i64
+        assert app.state.progress == 75i64
+        assert must_widget("wake_lbl")?.text == "-99:75"
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+// ============================================================================
+// Test 10: v2 Libadwaita Widgets (ComboRow, SpinRow, ExpanderRow, BottomSheet, ViewStack)
+// ============================================================================
+
+@derive(Eq, Show)
+enum V2Msg {
+    ComboPicked { pos: u32 }
+    SpinChanged { val: f64 }
+    ExpanderToggled { open: bool }
+    NestedAction
+    SheetToggled { open: bool }
+    SheetAction
+    TabChanged { name: str }
+}
+
+struct V2State {
+    combo_items: str = "System\nLight\nDark"
+    combo_sel: u32 = 1u32
+    spin_val: f64 = 16.0
+    expanded: bool = false
+    show_extra_nested: bool = true
+    nested_clicks: u64 = 0u64
+    sheet_open: bool = false
+    sheet_clicks: u64 = 0u64
+    active_tab: str = "overview"
+    with_switcher: bool = true
+    show_logs_tab: bool = true
+}
+
+fn draw_v2_widgets(s: V2State, mut v: View<V2Msg>) {
+    v.bottom_sheet("main_sheet", s.sheet_open, { b => .SheetToggled { open: b } }) { mut v =>
+        v.content { mut v =>
+            v.view_stack("main_tabs", s.active_tab, s.with_switcher, { name => .TabChanged { name: name.clone() } }) { mut v =>
+                v.view_page("overview", "Overview", "go-home-symbolic") { mut v =>
+                    v.prefs_page("v2_prefs") { mut v =>
+                        v.prefs_group("v2_grp", "Controls", "v2 Libadwaita widgets") { mut v =>
+                            v.combo_row("theme_combo", "Theme", "Color scheme", s.combo_items, s.combo_sel, { p =>
+                                .ComboPicked { pos: p }
+                            })
+                            v.spin_row("font_spin", "Font Size", "Editor points", 8.0, 48.0, 1.0, s.spin_val, { val =>
+                                .SpinChanged { val }
+                            })
+                            v.expander_row("adv_exp", "Advanced", "Nested options", s.expanded, { b =>
+                                .ExpanderToggled { open: b }
+                            }) { mut v =>
+                                v.action_row("nested_act", "Clear Cache", "Purge temp files", .NestedAction)
+                                if s.show_extra_nested {
+                                    v.info_row("nested_info", "Cache Size", "", "12 MB")
+                                }
+                            }
+                        }
+                    }
+                }
+                v.view_page("details", "Details", "document-properties-symbolic") { mut v =>
+                    v.label("details_lbl", "Details pane")
+                }
+                if s.show_logs_tab {
+                    v.view_page("logs", "Logs", "utilities-terminal-symbolic") { mut v =>
+                        v.label("logs_lbl", "Logs pane")
+                    }
+                }
+            }
+        }
+        v.sheet { mut v =>
+            v.vbox("sheet_box", 12i32) { mut v =>
+                v.label("sheet_hdr", "Inspector Sheet")
+                v.button("sheet_btn", "Apply", .SheetAction)
+            }
+        }
+    }
+}
+
+fn on_v2_widgets(mut s: V2State, move msg: V2Msg, mut _cmds: Cmds<V2Msg>) {
+    match msg {
+        .ComboPicked { pos } => s.combo_sel = pos
+        .SpinChanged { val } => s.spin_val = val
+        .ExpanderToggled { open } => s.expanded = open
+        .NestedAction => s.nested_clicks += 1u64
+        .SheetToggled { open } => s.sheet_open = open
+        .SheetAction => {
+            s.sheet_clicks += 1u64
+            s.sheet_open = false
+        }
+        .TabChanged { name } => s.active_tab = name.clone()
+    }
+}
+
+test "v2_widgets_combo_spin_expander_bottom_sheet_and_view_stack" {
+    provide { TestBackend } {
+        let app = TestRunner.open<V2State, V2Msg>(RunConfig { title: "v2 Widgets" }, V2State {})?
+        let _ = app.render(draw_v2_widgets)?
+
+        // 1. ComboRow
+        let combo0 = must_widget("theme_combo")?
+        assert combo0.kind == .ComboRow
+        assert combo0.title == "Theme"
+        assert combo0.subtitle == "Color scheme"
+        assert combo0.items_nl == "System\nLight\nDark"
+        assert combo0.selected_u32 == 1u32
+        assert TestControl.push_select("theme_combo", 2i32)
+        assert app.pump(draw_v2_widgets, on_v2_widgets)? == 1u64
+        assert app.state.combo_sel == 2u32
+        assert must_widget("theme_combo")?.selected_u32 == 2u32
+
+        // 2. SpinRow
+        let spin0 = must_widget("font_spin")?
+        assert spin0.kind == .SpinRow
+        assert spin0.min_val == 8.0
+        assert spin0.max_val == 48.0
+        assert spin0.step == 1.0
+        assert spin0.value == 16.0
+        assert TestControl.push_value("font_spin", 24.0)
+        assert app.pump(draw_v2_widgets, on_v2_widgets)? == 1u64
+        assert app.state.spin_val == 24.0
+        assert must_widget("font_spin")?.value == 24.0
+
+        // 3. ExpanderRow (expand + nested row click + dynamic nested row removal)
+        let exp0 = must_widget("adv_exp")?
+        assert exp0.kind == .ExpanderRow
+        assert !exp0.expanded
+        assert exp0.children.len() == 2u64
+        assert TestControl.push_toggle("adv_exp", true)
+        assert TestControl.push_click("nested_act")
+        assert app.pump(draw_v2_widgets, on_v2_widgets)? == 2u64
+        assert app.state.expanded
+        assert app.state.nested_clicks == 1u64
+        assert must_widget("adv_exp")?.expanded
+
+        app.state.show_extra_nested = false
+        let _ = app.render(draw_v2_widgets)?
+        assert must_widget("adv_exp")?.children.len() == 1u64
+        assert TestControl.find_key("nested_info").is_none()
+
+        // 4. BottomSheet (open + click inside sheet closes it)
+        let bs0 = must_widget("main_sheet")?
+        assert bs0.kind == .BottomSheet
+        assert !bs0.sheet_open
+        assert bs0.content_children.len() == 1u64
+        assert bs0.sheet_children.len() == 1u64
+        assert TestControl.push_toggle("main_sheet", true)
+        assert app.pump(draw_v2_widgets, on_v2_widgets)? == 1u64
+        assert app.state.sheet_open
+        assert must_widget("main_sheet")?.sheet_open
+        assert TestControl.push_click("sheet_btn")
+        assert app.pump(draw_v2_widgets, on_v2_widgets)? == 1u64
+        assert app.state.sheet_clicks == 1u64
+        assert !app.state.sheet_open
+        assert !must_widget("main_sheet")?.sheet_open
+
+        // 5. ViewStack + ViewPage + ViewSwitcher
+        let vs0 = must_widget("main_tabs")?
+        assert vs0.kind == .ViewStack
+        assert vs0.with_switcher
+        assert vs0.visible_page == "overview"
+        assert vs0.page_names == ["overview", "details", "logs"]
+        assert vs0.page_titles == ["Overview", "Details", "Logs"]
+        assert TestControl.push_view_changed("main_tabs", "details")
+        assert app.pump(draw_v2_widgets, on_v2_widgets)? == 1u64
+        assert app.state.active_tab == "details"
+        assert must_widget("main_tabs")?.visible_page == "details"
+
+        // Identical warm redraw -> ZERO prop mutations!
+        let muts_before = TestControl.counters().prop_mutations
+        let warm = app.render(draw_v2_widgets)?
+        assert warm.prop_mutations == 0u64
+        assert TestControl.counters().prop_mutations == muts_before
+
+        // Toggle switcher off & remove "logs" page (exercises ViewStack rebuild)
+        app.state.with_switcher = false
+        app.state.show_logs_tab = false
+        let _ = app.render(draw_v2_widgets)?
+        let vs1 = must_widget("main_tabs")?
+        assert !vs1.with_switcher
+        assert vs1.page_names == ["overview", "details"]
+        assert vs1.visible_page == "details"
+        assert TestControl.find_key("logs").is_none()
+
+        // Clean teardown -> zero leaked widgets!
+        app.close()
+        let c = TestControl.counters()
+        assert c.live_widgets == 0u64
+        assert c.widgets_created == c.widgets_destroyed
+        assert c.batch_depth == 0i32
+    }
+}

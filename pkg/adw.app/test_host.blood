@@ -25,6 +25,7 @@ pub struct TestWidget {
     header_end: Vec<u64> = []
     sidebar_children: Vec<u64> = []
     content_children: Vec<u64> = []
+    sheet_children: Vec<u64> = []
 
     // Properties
     text: str = ""
@@ -67,6 +68,16 @@ pub struct TestWidget {
     tooltip: str = ""
     css_classes: Vec<str> = []
     vlist_rows: str = ""
+    menu_items: Vec<MenuItem> = []
+    items_nl: str = ""
+    selected_u32: u32 = 0u32
+    expanded: bool = false
+    sheet_open: bool = false
+    visible_page: str = ""
+    with_switcher: bool = false
+    page_names: Vec<str> = []
+    page_titles: Vec<str> = []
+    page_icons: Vec<str> = []
 }
 
 /// Recorded toast shown via `Cmds.toast`.
@@ -84,6 +95,25 @@ pub struct TestAlert {
     cancel_label: str = ""
     confirm_label: str = ""
     appearance: adw.ResponseAppearance = .Default
+    slot: u32 = 0u32
+}
+
+/// Recorded async `GtkFileDialog` opened via `Cmds.open_file`, `save_file`, or `select_folder`.
+@derive(Eq, Show)
+pub struct TestFileDialog {
+    tag: str = ""
+    mode: FileDialogMode = .Open
+    title: str = ""
+    initial_name: str = ""
+    slot: u32 = 0u32
+    resolved: bool = false
+}
+
+/// Recorded keyboard shortcut registered via `v.shortcut` or `v.menu_button`.
+@derive(Eq, Show)
+pub struct TestShortcut {
+    action: str = ""
+    accel: str = ""
     slot: u32 = 0u32
 }
 
@@ -149,6 +179,9 @@ pub struct TestState {
 
     toasts: Vec<TestToast> = []
     alerts: Vec<TestAlert> = []
+    file_dialogs: Vec<TestFileDialog> = []
+    shortcuts: Vec<TestShortcut> = []
+    actions: Vec<TestShortcut> = []
     timers: Vec<TestTimer> = []
     breakpoints: Vec<TestBreakpoint> = []
     applied_css: Vec<str> = []
@@ -194,6 +227,37 @@ priv fn push_event_locked(mut st: TestState, ev: gobject.RawEvent, text: str) {
     st.events.push(QueuedEvent { ev, text: text.clone() })
 }
 
+priv fn upsert_shortcut_vec(mut xs: Vec<TestShortcut>, action: str, accel: str, slot: u32) {
+    let i: u64 = 0u64
+    while i < xs.len() {
+        if xs[i].action == action {
+            xs[i].accel = accel.clone()
+            xs[i].slot = slot
+            return
+        }
+        i += 1u64
+    }
+    xs.push(TestShortcut { action: action.clone(), accel: accel.clone(), slot })
+}
+
+priv fn remove_shortcuts_for_slot(mut xs: Vec<TestShortcut>, slot: u32) {
+    let i: u64 = xs.len()
+    while i > 0u64 {
+        i -= 1u64
+        if xs[i].slot == slot {
+            let _ = xs.remove(i) ?? TestShortcut {}
+        }
+    }
+}
+
+priv fn test_strip_app_prefix(action: str) -> str {
+    let b: [u8] = action
+    if b.len() >= 4u64 && b[0u64] == 97u8 && b[1u64] == 112u8 && b[2u64] == 112u8 && b[3u64] == 46u8 {
+        return std.text.from_utf8_slice(b[4u64..b.len()]) ?? action.clone()
+    }
+    action.clone()
+}
+
 /// Inspection & event-injection service provided alongside `Backend` by `TestBackend`.
 pub service TestControl {
     fn find_key(key: str) -> Option<TestWidget>
@@ -203,6 +267,8 @@ pub service TestControl {
     fn reset_counters()
     fn toasts() -> Vec<TestToast>
     fn alerts() -> Vec<TestAlert>
+    fn file_dialogs() -> Vec<TestFileDialog>
+    fn shortcuts() -> Vec<TestShortcut>
     fn timers() -> Vec<TestTimer>
     fn breakpoints() -> Vec<TestBreakpoint>
     fn color_scheme() -> adw.ColorScheme
@@ -217,7 +283,11 @@ pub service TestControl {
     fn push_value(key: str, val: f64) -> bool
     fn push_select(key: str, idx: i32) -> bool
     fn push_vlist_activate(key: str, row_idx: u32) -> bool
+    fn push_view_changed(key: str, page_name: str) -> bool
     fn push_alert_response(response: str) -> bool
+    fn push_file_chosen(tag: str, path: Option<str>) -> bool
+    fn push_menu_action(action: str) -> bool
+    fn push_wake(tag: u32, payload: i64)
     fn push_timeout(source_id: u32) -> bool
     fn push_all_timeouts() -> u64
     fn push_close()
@@ -363,6 +433,44 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
+    fn present_file_dialog(
+        _win: u64,
+        mode: FileDialogMode,
+        tag: str,
+        title: str,
+        initial_name: str,
+        slot: u32,
+    ) {
+        with_st(shared) { mut st =>
+            st.file_dialogs.push(TestFileDialog {
+                tag: tag.clone(),
+                mode,
+                title: title.clone(),
+                initial_name: initial_name.clone(),
+                slot,
+                resolved: false,
+            })
+        }
+    }
+
+    fn register_shortcut(_app: u64, action: str, accel: str, slot: u32) {
+        if action.is_empty() {
+            return
+        }
+        let short_act = test_strip_app_prefix(action)
+        with_st(shared) { mut st =>
+            upsert_shortcut_vec(mut st.actions, short_act, accel, slot)
+            upsert_shortcut_vec(mut st.shortcuts, short_act, accel, slot)
+        }
+    }
+
+    fn unregister_shortcut(_app: u64, _action: str, slot: u32) {
+        with_st(shared) { mut st =>
+            remove_shortcuts_for_slot(mut st.actions, slot)
+            remove_shortcuts_for_slot(mut st.shortcuts, slot)
+        }
+    }
+
     fn screenshot_widget(_win: u64, path: str) fails { gobject.GError } {
         with_st(shared) { mut st =>
             st.screenshots.push(path.clone())
@@ -473,7 +581,7 @@ pub layer TestBackend(): Backend, TestControl {
         max_val: f64,
         step: f64,
     ) -> WidgetHandles fails { gobject.GError } {
-        if kind == .Memo {
+        if kind.is_virtual() {
             return WidgetHandles {}
         }
         with_st(shared) { mut st =>
@@ -495,7 +603,11 @@ pub layer TestBackend(): Backend, TestControl {
                     aux3 = alloc_handle(mut st)
                     aux4 = alloc_handle(mut st)
                 }
-                .ActionRow | .InfoRow => {
+                .ViewStack => {
+                    aux1 = alloc_handle(mut st)
+                    aux2 = alloc_handle(mut st)
+                }
+                .ActionRow | .InfoRow | .MenuButton => {
                     aux1 = alloc_handle(mut st)
                 }
                 _ => {}
@@ -531,12 +643,17 @@ pub layer TestBackend(): Backend, TestControl {
     }
 
     fn destroy_widget(kind: NodeKind, handles: WidgetHandles) {
-        if kind == .Memo || handles.main == 0u64 {
+        if kind.is_virtual() || handles.main == 0u64 {
             return
         }
         with_st(shared) { mut st =>
             if resolve_main_idx(st, handles.main) is .Some(idx) {
                 if st.widgets[idx].alive {
+                    if kind == .MenuButton {
+                        let slot = st.widgets[idx].slot
+                        remove_shortcuts_for_slot(mut st.actions, slot)
+                        remove_shortcuts_for_slot(mut st.shortcuts, slot)
+                    }
                     st.widgets[idx].alive = false
                     st.counters.widgets_destroyed += 1u64
                     if st.counters.live_widgets > 0u64 {
@@ -868,6 +985,125 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
+    fn set_menu_button_icon(h: u64, icon: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].icon = icon.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_menu_button_items(_app: u64, mb: u64, _menu: u64, slot: u32, items: [MenuItem]) {
+        with_st(shared) { mut st =>
+            remove_shortcuts_for_slot(mut st.actions, slot)
+            remove_shortcuts_for_slot(mut st.shortcuts, slot)
+            let copied: Vec<MenuItem> = Vec.with_capacity<MenuItem>(items.len())
+            let i: u64 = 0u64
+            while i < items.len() {
+                copied.push(items[i].clone())
+                let short_act = test_strip_app_prefix(items[i].action)
+                if !short_act.is_empty() {
+                    upsert_shortcut_vec(mut st.actions, short_act, items[i].accel, slot)
+                    if !items[i].accel.is_empty() {
+                        upsert_shortcut_vec(mut st.shortcuts, short_act, items[i].accel, slot)
+                    }
+                }
+                i += 1u64
+            }
+            if resolve_main_idx(st, mb) is .Some(idx) {
+                st.widgets[idx].menu_items = move copied
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_combo_row_items(h: u64, items_nl: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].items_nl = items_nl.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_combo_row_selected(h: u64, pos: u32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].selected_u32 = pos
+                st.widgets[idx].selected_idx = pos.to_i32()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_spin_row_value(h: u64, val: f64) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].value = val
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_expander_row_subtitle(h: u64, subtitle: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].subtitle = subtitle.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_expander_row_expanded(h: u64, expanded: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].active = expanded
+                st.widgets[idx].expanded = expanded
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_bottom_sheet_open(h: u64, open: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].active = open
+                st.widgets[idx].sheet_open = open
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn view_stack_add_page(handles: WidgetHandles, child: u64, name: str, title: str, icon: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, handles.main) is .Some(idx) {
+                st.widgets[idx].children.push(child)
+                st.widgets[idx].page_names.push(name.clone())
+                st.widgets[idx].page_titles.push(title.clone())
+                st.widgets[idx].page_icons.push(icon.clone())
+            }
+        }
+    }
+
+    fn set_view_stack_visible(handles: WidgetHandles, name: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, handles.main) is .Some(idx) {
+                st.widgets[idx].visible_page = name.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_view_stack_switcher(handles: WidgetHandles, show: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, handles.main) is .Some(idx) {
+                st.widgets[idx].with_switcher = show
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
     fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
         if child == 0u64 { return }
         with_st(shared) { mut st =>
@@ -891,6 +1127,18 @@ pub layer TestBackend(): Backend, TestControl {
                         match slot_role {
                             .Sidebar => st.widgets[idx].sidebar_children.push(child)
                             _ => st.widgets[idx].content_children.push(child)
+                        }
+                    }
+                    .BottomSheet => {
+                        match slot_role {
+                            .Sheet => {
+                                st.widgets[idx].sheet_children.clear()
+                                st.widgets[idx].sheet_children.push(child)
+                            }
+                            _ => {
+                                st.widgets[idx].content_children.clear()
+                                st.widgets[idx].content_children.push(child)
+                            }
                         }
                     }
                     _ => st.widgets[idx].children.push(child)
@@ -917,6 +1165,12 @@ pub layer TestBackend(): Backend, TestControl {
                             _ => remove_u64(mut st.widgets[idx].content_children, child)
                         }
                     }
+                    .BottomSheet => {
+                        match slot_role {
+                            .Sheet => remove_u64(mut st.widgets[idx].sheet_children, child)
+                            _ => remove_u64(mut st.widgets[idx].content_children, child)
+                        }
+                    }
                     _ => remove_u64(mut st.widgets[idx].children, child)
                 }
             }
@@ -937,6 +1191,12 @@ pub layer TestBackend(): Backend, TestControl {
                     .SplitView => {
                         match slot_role {
                             .Sidebar => st.widgets[idx].sidebar_children.clear()
+                            _ => st.widgets[idx].content_children.clear()
+                        }
+                    }
+                    .BottomSheet => {
+                        match slot_role {
+                            .Sheet => st.widgets[idx].sheet_children.clear()
                             _ => st.widgets[idx].content_children.clear()
                         }
                     }
@@ -995,6 +1255,18 @@ pub layer TestBackend(): Backend, TestControl {
         out
     }
 
+    fn file_dialogs() -> Vec<TestFileDialog> {
+        let out: Vec<TestFileDialog> = []
+        with_st(shared) { mut st => out = st.file_dialogs.clone() }
+        out
+    }
+
+    fn shortcuts() -> Vec<TestShortcut> {
+        let out: Vec<TestShortcut> = []
+        with_st(shared) { mut st => out = st.shortcuts.clone() }
+        out
+    }
+
     fn timers() -> Vec<TestTimer> {
         let out: Vec<TestTimer> = []
         with_st(shared) { mut st => out = st.timers.clone() }
@@ -1048,8 +1320,18 @@ pub layer TestBackend(): Backend, TestControl {
             if find_live_idx_by_key(st, key) is .Some(idx) {
                 let slot = st.widgets[idx].slot
                 let a: i64 = if active { 1i64 } else { 0i64 }
+                let k = st.widgets[idx].kind
                 st.widgets[idx].active = active
-                push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_TOGGLED, slot, a }, "")
+                let ev_kind = if k == .ExpanderRow {
+                    st.widgets[idx].expanded = active
+                    gobject.EV_EXPANDED
+                } else if k == .BottomSheet {
+                    st.widgets[idx].sheet_open = active
+                    gobject.EV_EXPANDED
+                } else {
+                    gobject.EV_TOGGLED
+                }
+                push_event_locked(mut st, gobject.RawEvent { kind: ev_kind, slot, a }, "")
                 return true
             }
             false
@@ -1060,8 +1342,13 @@ pub layer TestBackend(): Backend, TestControl {
         with_st(shared) { mut st =>
             if find_live_idx_by_key(st, key) is .Some(idx) {
                 let slot = st.widgets[idx].slot
-                st.widgets[idx].text = text.clone()
-                push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_TEXT_CHANGED, slot }, text)
+                if st.widgets[idx].kind == .ViewStack {
+                    st.widgets[idx].visible_page = text.clone()
+                    push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_VIEW_CHANGED, slot }, text)
+                } else {
+                    st.widgets[idx].text = text.clone()
+                    push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_TEXT_CHANGED, slot }, text)
+                }
                 return true
             }
             false
@@ -1086,6 +1373,9 @@ pub layer TestBackend(): Backend, TestControl {
             if find_live_idx_by_key(st, key) is .Some(idx) {
                 let slot = st.widgets[idx].slot
                 st.widgets[idx].selected_idx = sel_idx
+                if sel_idx >= 0i32 {
+                    st.widgets[idx].selected_u32 = sel_idx.to_u32()
+                }
                 push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_SELECTED, slot, a: sel_idx.to_i64() }, "")
                 return true
             }
@@ -1108,6 +1398,18 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
+    fn push_view_changed(key: str, page_name: str) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                st.widgets[idx].visible_page = page_name.clone()
+                push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_VIEW_CHANGED, slot }, page_name)
+                return true
+            }
+            false
+        }
+    }
+
     fn push_alert_response(response: str) -> bool {
         with_st(shared) { mut st =>
             let n = st.alerts.len()
@@ -1117,6 +1419,72 @@ pub layer TestBackend(): Backend, TestControl {
             let slot = st.alerts[n - 1u64].slot
             push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_RESPONSE, slot }, response)
             true
+        }
+    }
+
+    fn push_file_chosen(tag: str, path: Option<str>) -> bool {
+        with_st(shared) { mut st =>
+            let i: u64 = st.file_dialogs.len()
+            while i > 0u64 {
+                i -= 1u64
+                if !st.file_dialogs[i].resolved && st.file_dialogs[i].tag == tag {
+                    st.file_dialogs[i].resolved = true
+                    let slot = st.file_dialogs[i].slot
+                    let mode_b: i64 = match st.file_dialogs[i].mode {
+                        .Open => 0i64
+                        .Save => 1i64
+                        .SelectFolder => 2i64
+                    }
+                    match path {
+                        .Some(p) => {
+                            push_event_locked(
+                                mut st,
+                                gobject.RawEvent { kind: gobject.EV_FILE_CHOSEN, slot, a: 1i64, b: mode_b },
+                                p,
+                            )
+                        }
+                        .None => {
+                            push_event_locked(
+                                mut st,
+                                gobject.RawEvent { kind: gobject.EV_FILE_CHOSEN, slot, a: 0i64, b: mode_b },
+                                "",
+                            )
+                        }
+                    }
+                    return true
+                }
+            }
+            false
+        }
+    }
+
+    fn push_menu_action(action: str) -> bool {
+        let short_act = test_strip_app_prefix(action)
+        with_st(shared) { mut st =>
+            let i: u64 = st.actions.len()
+            while i > 0u64 {
+                i -= 1u64
+                if st.actions[i].action == short_act {
+                    let slot = st.actions[i].slot
+                    push_event_locked(
+                        mut st,
+                        gobject.RawEvent { kind: gobject.EV_MENU_ACTION, slot },
+                        short_act,
+                    )
+                    return true
+                }
+            }
+            false
+        }
+    }
+
+    fn push_wake(tag: u32, payload: i64) {
+        with_st(shared) { mut st =>
+            push_event_locked(
+                mut st,
+                gobject.RawEvent { kind: gobject.EV_WAKE, slot: tag, a: payload },
+                "",
+            )
         }
     }
 

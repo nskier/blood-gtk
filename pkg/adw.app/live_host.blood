@@ -14,6 +14,14 @@ priv fn check_handle(raw: u64, what: str) -> u64 fails { gobject.GError } {
     raw
 }
 
+priv fn strip_app_prefix(action: str) -> str {
+    let b: [u8] = action
+    if b.len() >= 4u64 && b[0u64] == 97u8 && b[1u64] == 112u8 && b[2u64] == 112u8 && b[3u64] == 46u8 {
+        return std.text.from_utf8_slice(b[4u64..b.len()]) ?? action.clone()
+    }
+    action.clone()
+}
+
 /// Native GTK4 + Libadwaita backend layer.
 /// Provide alongside `gobject.GObjectSys`, `gtk.GtkSys`, and `adw.AdwSys` in `main`.
 pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } {
@@ -128,6 +136,45 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    fn present_file_dialog(
+        win: u64,
+        mode: FileDialogMode,
+        _tag: str,
+        title: str,
+        initial_name: str,
+        slot: u32,
+    ) {
+        match mode {
+            .Open => gtk.GtkSys.file_dialog_open(win, title, slot)
+            .Save => gtk.GtkSys.file_dialog_save(win, title, initial_name, slot)
+            .SelectFolder => gtk.GtkSys.file_dialog_select_folder(win, title, slot)
+        }
+    }
+
+    fn register_shortcut(app: u64, action: str, accel: str, slot: u32) {
+        if app == 0u64 || action.is_empty() {
+            return
+        }
+        let short_act = strip_app_prefix(action)
+        if short_act.is_empty() {
+            return
+        }
+        let _ = gobject.GObjectSys.add_action(app, short_act, slot)
+        if !accel.is_empty() {
+            gtk.GtkSys.app_set_accel(app, "app.${short_act}", accel)
+        }
+    }
+
+    fn unregister_shortcut(app: u64, action: str, _slot: u32) {
+        if app == 0u64 || action.is_empty() {
+            return
+        }
+        let short_act = strip_app_prefix(action)
+        if !short_act.is_empty() {
+            gtk.GtkSys.app_set_accel(app, "app.${short_act}", "")
+        }
+    }
+
     fn screenshot_widget(win: u64, path: str) fails { gobject.GError } {
         let rc = gtk.GtkSys.screenshot_widget(win, path)
         if rc != 0i32 {
@@ -178,7 +225,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         step: f64,
     ) -> WidgetHandles fails { gobject.GError } {
         match kind {
-            .Memo => WidgetHandles {}
+            .Memo | .Shortcut => WidgetHandles {}
             .VBox => {
                 let h = check_handle(gtk.GtkSys.box_new(gtk.Orientation.Vertical.raw(), spacing), "GtkBox")?
                 WidgetHandles { main: h }
@@ -239,6 +286,37 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
                 let hid = if slot != 0u32 { gtk.GtkSys.listbox_connect_selected(lb, slot) } else { 0u64 }
                 WidgetHandles { main: lb, handler_id: hid }
             }
+            .ExpanderRow => {
+                let row = check_handle(adw.AdwSys.expander_row_new(), "AdwExpanderRow")?
+                let hid = if slot != 0u32 { adw.AdwSys.expander_row_connect_expanded(row, slot) } else { 0u64 }
+                WidgetHandles { main: row, handler_id: hid }
+            }
+            .BottomSheet => {
+                let bs = check_handle(adw.AdwSys.bottom_sheet_new(), "AdwBottomSheet")?
+                gtk.GtkSys.widget_set_expand(bs, 1i32, 1i32)
+                let hid = if slot != 0u32 { adw.AdwSys.bottom_sheet_connect_open(bs, slot) } else { 0u64 }
+                WidgetHandles { main: bs, handler_id: hid }
+            }
+            .ViewStack => {
+                let box_h = check_handle(gtk.GtkSys.box_new(gtk.Orientation.Vertical.raw(), 0i32), "GtkBox")?
+                let stack = check_handle(adw.AdwSys.view_stack_new(), "AdwViewStack")?
+                let sw = check_handle(adw.AdwSys.view_switcher_new(), "AdwViewSwitcher")?
+                adw.AdwSys.view_switcher_set_stack(sw, stack)
+                adw.AdwSys.view_switcher_set_policy(sw, 1i32)
+                gtk.GtkSys.widget_set_align(sw, gtk.Align.Center.raw(), gtk.Align.Start.raw())
+                gtk.GtkSys.widget_set_visible(sw, 0i32)
+                gtk.GtkSys.widget_set_expand(stack, 1i32, 1i32)
+                gtk.GtkSys.widget_set_expand(box_h, 1i32, 1i32)
+                gtk.GtkSys.box_append(box_h, sw)
+                gtk.GtkSys.box_append(box_h, stack)
+                let hid2 = if slot != 0u32 { adw.AdwSys.view_stack_connect_visible(stack, slot) } else { 0u64 }
+                WidgetHandles { main: box_h, aux1: stack, aux2: sw, handler_id2: hid2 }
+            }
+            .ViewPage => {
+                let box_h = check_handle(gtk.GtkSys.box_new(gtk.Orientation.Vertical.raw(), 0i32), "GtkBox")?
+                gtk.GtkSys.widget_set_expand(box_h, 1i32, 1i32)
+                WidgetHandles { main: box_h }
+            }
             .Label => {
                 let h = check_handle(gtk.GtkSys.label_new(""), "GtkLabel")?
                 WidgetHandles { main: h }
@@ -252,6 +330,12 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
                 let h = check_handle(gtk.GtkSys.button_new(""), "GtkButton")?
                 let hid = if slot != 0u32 { gtk.GtkSys.button_connect_clicked(h, slot) } else { 0u64 }
                 WidgetHandles { main: h, handler_id: hid }
+            }
+            .MenuButton => {
+                let mb = check_handle(gtk.GtkSys.menu_button_new(), "GtkMenuButton")?
+                let menu = check_handle(gobject.GObjectSys.menu_new(), "GMenu")?
+                gtk.GtkSys.menu_button_set_menu(mb, menu)
+                WidgetHandles { main: mb, aux1: menu }
             }
             .ToggleButton => {
                 let h = check_handle(gtk.GtkSys.toggle_button_new(""), "GtkToggleButton")?
@@ -325,6 +409,16 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
                 let hid = if slot != 0u32 { adw.AdwSys.entry_row_connect_changed(row, slot) } else { 0u64 }
                 WidgetHandles { main: row, handler_id: hid }
             }
+            .ComboRow => {
+                let row = check_handle(adw.AdwSys.combo_row_new(), "AdwComboRow")?
+                let hid = if slot != 0u32 { adw.AdwSys.combo_row_connect_selected(row, slot) } else { 0u64 }
+                WidgetHandles { main: row, handler_id: hid }
+            }
+            .SpinRow => {
+                let row = check_handle(adw.AdwSys.spin_row_new(min_val, max_val, step), "AdwSpinRow")?
+                let hid = if slot != 0u32 { adw.AdwSys.spin_row_connect_changed(row, slot) } else { 0u64 }
+                WidgetHandles { main: row, handler_id: hid }
+            }
             .StatusPage => {
                 let sp = check_handle(adw.AdwSys.status_page_new(), "AdwStatusPage")?
                 gtk.GtkSys.widget_set_expand(sp, 1i32, 1i32)
@@ -343,12 +437,22 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
-    fn destroy_widget(_kind: NodeKind, handles: WidgetHandles) {
+    fn destroy_widget(kind: NodeKind, handles: WidgetHandles) {
         if handles.main != 0u64 && handles.handler_id != 0u64 {
             gobject.GObjectSys.signal_disconnect(handles.main, handles.handler_id)
         }
         if handles.aux1 != 0u64 && handles.handler_id2 != 0u64 {
             gobject.GObjectSys.signal_disconnect(handles.aux1, handles.handler_id2)
+        }
+        if kind == .MenuButton && handles.main != 0u64 {
+            gtk.GtkSys.menu_button_set_menu(handles.main, 0u64)
+        } else if kind == .ViewStack {
+            if handles.aux2 != 0u64 {
+                adw.AdwSys.view_switcher_set_stack(handles.aux2, 0u64)
+            }
+            if handles.main != 0u64 {
+                gtk.GtkSys.box_clear(handles.main)
+            }
         }
         if handles.aux4 != 0u64 { gobject.GObjectSys.unref(handles.aux4) }
         if handles.aux3 != 0u64 { gobject.GObjectSys.unref(handles.aux3) }
@@ -508,14 +612,81 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         gtk.GtkSys.vlist_set_rows(h, rows_tsv)
     }
 
+    fn set_menu_button_icon(h: u64, icon: str) {
+        gtk.GtkSys.menu_button_set_icon(h, icon)
+    }
+
+    fn set_menu_button_items(app: u64, _mb: u64, menu: u64, slot: u32, items: [MenuItem]) {
+        if menu == 0u64 {
+            return
+        }
+        gobject.GObjectSys.menu_clear(menu)
+        let i: u64 = 0u64
+        while i < items.len() {
+            let short_act = strip_app_prefix(items[i].action)
+            let detailed = if short_act.is_empty() { "" } else { "app.${short_act}" }
+            gobject.GObjectSys.menu_append(menu, items[i].label, detailed)
+            if app != 0u64 && !short_act.is_empty() {
+                let _ = gobject.GObjectSys.add_action(app, short_act, slot)
+                if !items[i].accel.is_empty() {
+                    gtk.GtkSys.app_set_accel(app, detailed, items[i].accel)
+                }
+            }
+            i += 1u64
+        }
+    }
+
+    fn set_combo_row_items(h: u64, items_nl: str) {
+        adw.AdwSys.combo_row_set_items(h, items_nl)
+    }
+
+    fn set_combo_row_selected(h: u64, pos: u32) {
+        adw.AdwSys.combo_row_set_selected(h, pos)
+    }
+
+    fn set_spin_row_value(h: u64, val: f64) {
+        adw.AdwSys.spin_row_set_value(h, val)
+    }
+
+    fn set_expander_row_subtitle(h: u64, subtitle: str) {
+        adw.AdwSys.expander_row_set_subtitle(h, subtitle)
+    }
+
+    fn set_expander_row_expanded(h: u64, expanded: bool) {
+        adw.AdwSys.expander_row_set_expanded(h, bool_i32(expanded))
+    }
+
+    fn set_bottom_sheet_open(h: u64, open: bool) {
+        adw.AdwSys.bottom_sheet_set_open(h, bool_i32(open))
+    }
+
+    fn view_stack_add_page(handles: WidgetHandles, child: u64, name: str, title: str, icon: str) {
+        if handles.aux1 != 0u64 && child != 0u64 {
+            adw.AdwSys.view_stack_add_page(handles.aux1, child, name, title, icon)
+        }
+    }
+
+    fn set_view_stack_visible(handles: WidgetHandles, name: str) {
+        if handles.aux1 != 0u64 && !name.is_empty() {
+            adw.AdwSys.view_stack_set_visible(handles.aux1, name)
+        }
+    }
+
+    fn set_view_stack_switcher(handles: WidgetHandles, show: bool) {
+        if handles.aux2 != 0u64 {
+            gtk.GtkSys.widget_set_visible(handles.aux2, bool_i32(show))
+        }
+    }
+
     fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
         if child == 0u64 { return }
         match parent_kind {
-            .VBox | .HBox => gtk.GtkSys.box_append(parent.main, child)
+            .VBox | .HBox | .ViewPage => gtk.GtkSys.box_append(parent.main, child)
             .Clamp => adw.AdwSys.clamp_set_child(parent.main, child)
             .Scroll => gtk.GtkSys.scrolled_window_set_child(parent.main, child)
             .PrefsPage => adw.AdwSys.prefs_page_add(parent.main, child)
             .PrefsGroup => adw.AdwSys.prefs_group_add(parent.main, child)
+            .ExpanderRow => adw.AdwSys.expander_row_add_row(parent.main, child)
             .ListBox => gtk.GtkSys.listbox_append(parent.main, child)
             .ToolbarView => {
                 match slot_role {
@@ -536,6 +707,12 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
                     _ => gtk.GtkSys.box_append(parent.aux4, child)
                 }
             }
+            .BottomSheet => {
+                match slot_role {
+                    .Sheet => adw.AdwSys.bottom_sheet_set_sheet(parent.main, child)
+                    _ => adw.AdwSys.bottom_sheet_set_content(parent.main, child)
+                }
+            }
             _ => {}
         }
     }
@@ -543,10 +720,11 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
     fn container_detach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
         if child == 0u64 { return }
         match parent_kind {
-            .VBox | .HBox => gtk.GtkSys.box_remove(parent.main, child)
+            .VBox | .HBox | .ViewPage => gtk.GtkSys.box_remove(parent.main, child)
             .Clamp => adw.AdwSys.clamp_set_child(parent.main, 0u64)
             .Scroll => gtk.GtkSys.scrolled_window_set_child(parent.main, 0u64)
             .PrefsGroup => adw.AdwSys.prefs_group_remove(parent.main, child)
+            .ExpanderRow => adw.AdwSys.expander_row_remove(parent.main, child)
             .ToolbarView => {
                 match slot_role {
                     .HeaderStart => gtk.GtkSys.box_remove(parent.aux3, child)
@@ -560,13 +738,19 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
                     _ => gtk.GtkSys.box_remove(parent.aux4, child)
                 }
             }
+            .BottomSheet => {
+                match slot_role {
+                    .Sheet => adw.AdwSys.bottom_sheet_set_sheet(parent.main, 0u64)
+                    _ => adw.AdwSys.bottom_sheet_set_content(parent.main, 0u64)
+                }
+            }
             _ => {}
         }
     }
 
     fn container_clear(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot) {
         match parent_kind {
-            .VBox | .HBox => gtk.GtkSys.box_clear(parent.main)
+            .VBox | .HBox | .ViewPage => gtk.GtkSys.box_clear(parent.main)
             .Clamp => adw.AdwSys.clamp_set_child(parent.main, 0u64)
             .Scroll => gtk.GtkSys.scrolled_window_set_child(parent.main, 0u64)
             .ListBox => gtk.GtkSys.listbox_clear(parent.main)
@@ -587,6 +771,12 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
                 match slot_role {
                     .Sidebar => gtk.GtkSys.box_clear(parent.aux3)
                     _ => gtk.GtkSys.box_clear(parent.aux4)
+                }
+            }
+            .BottomSheet => {
+                match slot_role {
+                    .Sheet => adw.AdwSys.bottom_sheet_set_sheet(parent.main, 0u64)
+                    _ => adw.AdwSys.bottom_sheet_set_content(parent.main, 0u64)
                 }
             }
             _ => {}

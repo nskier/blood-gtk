@@ -27,6 +27,7 @@ priv struct CommittedNode {
     size_req: SizeReq = SizeReq {}
     rev: u64 = 0u64
     css_classes: Vec<str> = []
+    menu_items: Vec<MenuItem> = []
 
     // Logical child key hashes (used for Memo hit liveness traversal)
     logical_children: Vec<u64> = []
@@ -102,6 +103,7 @@ pub struct Reconciler {
     priv key_to_idx: Map<u64, u64> = Map.new<u64, u64>()
     priv handle_scratch: Vec<u64> = []
     priv root_handle: u64 = 0u64
+    priv app_handle: u64 = 0u64
     priv gen: u64 = 0u64
 }
 
@@ -211,6 +213,68 @@ priv fn Reconciler.sync_css<Msg>(
     r.nodes[c_idx].css_classes = move new_classes
 }
 
+/// Compare `MenuItemSpan` slice in `Decl` against `committed.menu_items` with zero allocs if equal.
+priv fn Reconciler.sync_menu_items<Msg>(
+    mut r: Reconciler,
+    decl: Decl<Msg>,
+    c_idx: u64,
+    d_idx: u64,
+    is_new: bool,
+    mut stats: ReconcileStats,
+) needs { Backend } {
+    let start = decl.int1[d_idx].to_u64()
+    let count = decl.revs[d_idx]
+    let old_len = r.nodes[c_idx].menu_items.len()
+    let identical = !is_new && old_len == count
+    if identical {
+        let i: u64 = 0u64
+        while i < count {
+            let sp = decl.menu_items[start + i]
+            let old_item = r.nodes[c_idx].menu_items[i]
+            if !span_eq_str(decl.text_pool, sp.label, old_item.label)
+                || !span_eq_str(decl.text_pool, sp.action, old_item.action)
+                || !span_eq_str(decl.text_pool, sp.accel, old_item.accel)
+            {
+                identical = false
+                break
+            }
+            i += 1u64
+        }
+    }
+    if identical {
+        return
+    }
+
+    let new_items: Vec<MenuItem> = Vec.with_capacity<MenuItem>(count)
+    let i: u64 = 0u64
+    while i < count {
+        let sp = decl.menu_items[start + i]
+        new_items.push(MenuItem {
+            label: span_to_str(decl.text_pool, sp.label),
+            action: span_to_str(decl.text_pool, sp.action),
+            accel: span_to_str(decl.text_pool, sp.accel),
+        })
+        i += 1u64
+    }
+    let handles = r.nodes[c_idx].handles
+    let slot = r.nodes[c_idx].slot
+    Backend.set_menu_button_items(r.app_handle, handles.main, handles.aux1, slot, new_items.view_of())
+    r.nodes[c_idx].menu_items = move new_items
+    stats.prop_mutations += 1u64
+}
+
+/// Find the committed node index owning widget handle `h` (cold path for `ViewStack` page attach).
+priv fn Reconciler.find_node_by_handle(r: Reconciler, h: u64) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < r.nodes.len() {
+        if r.nodes[i].alive && r.nodes[i].handles.main == h {
+            return .Some(i)
+        }
+        i += 1u64
+    }
+    .None
+}
+
 /// Sync all common + kind-specific properties from `decl[d_idx]` to `nodes[c_idx]`.
 priv fn Reconciler.sync_props<Msg>(
     mut r: Reconciler,
@@ -222,6 +286,19 @@ priv fn Reconciler.sync_props<Msg>(
 ) needs { Backend } {
     let kind = r.nodes[c_idx].kind
     if kind == .Memo { return }
+    if kind == .Shortcut {
+        let sp1 = decl.str1[d_idx]
+        let sp2 = decl.str2[d_idx]
+        let a_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
+        let k_diff = !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2)
+        if is_new || a_diff || k_diff {
+            if a_diff { r.nodes[c_idx].str1 = span_to_str(decl.text_pool, sp1) }
+            if k_diff { r.nodes[c_idx].str2 = span_to_str(decl.text_pool, sp2) }
+            Backend.register_shortcut(r.app_handle, r.nodes[c_idx].str1, r.nodes[c_idx].str2, r.nodes[c_idx].slot)
+            stats.prop_mutations += 1u64
+        }
+        return
+    }
     let handles = r.nodes[c_idx].handles
     let h = handles.main
 
@@ -400,6 +477,15 @@ priv fn Reconciler.sync_props<Msg>(
                 stats.prop_mutations += 1u64
             }
         }
+        .MenuButton => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_menu_button_icon(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            r.sync_menu_items(decl, c_idx, d_idx, is_new, mut stats)
+        }
         .ToggleButton | .CheckButton => {
             if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
                 let s = span_to_str(decl.text_pool, sp1)
@@ -523,6 +609,93 @@ priv fn Reconciler.sync_props<Msg>(
                 stats.prop_mutations += 1u64
             }
         }
+        .ComboRow => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_row_title(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            if !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2) {
+                let s = span_to_str(decl.text_pool, sp2)
+                Backend.set_action_row_subtitle(h, s)
+                r.nodes[c_idx].str2 = move s
+                stats.prop_mutations += 1u64
+            }
+            let items_changed = is_new || !span_eq_str(decl.text_pool, sp3, r.nodes[c_idx].str3)
+            if items_changed {
+                let s = span_to_str(decl.text_pool, sp3)
+                Backend.set_combo_row_items(h, s)
+                r.nodes[c_idx].str3 = move s
+                stats.prop_mutations += 1u64
+            }
+            let new_sel = decl.revs[d_idx]
+            if is_new || items_changed || new_sel != r.nodes[c_idx].rev {
+                Backend.set_combo_row_selected(h, new_sel.to_u32())
+                r.nodes[c_idx].rev = new_sel
+                stats.prop_mutations += 1u64
+            }
+        }
+        .SpinRow => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_row_title(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            if !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2) {
+                let s = span_to_str(decl.text_pool, sp2)
+                Backend.set_action_row_subtitle(h, s)
+                r.nodes[c_idx].str2 = move s
+                stats.prop_mutations += 1u64
+            }
+            if is_new || new_f1_bits != r.nodes[c_idx].f64_1_bits {
+                Backend.set_spin_row_value(h, new_f1)
+                r.nodes[c_idx].f64_1_bits = new_f1_bits
+                stats.prop_mutations += 1u64
+            }
+        }
+        .ExpanderRow => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_row_title(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            if !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2) {
+                let s = span_to_str(decl.text_pool, sp2)
+                Backend.set_expander_row_subtitle(h, s)
+                r.nodes[c_idx].str2 = move s
+                stats.prop_mutations += 1u64
+            }
+            if is_new && new_active || !is_new && new_active != old_active {
+                Backend.set_expander_row_expanded(h, new_active)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .BottomSheet => {
+            if is_new && new_active || !is_new && new_active != old_active {
+                Backend.set_bottom_sheet_open(h, new_active)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .ViewStack => {
+            if is_new || new_active != old_active {
+                Backend.set_view_stack_switcher(handles, new_active)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .ViewPage => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                r.nodes[c_idx].str1 = span_to_str(decl.text_pool, sp1)
+            }
+            if !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2) {
+                r.nodes[c_idx].str2 = span_to_str(decl.text_pool, sp2)
+            }
+            if !span_eq_str(decl.text_pool, sp3, r.nodes[c_idx].str3) {
+                r.nodes[c_idx].str3 = span_to_str(decl.text_pool, sp3)
+            }
+        }
         .StatusPage => {
             let t_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
             let d_diff = !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2)
@@ -589,7 +762,7 @@ priv fn sync_child_list(
         return true
     }
 
-    if kind == .PrefsGroup {
+    if kind == .PrefsGroup || kind == .ExpanderRow {
         let i: u64 = 0u64
         while i < old_list.len() {
             Backend.container_detach(kind, handles, slot_role, old_list[i])
@@ -655,12 +828,14 @@ priv fn Reconciler.reconcile_node<Msg>(
                 let old_slot = r.nodes[idx].slot
                 if old_k == .Memo {
                     let _ = decl.memo_prev.remove(kh)
+                } else if old_k == .Shortcut {
+                    Backend.unregister_shortcut(r.app_handle, r.nodes[idx].str1, old_slot)
                 }
                 let new_slot = decl.node_slot[d_idx]
                 if old_slot != 0u32 && old_slot != new_slot {
                     free_slot(mut decl, kh, old_slot)
                 }
-                if old_k != .Memo {
+                if !old_k.is_virtual() {
                     Backend.destroy_widget(old_k, old_h)
                     stats.widgets_removed += 1u64
                 }
@@ -678,7 +853,7 @@ priv fn Reconciler.reconcile_node<Msg>(
     if is_new {
         c_idx = r.alloc_node_idx()
         let slot: u32 = decl.node_slot[d_idx]
-        let handles = if kind == .Memo {
+        let handles = if kind.is_virtual() {
             WidgetHandles {}
         } else {
             let key_s = span_to_str(decl.text_pool, decl.key_spans[d_idx])
@@ -814,6 +989,100 @@ priv fn Reconciler.reconcile_node<Msg>(
             }
             let _ = sync_child_list(.SplitView, handles, .Content, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[cont_base..r.handle_scratch.len()])
             r.handle_scratch.truncate(cont_base)
+        } else if kind == .BottomSheet {
+            let sheet_base = r.handle_scratch.len()
+            let ch = decl.first_child[d_idx]
+            while ch != NO_NODE {
+                let cu = ch.to_u64()
+                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
+                if decl.child_slots[cu] == .Sheet {
+                    r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
+                }
+                ch = decl.next_sibling[cu]
+            }
+            let _ = sync_child_list(.BottomSheet, handles, .Sheet, mut r.nodes[c_idx].attached_aux_a, r.handle_scratch.view_of()[sheet_base..r.handle_scratch.len()])
+            r.handle_scratch.truncate(sheet_base)
+
+            let cont_base = r.handle_scratch.len()
+            ch = decl.first_child[d_idx]
+            while ch != NO_NODE {
+                let cu = ch.to_u64()
+                if decl.child_slots[cu] != .Sheet {
+                    r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
+                }
+                ch = decl.next_sibling[cu]
+            }
+            let _ = sync_child_list(.BottomSheet, handles, .Content, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[cont_base..r.handle_scratch.len()])
+            r.handle_scratch.truncate(cont_base)
+        } else if kind == .ViewStack {
+            let base = r.handle_scratch.len()
+            let ch = decl.first_child[d_idx]
+            while ch != NO_NODE {
+                let cu = ch.to_u64()
+                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
+                r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
+                ch = decl.next_sibling[cu]
+            }
+            let end = r.handle_scratch.len()
+            let pages_changed = false
+            if !vec_u64_eq_slice(r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[base..end]) {
+                pages_changed = true
+                if vec_u64_is_prefix_slice(r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[base..end]) {
+                    let k = base + r.nodes[c_idx].attached_main.len()
+                    while k < end {
+                        let ch_h = r.handle_scratch[k]
+                        if r.find_node_by_handle(ch_h) is .Some(p_idx) {
+                            Backend.view_stack_add_page(
+                                handles,
+                                ch_h,
+                                r.nodes[p_idx].str1,
+                                r.nodes[p_idx].str2,
+                                r.nodes[p_idx].str3,
+                            )
+                        }
+                        r.nodes[c_idx].attached_main.push(ch_h)
+                        k += 1u64
+                    }
+                } else {
+                    // Rebuild AdwViewStack cleanly on page removal/reorder
+                    Backend.destroy_widget(.ViewStack, handles)
+                    stats.widgets_removed += 1u64
+                    let key_s = span_to_str(decl.text_pool, decl.key_spans[d_idx])
+                    let rebuilt = Backend.create_widget(
+                        .ViewStack, key_s, r.nodes[c_idx].slot, .Vertical, 0i32, 0.0, 0.0, 0.0,
+                    )?
+                    stats.widgets_created += 1u64
+                    let show_sw = (r.nodes[c_idx].flags & FLAG_ACTIVE) != 0u32
+                    Backend.set_view_stack_switcher(rebuilt, show_sw)
+                    r.nodes[c_idx].handles = rebuilt
+                    r.nodes[c_idx].attached_main.clear()
+                    let j = base
+                    while j < end {
+                        let ch_h = r.handle_scratch[j]
+                        if r.find_node_by_handle(ch_h) is .Some(p_idx) {
+                            Backend.view_stack_add_page(
+                                rebuilt,
+                                ch_h,
+                                r.nodes[p_idx].str1,
+                                r.nodes[p_idx].str2,
+                                r.nodes[p_idx].str3,
+                            )
+                        }
+                        r.nodes[c_idx].attached_main.push(ch_h)
+                        j += 1u64
+                    }
+                }
+            }
+            r.handle_scratch.truncate(base)
+            // Sync visible page AFTER pages have been attached
+            let vis_sp = decl.str1[d_idx]
+            if is_new || pages_changed || !span_eq_str(decl.text_pool, vis_sp, r.nodes[c_idx].str1) {
+                r.nodes[c_idx].str1 = span_to_str(decl.text_pool, vis_sp)
+                if !r.nodes[c_idx].str1.is_empty() {
+                    Backend.set_view_stack_visible(r.nodes[c_idx].handles, r.nodes[c_idx].str1)
+                    stats.prop_mutations += 1u64
+                }
+            }
         } else {
             let base = r.handle_scratch.len()
             let ch = decl.first_child[d_idx]
@@ -860,7 +1129,9 @@ pub fn Reconciler.commit<Msg>(
     mut decl: Decl<Msg>,
     win_handle: u64,
     toast_overlay: u64,
+    app_handle: u64 = 0u64,
 ) -> ReconcileStats needs { Backend } fails { gobject.GError } {
+    r.app_handle = app_handle
     r.gen += 1u64
     let gen = r.gen
     let stats = ReconcileStats {
@@ -896,12 +1167,12 @@ pub fn Reconciler.commit<Msg>(
     while i < r.nodes.len() {
         if r.nodes[i].alive && r.nodes[i].seen_gen != gen {
             let k = r.nodes[i].kind
-            if k != .Memo && k.is_container() {
+            if !k.is_virtual() && k.is_container() {
                 let h = r.nodes[i].handles
-                if k == .PrefsGroup {
+                if k == .PrefsGroup || k == .ExpanderRow {
                     let ci: u64 = 0u64
                     while ci < r.nodes[i].attached_main.len() {
-                        Backend.container_detach(.PrefsGroup, h, .Main, r.nodes[i].attached_main[ci])
+                        Backend.container_detach(k, h, .Main, r.nodes[i].attached_main[ci])
                         ci += 1u64
                     }
                 } else if k == .ToolbarView {
@@ -911,7 +1182,10 @@ pub fn Reconciler.commit<Msg>(
                 } else if k == .SplitView {
                     Backend.container_clear(.SplitView, h, .Sidebar)
                     Backend.container_clear(.SplitView, h, .Content)
-                } else if k != .PrefsPage {
+                } else if k == .BottomSheet {
+                    Backend.container_clear(.BottomSheet, h, .Content)
+                    Backend.container_clear(.BottomSheet, h, .Sheet)
+                } else if k != .PrefsPage && k != .ViewStack {
                     Backend.container_clear(k, h, .Main)
                 }
             }
@@ -929,9 +1203,11 @@ pub fn Reconciler.commit<Msg>(
             let _ = r.key_to_idx.remove(kh)
             if k == .Memo {
                 let _ = decl.memo_prev.remove(kh)
+            } else if k == .Shortcut {
+                Backend.unregister_shortcut(r.app_handle, r.nodes[j].str1, slot)
             }
             free_slot(mut decl, kh, slot)
-            if k != .Memo {
+            if !k.is_virtual() {
                 Backend.destroy_widget(k, h)
                 stats.widgets_removed += 1u64
             }
@@ -942,12 +1218,28 @@ pub fn Reconciler.commit<Msg>(
             r.nodes[j].logical_children.clear()
             r.nodes[j].memo_handles.clear()
             r.nodes[j].css_classes.clear()
+            r.nodes[j].menu_items.clear()
             r.free_indices.push(j)
         }
         j += 1u64
     }
 
     stats
+}
+
+/// Resolve a direct slot message (`Button`, `ActionRow`, `Banner`, `Shortcut`) in O(1).
+pub fn resolve_slot_msg<Msg: std.Storable + std.Clone>(
+    decl: Decl<Msg>,
+    slot: u32,
+) -> Option<Msg> {
+    let idx = slot.to_u64()
+    if idx == 0u64 || idx >= decl.slot_msgs.len() {
+        return .None
+    }
+    match decl.slot_msgs[idx] {
+        .Some(msg) => .Some(msg.clone())
+        .None => .None
+    }
 }
 
 /// Resolve a direct click/banner `RawEvent` into a typed `Option<Msg>` in O(1) via `decl.slot_msgs`.
@@ -958,14 +1250,7 @@ pub fn resolve_click_event<Msg: std.Storable + std.Clone>(
     if ev.kind != gobject.EV_CLICKED && ev.kind != gobject.EV_BANNER_CLICKED {
         return .None
     }
-    let idx = ev.slot.to_u64()
-    if idx == 0u64 || idx >= decl.slot_msgs.len() {
-        return .None
-    }
-    match decl.slot_msgs[idx] {
-        .Some(msg) => .Some(msg.clone())
-        .None => .None
-    }
+    resolve_slot_msg<Msg>(decl, ev.slot)
 }
 
 /// Cleanly detach root and destroy every live widget retained by this `Reconciler`.
@@ -983,12 +1268,12 @@ pub fn Reconciler.close(mut r: Reconciler, toast_overlay: u64) needs { Backend }
     while i < r.nodes.len() {
         if r.nodes[i].alive {
             let k = r.nodes[i].kind
-            if k != .Memo && k.is_container() {
+            if !k.is_virtual() && k.is_container() {
                 let h = r.nodes[i].handles
-                if k == .PrefsGroup {
+                if k == .PrefsGroup || k == .ExpanderRow {
                     let ci: u64 = 0u64
                     while ci < r.nodes[i].attached_main.len() {
-                        Backend.container_detach(.PrefsGroup, h, .Main, r.nodes[i].attached_main[ci])
+                        Backend.container_detach(k, h, .Main, r.nodes[i].attached_main[ci])
                         ci += 1u64
                     }
                 } else if k == .ToolbarView {
@@ -998,7 +1283,10 @@ pub fn Reconciler.close(mut r: Reconciler, toast_overlay: u64) needs { Backend }
                 } else if k == .SplitView {
                     Backend.container_clear(.SplitView, h, .Sidebar)
                     Backend.container_clear(.SplitView, h, .Content)
-                } else if k != .PrefsPage {
+                } else if k == .BottomSheet {
+                    Backend.container_clear(.BottomSheet, h, .Content)
+                    Backend.container_clear(.BottomSheet, h, .Sheet)
+                } else if k != .PrefsPage && k != .ViewStack {
                     Backend.container_clear(k, h, .Main)
                 }
             }
@@ -1006,13 +1294,15 @@ pub fn Reconciler.close(mut r: Reconciler, toast_overlay: u64) needs { Backend }
         i += 1u64
     }
 
-    // Destroy every live widget
+    // Destroy every live widget and unregister global shortcuts
     let j: u64 = 0u64
     while j < r.nodes.len() {
         if r.nodes[j].alive {
             let k = r.nodes[j].kind
             let h = r.nodes[j].handles
-            if k != .Memo {
+            if k == .Shortcut {
+                Backend.unregister_shortcut(r.app_handle, r.nodes[j].str1, r.nodes[j].slot)
+            } else if !k.is_virtual() {
                 Backend.destroy_widget(k, h)
             }
             r.nodes[j].alive = false

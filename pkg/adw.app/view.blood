@@ -5,6 +5,7 @@ namespace adw.app
 
 pub const NO_NODE: u32 = 4294967295u32 // 0xFFFF_FFFF
 pub const ROOT_KEY_HASH: u64 = 14695981039346656037u64 // FNV offset basis
+pub const SHORTCUT_KEY_HASH: u64 = 1099511628211u64 // Distinct key-space salt for global shortcuts
 
 // Flag bits packed into `Decl.flags`
 pub const FLAG_VISIBLE: u32 = 1u32
@@ -29,6 +30,14 @@ pub struct StrSpan {
 pub struct CssLink {
     span: StrSpan
     next: u32 = NO_NODE
+}
+
+/// Zero-allocation span entry for `MenuItem` inside `Decl.menu_items`.
+@derive(Copy, Eq, Show)
+pub struct MenuItemSpan {
+    label: StrSpan
+    action: StrSpan
+    accel: StrSpan
 }
 
 /// Widget margins packed into a single Copy struct.
@@ -168,6 +177,7 @@ pub struct Decl<Msg: Discard> {
     css_head: Vec<u32> = []
     css_tail: Vec<u32> = []
     css_links: Vec<CssLink> = []
+    menu_items: Vec<MenuItemSpan> = []
 
     // Maintained in-place by Reconciler so `View.memo` can check hits with zero clones.
     memo_prev: Map<u64, u64> = Map.new<u64, u64>()
@@ -175,10 +185,12 @@ pub struct Decl<Msg: Discard> {
 
     // Inline payload event probe state (active only during payload event resolution)
     probing: bool = false
+    probe_done: bool = false
     probe_kind: u32 = 0u32
     probe_slot: u32 = 0u32
     probe_a: i64 = 0i64
     probe_text: str = ""
+    probe_tag: str = ""
     probe_resolved: Option<Msg> = .None
 }
 
@@ -227,9 +239,12 @@ pub fn Decl.clear_frame<Msg>(mut d: Decl<Msg>) {
     d.css_head.clear()
     d.css_tail.clear()
     d.css_links.clear()
+    d.menu_items.clear()
     d.memo_skipped = 0u64
     d.probing = false
+    d.probe_done = false
     d.probe_slot = 0u32
+    d.probe_tag = ""
     d.probe_resolved = .None
 }
 
@@ -238,21 +253,25 @@ pub fn Decl.node_count<Msg>(d: Decl<Msg>) -> u64 {
 }
 
 /// Prepare `Decl` for a zero-allocation inline payload event probe.
-pub fn Decl.begin_probe<Msg>(mut d: Decl<Msg>, ev: gobject.RawEvent, text: str) {
+pub fn Decl.begin_probe<Msg>(mut d: Decl<Msg>, ev: gobject.RawEvent, text: str, tag: str = "") {
     d.probing = true
+    d.probe_done = false
     d.probe_kind = ev.kind
     d.probe_slot = ev.slot
     d.probe_a = ev.a
     d.probe_text = text.clone()
+    d.probe_tag = tag.clone()
     d.probe_resolved = .None
 }
 
 /// Finish an inline payload event probe and return the resolved `Msg` if matched.
 pub fn Decl.end_probe<Msg: std.Storable>(mut d: Decl<Msg>) -> Option<Msg> {
     d.probing = false
+    d.probe_done = false
     d.probe_slot = 0u32
     d.probe_kind = 0u32
     d.probe_text = ""
+    d.probe_tag = ""
     std.mem.replace(mut d.probe_resolved, .None)
 }
 
@@ -308,12 +327,13 @@ priv fn View.alloc_or_get_slot<Msg>(mut v: View<Msg>, kh: u64) -> u32 {
 }
 
 priv fn View.match_probe<Msg>(mut v: View<Msg>, key: str, want_kind: u32) -> bool {
-    if !v.decl.probing || v.decl.probe_slot == 0u32 || v.decl.probe_kind != want_kind {
+    if !v.decl.probing || v.decl.probe_done || v.decl.probe_slot == 0u32 || v.decl.probe_kind != want_kind {
         return false
     }
     let kh = mix_key_hash(v.cur_key_hash, key)
     if v.decl.key_to_slot.lookup(kh) is .Some(s) {
         if s == v.decl.probe_slot {
+            v.decl.probe_done = true
             v.decl.probe_slot = 0u32
             return true
         }
@@ -329,8 +349,8 @@ priv fn View.push_node<Msg>(
     s1: str,
     s2: str,
     s3: str,
-    tooltip: str,
     active: bool,
+    tooltip: str,
     int1: i32,
     orient: gtk.Orientation,
     sel_mode: gtk.SelectionMode,
@@ -349,7 +369,8 @@ priv fn View.push_node<Msg>(
     }
 
     let idx = v.decl.kinds.len().to_u32()
-    let kh = mix_key_hash(v.cur_key_hash, key)
+    let parent_kh = if kind == .Shortcut { SHORTCUT_KEY_HASH } else { v.cur_key_hash }
+    let kh = mix_key_hash(parent_kh, key)
     let ks = push_str_span(mut v.decl.text_pool, key)
     let sp1 = push_str_span(mut v.decl.text_pool, s1)
     let sp2 = push_str_span(mut v.decl.text_pool, s2)
@@ -426,8 +447,10 @@ priv fn View.open_scope<Msg>(
     mut v: View<Msg>,
     kind: NodeKind,
     key: str,
+    active: bool,
     s1: str,
     s2: str,
+    s3: str,
     int1: i32,
     orient: gtk.Orientation,
     sel_mode: gtk.SelectionMode,
@@ -446,7 +469,7 @@ priv fn View.open_scope<Msg>(
         return ScopeGuard { node_idx: NO_NODE, prev_parent, prev_key_hash, prev_slot }
     }
     let idx = v.push_node(
-        kind, key, .None, s1, s2, "", "", false, int1, orient, sel_mode,
+        kind, key, .None, s1, s2, s3, active, "", int1, orient, sel_mode,
         0.0, 0.0, 0.0, 0.0, rev, false, has_signal, .None,
     )
     v.cur_parent = idx
@@ -470,49 +493,49 @@ priv fn View.close_scope<Msg>(mut v: View<Msg>, g: ScopeGuard) {
 
 /// Vertical `GtkBox` container with `spacing` pixels between children.
 pub fn View.vbox<Msg>(mut v: View<Msg>, key: str, spacing: i32, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.VBox, key, "", "", spacing, .Vertical, .None, 0u64, false)
+    let g = v.open_scope(.VBox, key, false, "", "", "", spacing, .Vertical, .None, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Horizontal `GtkBox` container with `spacing` pixels between children.
 pub fn View.hbox<Msg>(mut v: View<Msg>, key: str, spacing: i32, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.HBox, key, "", "", spacing, .Horizontal, .None, 0u64, false)
+    let g = v.open_scope(.HBox, key, false, "", "", "", spacing, .Horizontal, .None, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Libadwaita `AdwClamp` constraining child width to `max_size` pixels.
 pub fn View.clamp<Msg>(mut v: View<Msg>, key: str, max_size: i32, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.Clamp, key, "", "", max_size, .Horizontal, .None, 0u64, false)
+    let g = v.open_scope(.Clamp, key, false, "", "", "", max_size, .Horizontal, .None, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// GTK4 `GtkScrolledWindow` with automatic scrollbars.
 pub fn View.scroll<Msg>(mut v: View<Msg>, key: str, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.Scroll, key, "", "", 0i32, .Vertical, .None, 0u64, false)
+    let g = v.open_scope(.Scroll, key, false, "", "", "", 0i32, .Vertical, .None, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Libadwaita `AdwPreferencesPage` hosting `prefs_group` sections.
 pub fn View.prefs_page<Msg>(mut v: View<Msg>, key: str, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.PrefsPage, key, "", "", 0i32, .Vertical, .None, 0u64, false)
+    let g = v.open_scope(.PrefsPage, key, false, "", "", "", 0i32, .Vertical, .None, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Libadwaita `AdwPreferencesGroup` hosting `action_row`, `switch_row`, `entry_row`, etc.
 pub fn View.prefs_group<Msg>(mut v: View<Msg>, key: str, title: str, desc: str, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.PrefsGroup, key, title, desc, 0i32, .Vertical, .None, 0u64, false)
+    let g = v.open_scope(.PrefsGroup, key, false, title, desc, "", 0i32, .Vertical, .None, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Libadwaita `AdwToolbarView` with a built-in `AdwHeaderBar` and `AdwWindowTitle`.
 pub fn View.toolbar_view<Msg>(mut v: View<Msg>, key: str, title: str, subtitle: str, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.ToolbarView, key, title, subtitle, 0i32, .Vertical, .None, 0u64, false)
+    let g = v.open_scope(.ToolbarView, key, false, title, subtitle, "", 0i32, .Vertical, .None, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
@@ -536,8 +559,8 @@ pub fn View.header_end<Msg>(mut v: View<Msg>, body: (mut View<Msg>) -> ()) {
 /// Convenience shortcut to pack an icon button into the start of the enclosing `toolbar_view`.
 pub fn View.header_button_start<Msg>(mut v: View<Msg>, key: str, icon: str, tooltip: str, move msg: Msg) {
     let _ = v.push_node(
-        .IconButton, key, .Some(.HeaderStart), icon, "", "", tooltip,
-        false, 0i32, .Horizontal, .None, 0.0, 0.0, 0.0, 0.0, 0u64, false,
+        .IconButton, key, .Some(.HeaderStart), icon, "", "", false, tooltip,
+        0i32, .Horizontal, .None, 0.0, 0.0, 0.0, 0.0, 0u64, false,
         true, .Some(msg),
     )
 }
@@ -545,8 +568,8 @@ pub fn View.header_button_start<Msg>(mut v: View<Msg>, key: str, icon: str, tool
 /// Convenience shortcut to pack an icon button into the end of the enclosing `toolbar_view`.
 pub fn View.header_button_end<Msg>(mut v: View<Msg>, key: str, icon: str, tooltip: str, move msg: Msg) {
     let _ = v.push_node(
-        .IconButton, key, .Some(.HeaderEnd), icon, "", "", tooltip,
-        false, 0i32, .Horizontal, .None, 0.0, 0.0, 0.0, 0.0, 0u64, false,
+        .IconButton, key, .Some(.HeaderEnd), icon, "", "", false, tooltip,
+        0i32, .Horizontal, .None, 0.0, 0.0, 0.0, 0.0, 0u64, false,
         true, .Some(msg),
     )
 }
@@ -561,7 +584,7 @@ pub fn View.split_view<Msg>(
     body: (mut View<Msg>) -> (),
 ) {
     let g = v.open_scope(
-        .SplitView, key, sidebar_title, content_title, collapsed_breakpoint_sp,
+        .SplitView, key, false, sidebar_title, content_title, "", collapsed_breakpoint_sp,
         .Horizontal, .None, 0u64, false,
     )
     defer v.close_scope(g)
@@ -576,11 +599,101 @@ pub fn View.sidebar<Msg>(mut v: View<Msg>, body: (mut View<Msg>) -> ()) {
     body(mut v)
 }
 
-/// Populate the main content pane of the enclosing `split_view`.
+/// Populate the main content pane of the enclosing `split_view` or `bottom_sheet`.
 pub fn View.content<Msg>(mut v: View<Msg>, body: (mut View<Msg>) -> ()) {
     let prev = v.cur_slot
     v.cur_slot = .Content
     defer { v.cur_slot = prev }
+    body(mut v)
+}
+
+/// Populate the sliding sheet pane of the enclosing `bottom_sheet`.
+pub fn View.sheet<Msg>(mut v: View<Msg>, body: (mut View<Msg>) -> ()) {
+    let prev = v.cur_slot
+    v.cur_slot = .Sheet
+    defer { v.cur_slot = prev }
+    body(mut v)
+}
+
+/// Libadwaita `AdwExpanderRow` collapsible preferences row container.
+/// Nested rows declared inside `body` are managed via `adw_expander_row_add_row` / `remove`.
+pub fn View.expander_row<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    title: str,
+    subtitle: str,
+    expanded: bool,
+    on_toggle: (bool) -> Msg,
+    body: (mut View<Msg>) -> (),
+) {
+    if v.match_probe(key, gobject.EV_EXPANDED) {
+        v.decl.probe_resolved = .Some(on_toggle(v.decl.probe_a != 0i64))
+        return
+    }
+    let g = v.open_scope(
+        .ExpanderRow, key, expanded, title, subtitle, "", 0i32,
+        .Vertical, .None, 0u64, true,
+    )
+    defer v.close_scope(g)
+    body(mut v)
+}
+
+/// Libadwaita `AdwBottomSheet` container with `v.content { ... }` and `v.sheet { ... }` regions.
+pub fn View.bottom_sheet<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    open: bool,
+    on_toggle: (bool) -> Msg,
+    body: (mut View<Msg>) -> (),
+) {
+    if v.match_probe(key, gobject.EV_EXPANDED) {
+        v.decl.probe_resolved = .Some(on_toggle(v.decl.probe_a != 0i64))
+        return
+    }
+    let g = v.open_scope(
+        .BottomSheet, key, open, "", "", "", 0i32,
+        .Vertical, .None, 0u64, true,
+    )
+    defer v.close_scope(g)
+    body(mut v)
+}
+
+/// Libadwaita `AdwViewStack` with optional `AdwViewSwitcher` top bar hosting `v.view_page(...)` pages.
+pub fn View.view_stack<Msg: std.Storable>(
+    mut v: View<Msg>,
+    key: str,
+    visible: str,
+    with_switcher: bool,
+    on_change: (str) -> Msg,
+    body: (mut View<Msg>) -> (),
+) {
+    if v.match_probe(key, gobject.EV_VIEW_CHANGED) {
+        let name = v.decl.probe_text.clone()
+        let m = on_change(name)
+        v.decl.probe_resolved = .Some(move m)
+        return
+    }
+    let g = v.open_scope(
+        .ViewStack, key, with_switcher, visible, "", "", 0i32,
+        .Vertical, .None, 0u64, true,
+    )
+    defer v.close_scope(g)
+    body(mut v)
+}
+
+/// Named, titled page with icon inside an enclosing `v.view_stack(...)`.
+pub fn View.view_page<Msg>(
+    mut v: View<Msg>,
+    name: str,
+    title: str,
+    icon: str,
+    body: (mut View<Msg>) -> (),
+) {
+    let g = v.open_scope(
+        .ViewPage, name, false, name, title, icon, 0i32,
+        .Vertical, .None, 0u64, false,
+    )
+    defer v.close_scope(g)
     body(mut v)
 }
 
@@ -597,8 +710,9 @@ pub fn View.listbox<Msg>(
     if v.match_probe(key, gobject.EV_SELECTED) {
         let sel = v.decl.probe_a.to_i32()
         v.decl.probe_resolved = .Some(on_select(sel))
+        return
     }
-    let g = v.open_scope(.ListBox, key, "", "", selected_idx, .Vertical, mode, 0u64, true)
+    let g = v.open_scope(.ListBox, key, false, "", "", "", selected_idx, .Vertical, mode, 0u64, true)
     defer v.close_scope(g)
     body(mut v)
 }
@@ -610,7 +724,7 @@ pub fn View.listbox_static<Msg>(
     mode: gtk.SelectionMode,
     body: (mut View<Msg>) -> (),
 ) {
-    let g = v.open_scope(.ListBox, key, "", "", -1i32, .Vertical, mode, 0u64, false)
+    let g = v.open_scope(.ListBox, key, false, "", "", "", -1i32, .Vertical, mode, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
@@ -620,10 +734,10 @@ pub fn View.listbox_static<Msg>(
 /// and the entire retained subtree is reused in O(1) with zero widget/property diffs!
 pub fn View.memo<Msg>(mut v: View<Msg>, key: str, rev: u64, body: (mut View<Msg>) -> ()) {
     if v.decl.probing {
-        if v.decl.probe_slot == 0u32 {
+        if v.decl.probe_done {
             return
         }
-        let g = v.open_scope(.Memo, key, "", "", 0i32, .Vertical, .None, rev, false)
+        let g = v.open_scope(.Memo, key, false, "", "", "", 0i32, .Vertical, .None, rev, false)
         defer v.close_scope(g)
         body(mut v)
         return
@@ -633,15 +747,70 @@ pub fn View.memo<Msg>(mut v: View<Msg>, key: str, rev: u64, body: (mut View<Msg>
         if prev_rev == rev {
             v.decl.memo_skipped += 1u64
             let _ = v.push_node(
-                .Memo, key, .None, "", "", "", "", false, 0i32, .Vertical, .None,
+                .Memo, key, .None, "", "", "", false, "", 0i32, .Vertical, .None,
                 0.0, 0.0, 0.0, 0.0, rev, true, false, .None,
             )
             return
         }
     }
-    let g = v.open_scope(.Memo, key, "", "", 0i32, .Vertical, .None, rev, false)
+    let g = v.open_scope(.Memo, key, false, "", "", "", 0i32, .Vertical, .None, rev, false)
     defer v.close_scope(g)
     body(mut v)
+}
+
+// ============================================================================
+// Declarative Event Handlers & Global Shortcuts (Zero Stored Closures)
+// ============================================================================
+
+/// Declarative handler for async `GtkFileDialog` responses (`Cmds.open_file`, `save_file`, `select_folder`).
+/// Zero stored closures; invoked inline when `EV_FILE_CHOSEN` arrives for `tag`.
+pub fn View.on_file<Msg: std.Storable>(
+    mut v: View<Msg>,
+    tag: str,
+    on_chosen: (Option<str>) -> Msg,
+) {
+    if v.decl.probing
+        && !v.decl.probe_done
+        && v.decl.probe_kind == gobject.EV_FILE_CHOSEN
+        && v.decl.probe_tag == tag
+    {
+        v.decl.probe_done = true
+        let chosen: Option<str> = if v.decl.probe_a != 0i64 {
+            .Some(v.decl.probe_text.clone())
+        } else {
+            .None
+        }
+        let m = on_chosen(chosen)
+        v.decl.probe_resolved = .Some(move m)
+    }
+}
+
+/// Declarative handler for cross-thread `adw.app.wake(tag, payload)` background wakeups.
+/// Zero stored closures; invoked inline when `EV_WAKE` arrives with matching `tag`.
+pub fn View.on_wake<Msg>(mut v: View<Msg>, tag: u32, on_wake: (i64) -> Msg) {
+    if v.decl.probing
+        && !v.decl.probe_done
+        && v.decl.probe_kind == gobject.EV_WAKE
+        && v.decl.probe_slot == tag
+    {
+        v.decl.probe_done = true
+        v.decl.probe_resolved = .Some(on_wake(v.decl.probe_a))
+    }
+}
+
+/// Register a global application keyboard shortcut (`GSimpleAction` + `gtk_application_set_accels_for_action`)
+/// dispatching `msg` on `EV_MENU_ACTION`. Creates no visible widget.
+pub fn View.shortcut<Msg>(mut v: View<Msg>, action: str, accel: str, move msg: Msg) {
+    if v.decl.probing {
+        return
+    }
+    let saved_last = v.last_node
+    let _ = v.push_node(
+        .Shortcut, action, .None, action, accel, "", false, "",
+        0i32, .Horizontal, .None,
+        0.0, 0.0, 0.0, 0.0, 0u64, false, true, .Some(msg),
+    )
+    v.last_node = saved_last
 }
 
 // ============================================================================
@@ -651,7 +820,7 @@ pub fn View.memo<Msg>(mut v: View<Msg>, key: str, rev: u64, body: (mut View<Msg>
 /// Static or dynamic `GtkLabel`.
 pub fn View.label<Msg>(mut v: View<Msg>, key: str, text: str) {
     let _ = v.push_node(
-        .Label, key, .None, text, "", "", "", false, 0i32, .Horizontal, .None,
+        .Label, key, .None, text, "", "", false, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, false, .None,
     )
 }
@@ -659,7 +828,7 @@ pub fn View.label<Msg>(mut v: View<Msg>, key: str, text: str) {
 /// Push button (`GtkButton`) emitting `msg` on click.
 pub fn View.button<Msg>(mut v: View<Msg>, key: str, label: str, move msg: Msg) {
     let _ = v.push_node(
-        .Button, key, .None, label, "", "", "", false, 0i32, .Horizontal, .None,
+        .Button, key, .None, label, "", "", false, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .Some(msg),
     )
 }
@@ -667,8 +836,44 @@ pub fn View.button<Msg>(mut v: View<Msg>, key: str, label: str, move msg: Msg) {
 /// Icon-only `GtkButton` with tooltip emitting `msg` on click.
 pub fn View.icon_button<Msg>(mut v: View<Msg>, key: str, icon: str, tooltip: str, move msg: Msg) {
     let _ = v.push_node(
-        .IconButton, key, .None, icon, "", "", tooltip, false, 0i32, .Horizontal, .None,
+        .IconButton, key, .None, icon, "", "", false, tooltip, 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .Some(msg),
+    )
+}
+
+/// Native `GtkMenuButton` backed by `GMenu`, automatically registering `app.<action>`
+/// `GSimpleAction`s and optional accelerators and routing `EV_MENU_ACTION` to `on_action`.
+pub fn View.menu_button<Msg: std.Storable>(
+    mut v: View<Msg>,
+    key: str,
+    icon: str,
+    tooltip: str,
+    items: [MenuItem],
+    on_action: (str) -> Msg,
+) {
+    if v.match_probe(key, gobject.EV_MENU_ACTION) {
+        let act = v.decl.probe_text.clone()
+        let m = on_action(act)
+        v.decl.probe_resolved = .Some(move m)
+        return
+    }
+    if v.decl.probing {
+        v.last_node = NO_NODE
+        return
+    }
+    let start = v.decl.menu_items.len().to_i32()
+    let count = items.len()
+    let i: u64 = 0u64
+    while i < count {
+        let lbl = push_str_span(mut v.decl.text_pool, items[i].label)
+        let act = push_str_span(mut v.decl.text_pool, items[i].action)
+        let acc = push_str_span(mut v.decl.text_pool, items[i].accel)
+        v.decl.menu_items.push(MenuItemSpan { label: lbl, action: act, accel: acc })
+        i += 1u64
+    }
+    let _ = v.push_node(
+        .MenuButton, key, .None, icon, "", "", false, tooltip, start, .Horizontal, .None,
+        0.0, 0.0, 0.0, 0.0, count, false, true, .None,
     )
 }
 
@@ -679,7 +884,7 @@ pub fn View.toggle_button<Msg>(mut v: View<Msg>, key: str, label: str, active: b
         return
     }
     let _ = v.push_node(
-        .ToggleButton, key, .None, label, "", "", "", active, 0i32, .Horizontal, .None,
+        .ToggleButton, key, .None, label, "", "", active, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
     )
 }
@@ -691,7 +896,7 @@ pub fn View.switch<Msg>(mut v: View<Msg>, key: str, active: bool, on_toggle: (bo
         return
     }
     let _ = v.push_node(
-        .Switch, key, .None, "", "", "", "", active, 0i32, .Horizontal, .None,
+        .Switch, key, .None, "", "", "", active, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
     )
 }
@@ -703,7 +908,7 @@ pub fn View.check_button<Msg>(mut v: View<Msg>, key: str, label: str, active: bo
         return
     }
     let _ = v.push_node(
-        .CheckButton, key, .None, label, "", "", "", active, 0i32, .Horizontal, .None,
+        .CheckButton, key, .None, label, "", "", active, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
     )
 }
@@ -723,7 +928,7 @@ pub fn View.entry<Msg: std.Storable>(
         return
     }
     let _ = v.push_node(
-        .Entry, key, .None, value, placeholder, "", "", false, 0i32, .Horizontal, .None,
+        .Entry, key, .None, value, placeholder, "", false, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
     )
 }
@@ -743,7 +948,7 @@ pub fn View.search_entry<Msg: std.Storable>(
         return
     }
     let _ = v.push_node(
-        .SearchEntry, key, .None, value, placeholder, "", "", false, 0i32, .Horizontal, .None,
+        .SearchEntry, key, .None, value, placeholder, "", false, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
     )
 }
@@ -764,7 +969,7 @@ pub fn View.scale<Msg>(
         return
     }
     let _ = v.push_node(
-        .Scale, key, .None, "", "", "", "", false, 0i32, .Horizontal, .None,
+        .Scale, key, .None, "", "", "", false, "", 0i32, .Horizontal, .None,
         value, min, max, step, 0u64, false, true, .None,
     )
 }
@@ -772,7 +977,7 @@ pub fn View.scale<Msg>(
 /// `GtkProgressBar` displaying `fraction` (0.0..=1.0) and optional overlay `text`.
 pub fn View.progress_bar<Msg>(mut v: View<Msg>, key: str, fraction: f64, text: str) {
     let _ = v.push_node(
-        .ProgressBar, key, .None, text, "", "", "", false, 0i32, .Horizontal, .None,
+        .ProgressBar, key, .None, text, "", "", false, "", 0i32, .Horizontal, .None,
         fraction, 0.0, 1.0, 0.0, 0u64, false, false, .None,
     )
 }
@@ -780,7 +985,7 @@ pub fn View.progress_bar<Msg>(mut v: View<Msg>, key: str, fraction: f64, text: s
 /// Theme icon `GtkImage` at `pixel_size`.
 pub fn View.image<Msg>(mut v: View<Msg>, key: str, icon_name: str, pixel_size: i32) {
     let _ = v.push_node(
-        .Image, key, .None, icon_name, "", "", "", false, pixel_size, .Horizontal, .None,
+        .Image, key, .None, icon_name, "", "", false, "", pixel_size, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, false, .None,
     )
 }
@@ -788,7 +993,7 @@ pub fn View.image<Msg>(mut v: View<Msg>, key: str, icon_name: str, pixel_size: i
 /// `GtkSeparator` with horizontal or vertical orientation.
 pub fn View.separator<Msg>(mut v: View<Msg>, key: str, orientation: gtk.Orientation) {
     let _ = v.push_node(
-        .Separator, key, .None, "", "", "", "", false, 0i32, orientation, .None,
+        .Separator, key, .None, "", "", "", false, "", 0i32, orientation, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, false, .None,
     )
 }
@@ -796,7 +1001,7 @@ pub fn View.separator<Msg>(mut v: View<Msg>, key: str, orientation: gtk.Orientat
 /// Activatable Libadwaita `AdwActionRow` with chevron suffix emitting `msg` on click/activation.
 pub fn View.action_row<Msg>(mut v: View<Msg>, key: str, title: str, subtitle: str, move msg: Msg) {
     let _ = v.push_node(
-        .ActionRow, key, .None, title, subtitle, "", "", false, 0i32, .Horizontal, .None,
+        .ActionRow, key, .None, title, subtitle, "", false, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .Some(msg),
     )
 }
@@ -804,7 +1009,7 @@ pub fn View.action_row<Msg>(mut v: View<Msg>, key: str, title: str, subtitle: st
 /// Read-only Libadwaita `AdwActionRow` displaying a right-aligned `value_badge` label.
 pub fn View.info_row<Msg>(mut v: View<Msg>, key: str, title: str, subtitle: str, value_badge: str) {
     let _ = v.push_node(
-        .InfoRow, key, .None, title, subtitle, value_badge, "", false, 0i32, .Horizontal, .None,
+        .InfoRow, key, .None, title, subtitle, value_badge, false, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, false, .None,
     )
 }
@@ -823,7 +1028,7 @@ pub fn View.switch_row<Msg>(
         return
     }
     let _ = v.push_node(
-        .SwitchRow, key, .None, title, subtitle, "", "", active, 0i32, .Horizontal, .None,
+        .SwitchRow, key, .None, title, subtitle, "", active, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
     )
 }
@@ -843,15 +1048,60 @@ pub fn View.entry_row<Msg: std.Storable>(
         return
     }
     let _ = v.push_node(
-        .EntryRow, key, .None, title, value, "", "", false, 0i32, .Horizontal, .None,
+        .EntryRow, key, .None, title, value, "", false, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
+    )
+}
+
+/// Libadwaita `AdwComboRow` dropdown selector accepting newline-delimited `items_nl`.
+pub fn View.combo_row<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    title: str,
+    subtitle: str,
+    items_nl: str,
+    selected: u32,
+    on_select: (u32) -> Msg,
+) {
+    if v.match_probe(key, gobject.EV_SELECTED) {
+        v.decl.probe_resolved = .Some(on_select(v.decl.probe_a.to_u32()))
+        return
+    }
+    let _ = v.push_node(
+        .ComboRow, key, .None, title, subtitle, items_nl,
+        false, "", 0i32, .Horizontal, .None,
+        0.0, 0.0, 0.0, 0.0, selected.to_u64(), false, true, .None,
+    )
+}
+
+/// Libadwaita `AdwSpinRow` numeric stepper row calling `on_change(value)` when changed.
+pub fn View.spin_row<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    title: str,
+    subtitle: str,
+    min_val: f64,
+    max_val: f64,
+    step: f64,
+    value: f64,
+    on_change: (f64) -> Msg,
+) {
+    if v.match_probe(key, gobject.EV_VALUE_CHANGED) {
+        let val = std.f64.from_bits(v.decl.probe_a.to_u64())
+        v.decl.probe_resolved = .Some(on_change(val))
+        return
+    }
+    let _ = v.push_node(
+        .SpinRow, key, .None, title, subtitle, "",
+        false, "", 0i32, .Horizontal, .None,
+        value, min_val, max_val, step, 0u64, false, true, .None,
     )
 }
 
 /// Libadwaita `AdwStatusPage` hero/empty-state view.
 pub fn View.status_page<Msg>(mut v: View<Msg>, key: str, icon: str, title: str, desc: str) {
     let _ = v.push_node(
-        .StatusPage, key, .None, title, desc, icon, "", false, 0i32, .Vertical, .None,
+        .StatusPage, key, .None, title, desc, icon, false, "", 0i32, .Vertical, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, false, .None,
     )
 }
@@ -859,7 +1109,7 @@ pub fn View.status_page<Msg>(mut v: View<Msg>, key: str, icon: str, title: str, 
 /// Libadwaita `AdwBanner` bar emitting `msg` when its action button is clicked.
 pub fn View.banner<Msg>(mut v: View<Msg>, key: str, title: str, button_label: str, revealed: bool, move msg: Msg) {
     let _ = v.push_node(
-        .Banner, key, .None, title, button_label, "", "", revealed, 0i32, .Horizontal, .None,
+        .Banner, key, .None, title, button_label, "", revealed, "", 0i32, .Horizontal, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .Some(msg),
     )
 }
@@ -878,7 +1128,7 @@ pub fn View.vlist<Msg>(
         return
     }
     let _ = v.push_node(
-        .VList, key, .None, rows_tsv, "", "", "", false, 0i32, .Vertical, .None,
+        .VList, key, .None, rows_tsv, "", "", false, "", 0i32, .Vertical, .None,
         0.0, 0.0, 0.0, 0.0, rev, false, true, .None,
     )
 }

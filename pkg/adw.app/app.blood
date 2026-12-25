@@ -13,6 +13,13 @@ pub struct RunConfig {
     screenshot_path: Option<str> = .None
 }
 
+/// Thread-safe wakeup bridge: call from any background Blood task to wake the GTK/GLib
+/// main loop immediately and deliver `EV_WAKE` (`tag`, `payload`) to `v.on_wake(tag, ...)`.
+pub fn wake(tag: u32, payload: i64) needs { gobject.GObjectSys } {
+    let _ = gobject.GObjectSys.idle_wake(tag, payload)
+}
+
+@derive(Copy)
 priv struct PendingTimer<Msg> {
     source_id: u32
     msg: Msg
@@ -34,8 +41,10 @@ pub struct TestRunner<S, Msg: Discard> {
     priv text_buf: Vec<u8>
     priv next_timer_slot: u32 = TIMER_SLOT_BASE
     priv next_alert_slot: u32 = ALERT_SLOT_BASE
+    priv next_file_slot: u32 = FILE_SLOT_BASE
     priv pending_timers: Map<u32, PendingTimer<Msg>> = Map.new<u32, PendingTimer<Msg>>()
     priv pending_alerts: Map<u32, Msg> = Map.new<u32, Msg>()
+    priv pending_file_dialogs: Map<u32, str> = Map.new<u32, str>()
 }
 
 /// Open a new application session against the active `Backend` (`LiveBackend` or `TestBackend`).
@@ -96,7 +105,7 @@ pub fn TestRunner.render<S, Msg: std.Storable>(
     let view = View.begin<Msg>(move decl)
     draw(r.state, mut view)
     let populated = view.finish()
-    let stats = r.reconciler.commit(mut populated, r.win_handle, r.toast_overlay)?
+    let stats = r.reconciler.commit(mut populated, r.win_handle, r.toast_overlay, r.app_handle)?
     r.decl = move populated
     stats
 }
@@ -155,6 +164,24 @@ pub fn TestRunner.dispatch<S, Msg: std.Storable>(
                     .SetColorScheme { scheme } => {
                         Backend.set_color_scheme(scheme)
                     }
+                    .OpenFile { tag, title } => {
+                        let slot = r.next_file_slot
+                        r.next_file_slot += 1u32
+                        r.pending_file_dialogs.insert(slot, tag.clone())
+                        Backend.present_file_dialog(r.win_handle, .Open, tag, title, "", slot)
+                    }
+                    .SaveFile { tag, title, initial_name } => {
+                        let slot = r.next_file_slot
+                        r.next_file_slot += 1u32
+                        r.pending_file_dialogs.insert(slot, tag.clone())
+                        Backend.present_file_dialog(r.win_handle, .Save, tag, title, initial_name, slot)
+                    }
+                    .SelectFolder { tag, title } => {
+                        let slot = r.next_file_slot
+                        r.next_file_slot += 1u32
+                        r.pending_file_dialogs.insert(slot, tag.clone())
+                        Backend.present_file_dialog(r.win_handle, .SelectFolder, tag, title, "", slot)
+                    }
                     .Quit => {
                         r.running = false
                         Backend.window_close(r.win_handle)
@@ -165,15 +192,16 @@ pub fn TestRunner.dispatch<S, Msg: std.Storable>(
     }
 }
 
-/// Probe `draw` inline to resolve payload events (`Toggle`, `Text`, `Value`, `Activate`, `Select`).
+/// Probe `draw` inline to resolve payload events (`Toggle`, `Text`, `Value`, `Activate`, `Select`, `File`, `Menu`, `Wake`, `Expanded`, `ViewChanged`).
 priv fn TestRunner.probe_payload_event<S, Msg: std.Storable>(
     mut r: TestRunner<S, Msg>,
     ev: gobject.RawEvent,
     text: str,
+    tag: str,
     draw: (S, mut View<Msg>) -> (),
 ) -> Option<Msg> {
     let decl = std.mem.replace(mut r.decl, Decl.empty<Msg>())
-    decl.begin_probe(ev, text)
+    decl.begin_probe(ev, text, tag)
     let view = View.begin<Msg>(move decl)
     draw(r.state, mut view)
     let finished = view.finish()
@@ -228,6 +256,41 @@ priv fn TestRunner.poll_and_process<S, Msg: std.Storable + std.Clone>(
             continue
         }
 
+        if ev.kind == gobject.EV_FILE_CHOSEN {
+            if r.pending_file_dialogs.remove(ev.slot) is .Some(tag) {
+                let path_str = if ev.a != 0i64 && ev.text_len > 0u32 {
+                    let text_slice = r.text_buf.view_of()[0u64..text_written]
+                    gobject.event_text(ev, text_slice)
+                } else {
+                    ""
+                }
+                if r.probe_payload_event(ev, path_str, tag, draw) is .Some(msg) {
+                    r.dispatch(move msg, on)
+                    handled += 1u64
+                }
+            }
+            continue
+        }
+
+        if ev.kind == gobject.EV_MENU_ACTION {
+            if resolve_slot_msg<Msg>(r.decl, ev.slot) is .Some(msg) {
+                r.dispatch(move msg, on)
+                handled += 1u64
+                continue
+            }
+            let act = if ev.text_len > 0u32 {
+                let text_slice = r.text_buf.view_of()[0u64..text_written]
+                gobject.event_text(ev, text_slice)
+            } else {
+                ""
+            }
+            if r.probe_payload_event(ev, act, "", draw) is .Some(msg) {
+                r.dispatch(move msg, on)
+                handled += 1u64
+            }
+            continue
+        }
+
         if ev.kind == gobject.EV_CLICKED || ev.kind == gobject.EV_BANNER_CLICKED {
             if resolve_click_event<Msg>(r.decl, ev) is .Some(msg) {
                 r.dispatch(move msg, on)
@@ -242,7 +305,7 @@ priv fn TestRunner.poll_and_process<S, Msg: std.Storable + std.Clone>(
         } else {
             ""
         }
-        if r.probe_payload_event(ev, txt, draw) is .Some(msg) {
+        if r.probe_payload_event(ev, txt, "", draw) is .Some(msg) {
             r.dispatch(move msg, on)
             handled += 1u64
         }
@@ -294,6 +357,7 @@ pub fn TestRunner.close<S, Msg>(mut r: TestRunner<S, Msg>) needs { Backend } {
     }
     r.pending_timers = Map.new<u32, PendingTimer<Msg>>()
     r.pending_alerts.clear()
+    r.pending_file_dialogs.clear()
 
     r.reconciler.close(r.toast_overlay)
     r.decl.clear_frame()

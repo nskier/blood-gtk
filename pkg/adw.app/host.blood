@@ -3,16 +3,34 @@
 /// implement `service Backend`, enabling identical reconciler and app execution in tests.
 namespace adw.app
 
-/// Reserved event slots separating widget signals, window close, timers, and alerts.
+/// Reserved event slots separating widget signals, window close, timers, alerts, and file dialogs.
 pub const WINDOW_CLOSE_SLOT: u32 = 2147483647u32 // 0x7FFF_FFFF
 pub const TIMER_SLOT_BASE: u32 = 2147483648u32   // 0x8000_0000
 pub const ALERT_SLOT_BASE: u32 = 3221225472u32   // 0xC000_0000
+pub const FILE_SLOT_BASE: u32 = 3758096384u32    // 0xE000_0000
+
+/// Declarative item inside a `v.menu_button` (`GMenu` + `GSimpleAction` + optional accelerator).
+@derive(Eq, Show)
+pub struct MenuItem {
+    label: str
+    action: str
+    accel: str = ""
+}
+
+/// Native `GtkFileDialog` mode for `Cmds.open_file`, `save_file`, and `select_folder`.
+@derive(Copy, Eq, Hash, Show)
+pub enum FileDialogMode {
+    Open
+    Save
+    SelectFolder
+}
 
 /// Discriminant for every declarative node kind supported by `View<Msg>`.
 @derive(Copy, Eq, Hash, Show)
 pub enum NodeKind {
-    // Virtual transparent memoization group (creates no GTK widget)
+    // Virtual non-widget nodes (create no GTK widget)
     Memo
+    Shortcut
 
     // Containers
     VBox
@@ -24,11 +42,16 @@ pub enum NodeKind {
     ToolbarView
     SplitView
     ListBox
+    ExpanderRow
+    BottomSheet
+    ViewStack
+    ViewPage
 
     // Leaves
     Label
     Button
     IconButton
+    MenuButton
     ToggleButton
     Switch
     CheckButton
@@ -42,6 +65,8 @@ pub enum NodeKind {
     InfoRow
     SwitchRow
     EntryRow
+    ComboRow
+    SpinRow
     StatusPage
     Banner
     VList
@@ -50,7 +75,7 @@ pub enum NodeKind {
 /// Returns true if this node kind defaults to expanding in both directions in GTK4.
 pub fn NodeKind.default_expand(k: NodeKind) -> bool {
     match k {
-        .ToolbarView | .SplitView | .PrefsPage | .StatusPage | .Scroll | .VList => true
+        .ToolbarView | .SplitView | .PrefsPage | .StatusPage | .Scroll | .VList | .BottomSheet | .ViewStack | .ViewPage => true
         _ => false
     }
 }
@@ -58,12 +83,20 @@ pub fn NodeKind.default_expand(k: NodeKind) -> bool {
 /// Returns true if this node kind owns child widgets.
 pub fn NodeKind.is_container(k: NodeKind) -> bool {
     match k {
-        .Memo | .VBox | .HBox | .Clamp | .Scroll | .PrefsPage | .PrefsGroup | .ToolbarView | .SplitView | .ListBox => true
+        .Memo | .VBox | .HBox | .Clamp | .Scroll | .PrefsPage | .PrefsGroup | .ToolbarView | .SplitView | .ListBox | .ExpanderRow | .BottomSheet | .ViewStack | .ViewPage => true
         _ => false
     }
 }
 
-/// Slot role within multi-region containers (`ToolbarView` and `SplitView`).
+/// Returns true if this node kind is purely virtual (produces no GTK widget handle).
+pub fn NodeKind.is_virtual(k: NodeKind) -> bool {
+    match k {
+        .Memo | .Shortcut => true
+        _ => false
+    }
+}
+
+/// Slot role within multi-region containers (`ToolbarView`, `SplitView`, and `BottomSheet`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ChildSlot {
     Main
@@ -71,6 +104,7 @@ pub enum ChildSlot {
     HeaderEnd
     Sidebar
     Content
+    Sheet
 }
 
 /// Owned widget handles for a single committed node.
@@ -127,6 +161,16 @@ pub service Backend {
         appearance: adw.ResponseAppearance,
         slot: u32,
     )
+    fn present_file_dialog(
+        win: u64,
+        mode: FileDialogMode,
+        tag: str,
+        title: str,
+        initial_name: str,
+        slot: u32,
+    )
+    fn register_shortcut(app: u64, action: str, accel: str, slot: u32)
+    fn unregister_shortcut(app: u64, action: str, slot: u32)
     fn screenshot_widget(win: u64, path: str) fails { gobject.GError }
 
     // Batching, event polling, and timers
@@ -189,6 +233,17 @@ pub service Backend {
     fn set_banner(h: u64, title: str, button_label: str, revealed: bool)
     fn set_listbox_selection(h: u64, mode: gtk.SelectionMode, selected_idx: i32)
     fn set_vlist_rows(h: u64, rows_tsv: str)
+    fn set_menu_button_icon(h: u64, icon: str)
+    fn set_menu_button_items(app: u64, mb: u64, menu: u64, slot: u32, items: [MenuItem])
+    fn set_combo_row_items(h: u64, items_nl: str)
+    fn set_combo_row_selected(h: u64, pos: u32)
+    fn set_spin_row_value(h: u64, val: f64)
+    fn set_expander_row_subtitle(h: u64, subtitle: str)
+    fn set_expander_row_expanded(h: u64, expanded: bool)
+    fn set_bottom_sheet_open(h: u64, open: bool)
+    fn view_stack_add_page(handles: WidgetHandles, child: u64, name: str, title: str, icon: str)
+    fn set_view_stack_visible(handles: WidgetHandles, name: str)
+    fn set_view_stack_switcher(handles: WidgetHandles, show: bool)
 
     // Container operations
     fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64)
