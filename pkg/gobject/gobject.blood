@@ -192,7 +192,7 @@ pub fn type_name(h: Handle) -> str needs { GObjectSys } {
         return ""
     }
     let slice = buf.view_of()[0..n]
-    try { std.text.from_utf8_slice(slice)? } catch { std.Malformed { .. } => "" }
+    try { std.text.from_utf8_slice(slice)? } catch { std.Malformed { .. } => "<invalid-utf8>" }
 }
 
 /// Slice event text safely out of a drained event text buffer.
@@ -202,5 +202,5 @@ pub fn event_text(ev: RawEvent, text_buf: [u8]) -> str {
     if len == 0u64 || off + len > text_buf.len() {
         return ""
     }
-    try { std.text.from_utf8_slice(text_buf[off..off + len])? } catch { std.Malformed { .. } => "" }
+    try { std.text.from_utf8_slice(text_buf[off..off + len])? } catch { std.Malformed { .. } => "<invalid-utf8>" }
 }

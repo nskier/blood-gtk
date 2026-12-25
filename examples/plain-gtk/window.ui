@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkBox" id="root_box">
+    <property name="orientation">vertical</property>
+    <property name="spacing">16</property>
+    <property name="margin-top">24</property>
+    <property name="margin-bottom">24</property>
+    <property name="margin-start">24</property>
+    <property name="margin-end">24</property>
+    <property name="valign">center</property>
+    <child>
+      <object class="GtkLabel" id="title_lbl">
+        <property name="label">Plain GTK4 in Blood</property>
+        <style>
+          <class name="title-1"/>
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkLabel" id="subtitle_lbl">
+        <property name="label">Zero libadwaita-1 linkage · Loaded via GtkBuilder template</property>
+        <property name="wrap">true</property>
+        <style>
+          <class name="dim-label"/>
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkLabel" id="clicks_lbl">
+        <property name="label">Clicks: 0</property>
+        <style>
+          <class name="title-3"/>
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkBox" id="btn_row">
+        <property name="orientation">horizontal</property>
+        <property name="spacing">10</property>
+        <property name="halign">center</property>
+        <child>
+          <object class="GtkButton" id="inc_btn">
+            <property name="label">Increment</property>
+            <style>
+              <class name="suggested-action"/>
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton" id="reset_btn">
+            <property name="label">Reset</property>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

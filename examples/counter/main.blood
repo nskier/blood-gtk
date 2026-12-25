@@ -94,6 +94,10 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
     }
 }
 
+priv fn parse_i64_or(s: str, fallback: i64) -> i64 {
+    try { std.num.parse_i64(s)? } catch { std.Malformed { .. } | std.Overflow { .. } => fallback }
+}
+
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
     let args = std.os.args()
     let screenshot: Option<str> = .None
@@ -114,15 +118,13 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             dark = false
             i += 1u64
         } else if a == "--count" && i + 1u64 < args.len() {
-            count = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 0i64 }
+            count = parse_i64_or(args[i + 1u64], 0i64)
             i += 2u64
         } else if a == "--width" && i + 1u64 < args.len() {
-            let w = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 440i64 }
-            width = w.to_i32()
+            width = parse_i64_or(args[i + 1u64], 440i64).to_i32()
             i += 2u64
         } else if a == "--height" && i + 1u64 < args.len() {
-            let h = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 380i64 }
-            height = h.to_i32()
+            height = parse_i64_or(args[i + 1u64], 380i64).to_i32()
             i += 2u64
         } else {
             i += 1u64

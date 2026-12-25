@@ -40,7 +40,7 @@ test "gobject_batch_suppression_and_null_error" {
             false
         } catch {
             gobject.GError.NullObject { what } => what == "TestObj"
-            _ => false
+            gobject.GError.InitFailed { .. } | gobject.GError.IoFailed { .. } | gobject.GError.InvalidArgument { .. } => false
         }
         assert null_err
     }

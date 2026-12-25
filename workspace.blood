@@ -8,5 +8,6 @@ Workspace {
         "tools/blood-gir",
         "examples/counter",
         "examples/showcase",
+        "examples/plain-gtk",
     ]
 }

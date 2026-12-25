@@ -1,6 +1,7 @@
-/// Flagship multi-pane Libadwaita showcase app (`blood-gtk`):
-/// - Adaptive `AdwNavigationSplitView` + `max-width: 600sp` `AdwBreakpoint`
-/// - Native Libadwaita controls (`PreferencesGroup`, `SwitchRow`, `EntryRow`, `ActionRow`, `Banner`, `ToastOverlay`, `AlertDialog`, `StatusPage`)
+/// Flagship multi-pane Libadwaita v2 showcase app (`blood-gtk`):
+/// - Adaptive `AdwNavigationSplitView` + `max-width: 620sp` `AdwBreakpoint`
+/// - Native `GtkMenuButton` + `GMenu` + keyboard shortcuts (`Ctrl+O`, `Ctrl+B`, `Ctrl+D`, `Ctrl+Q`)
+/// - v2 Libadwaita controls: `ComboRow`, `SpinRow`, `ExpanderRow`, `BottomSheet`, `SwitchRow`, `EntryRow`, `ActionRow`, `Banner`, `ToastOverlay`, `AlertDialog`, `StatusPage`, `GtkFileDialog`
 /// - 100,000-row virtualized `GtkListView` log viewer with live pure-Blood search & microsecond timing
 /// - Live `v.memo(key, rev)` O(1) subtree skip & RSS metrics inspector
 namespace showcase
@@ -17,9 +18,16 @@ pub enum Page {
 pub enum Msg {
     SelectPage { index: i32 }
     SetDark { enabled: bool }
+    SetSchemePreset { index: u32 }
     SetBanner { revealed: bool }
     SetGreeting { text: str }
     SetProgress { val: f64 }
+    SetAdvancedExpanded { expanded: bool }
+    SetSheetOpen { open: bool }
+    MenuAction { action: str }
+    OpenFileDialog
+    FileChosen { path: Option<str> }
+    WakeReceived { payload: i64 }
     ShowToast { text: str }
     AskReset
     ConfirmReset
@@ -28,21 +36,20 @@ pub enum Msg {
     ActivateLogRow { pos: u32 }
     BumpFastCounter
     BumpMemoRev
-}
-
-pub struct LogRow {
-    level: str
-    subsystem: str
-    message: str
-    latency_us: u64
+    QuitApp
 }
 
 pub struct State {
     page: Page = .Overview
     dark: bool = false
+    scheme_preset: u32 = 1u32 // 0=System, 1=Light, 2=Dark
     banner_revealed: bool = true
     greeting: str = "Hello from Blood + Libadwaita"
     progress: f64 = 72.0
+    advanced_expanded: bool = true
+    sheet_open: bool = false
+    last_file: str = "None selected"
+    wake_count: u64 = 0u64
     // 100,000-row virtualized log dataset
     log_total: u64 = 100000u64
     log_query: str = ""
@@ -160,18 +167,18 @@ pub fn rebuild_logs(mut s: State) {
                 if matched <= display_cap {
                     let us = 12u64 + ((i * 37u64) % 480u64)
                     out.push_str(lvl)
-                    out.push_byte(9u8) // \t
+                    out.push_byte(9u8)
                     out.push_str("#")
                     out.push_u64(i)
                     out.push_str("  [")
                     out.push_str(sub)
                     out.push_str("]  ")
                     out.push_str(msg)
-                    out.push_byte(9u8) // \t
+                    out.push_byte(9u8)
                     out.push_str("frame_latency=")
                     out.push_u64(us)
                     out.push_str("µs  ·  zero-unsafe SoA row")
-                    out.push_byte(10u8) // \n
+                    out.push_byte(10u8)
                 }
             }
         }
@@ -181,14 +188,16 @@ pub fn rebuild_logs(mut s: State) {
     let elapsed_ns = std.perf.now_ns() - t0
     s.log_matched = matched
     s.log_filter_us = elapsed_ns / 1000u64
-    s.log_rows_tsv = try { out.to_str()? } catch { _ => "" }
+    s.log_rows_tsv = try { out.to_str()? } catch { std.Malformed { .. } => "<utf8-error>" }
     s.log_rev += 1u64
 }
 
-pub fn initial_state(page: Page, dark: bool, log_total: u64, query: str) -> State {
+pub fn initial_state(page: Page, dark: bool, sheet_open: bool, log_total: u64, query: str) -> State {
     let s = State {
         page
         dark
+        scheme_preset: if dark { 2u32 } else { 1u32 }
+        sheet_open
         log_total
         log_query: query.clone()
     }
@@ -219,22 +228,26 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
         v.prefs_page("ov_prefs") { mut v =>
             v.prefs_group(
                 "ov_grp_controls",
-                "Appearance & Interactive Controls",
-                "Native Libadwaita rows reconciled via zero-unsafe Blood SoA diffing",
+                "Appearance & Libadwaita v2 Controls",
+                "Native ComboRow, SpinRow, ExpanderRow, SwitchRow, and EntryRow",
             ) { mut v =>
-                v.switch_row(
-                    "sw_dark",
-                    "Dark Appearance",
-                    "Switches AdwStyleManager color scheme live",
-                    s.dark,
-                    { on => Msg.SetDark { enabled: on } },
+                v.combo_row(
+                    "cmb_scheme",
+                    "Color Scheme Preset",
+                    "Native AdwComboRow backed by GtkStringList",
+                    "System Default\nAdwaita Light\nAdwaita Dark",
+                    s.scheme_preset,
+                    { idx => Msg.SetSchemePreset { index: idx } },
                 )
-                v.switch_row(
-                    "sw_banner",
-                    "Reveal Top Banner",
-                    "Toggles AdwBanner visibility with zero layout glitches",
-                    s.banner_revealed,
-                    { on => Msg.SetBanner { revealed: on } },
+                v.spin_row(
+                    "spin_progress",
+                    "Target Throughput (%)",
+                    "Native AdwSpinRow synced live with GtkProgressBar & GtkScale",
+                    0.0,
+                    100.0,
+                    5.0,
+                    s.progress,
+                    { val => Msg.SetProgress { val } },
                 )
                 v.entry_row(
                     "ent_greeting",
@@ -242,12 +255,28 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
                     s.greeting,
                     { txt => Msg.SetGreeting { text: txt.clone() } },
                 )
+                v.expander_row(
+                    "exp_advanced",
+                    "Advanced UI Options",
+                    "Expandable AdwExpanderRow with nested controls",
+                    s.advanced_expanded,
+                    { exp => Msg.SetAdvancedExpanded { expanded: exp } },
+                ) { mut v =>
+                    v.switch_row(
+                        "sw_banner",
+                        "Reveal Top Banner",
+                        "Toggles AdwBanner cleanly",
+                        s.banner_revealed,
+                        { on => Msg.SetBanner { revealed: on } },
+                    )
+                    v.info_row("info_file", "Last Opened File", "Selected via native GtkFileDialog", s.last_file)
+                }
             }
 
             v.prefs_group(
                 "ov_grp_meter",
                 "Live Synced GTK4 Controls",
-                "GtkScale changes propagate through TEA state to GtkProgressBar",
+                "GtkScale & AdwSpinRow both drive the same Blood TEA state",
             ) { mut v =>
                 v.vbox("meter_card", 0i32) { mut v =>
                     v.vbox("meter_box", 10i32) { mut v =>
@@ -262,14 +291,20 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
 
             v.prefs_group(
                 "ov_grp_dialogs",
-                "Native Dialogs & Toasts",
-                "Non-blocking AdwAlertDialog and AdwToastOverlay commands",
+                "Native Dialogs, Sheets & Toasts",
+                "GtkFileDialog, AdwBottomSheet, AdwAlertDialog, and AdwToastOverlay",
             ) { mut v =>
                 v.action_row(
-                    "act_toast",
-                    "Show Notification Toast",
-                    "Emits Cmds.toast(...) onto the window's AdwToastOverlay",
-                    Msg.ShowToast { text: "Hello from Blood + Libadwaita!" },
+                    "act_open_file",
+                    "Open File…",
+                    "Launches async native GtkFileDialog (Ctrl+O)",
+                    Msg.OpenFileDialog,
+                )
+                v.action_row(
+                    "act_sheet",
+                    "Open Bottom Inspector Sheet",
+                    "Opens native AdwBottomSheet overlay (Ctrl+B)",
+                    Msg.SetSheetOpen { open: true },
                 )
                 v.action_row(
                     "act_reset",
@@ -342,10 +377,10 @@ priv fn draw_architecture(s: State, mut v: adw.app.View<Msg>) {
             "Runtime & Safety Guarantees",
             "Live process metrics and compile-time invariants",
         ) { mut v =>
-            v.info_row("m_rss", "Process Resident Memory (RSS)", "Native GTK4/GSK without wgpu-native 192 MiB floor", "${rss_mb} MiB")
+            v.info_row("m_rss", "Process Resident Memory (RSS)", "Shares GTK4's system GSK renderer directly", "${rss_mb} MiB")
             v.info_row("m_unsafe", "std.Unsafe Usages in Blood", "Enforced across gobject, gtk, adw, adw.app, blood-gir", "0")
             v.info_row("m_cb", "Required allow_callbacks", "Pull-mode GLib event ring buffer", "0")
-            v.info_row("m_gir", "GIR-Generated Bindings", "Parsed Gtk-4.0.gir + Adw-1.gir (10.7 MB) in 89 ms", "44 classes · 20 enums")
+            v.info_row("m_gir", "GIR-Generated Bindings", "Parsed Gtk-4.0.gir + Adw-1.gir (10.7 MB) in 89 ms", "404 methods · 48 classes · 20 enums")
         }
 
         v.prefs_group(
@@ -386,51 +421,97 @@ priv fn draw_about(mut v: adw.app.View<Msg>) {
         "about_sp",
         "applications-engineering-symbolic",
         "blood-gtk",
-        "Native GTK4 + Libadwaita desktop applications in Blood.\nDeclarative Elm/TEA reconciler · Pure-Blood GIR codegen · Zero std.Unsafe.",
+        "Native GTK4 + Libadwaita desktop applications in Blood.\nDeclarative Elm/TEA reconciler · 404 direct GIR methods · Zero std.Unsafe.",
     )
 }
 
 pub fn draw(s: State, mut v: adw.app.View<Msg>) {
     let theme_icon = if s.dark { "weather-clear-symbolic" } else { "weather-clear-night-symbolic" }
-    let theme_tip = if s.dark { "Switch to Light Mode" } else { "Switch to Dark Mode" }
+    let theme_tip = if s.dark { "Switch to Light Mode (Ctrl+D)" } else { "Switch to Dark Mode (Ctrl+D)" }
 
-    v.split_view("split", "blood-gtk", page_title(s.page), 620i32) { mut v =>
-        v.sidebar { mut v =>
-            v.toolbar_view("sb_tv", "blood-gtk", "GTK4 · Adwaita") { mut v =>
-                v.scroll("sb_scroll") { mut v =>
-                    v.listbox(
-                        "sb_nav",
-                        .Single,
-                        page_index(s.page),
-                        { idx => Msg.SelectPage { index: idx } },
-                    ) { mut v =>
-                        draw_sidebar_row(mut v, "nav_ov", "preferences-system-symbolic", "Overview & Controls")
-                        draw_sidebar_row(mut v, "nav_logs", "utilities-terminal-symbolic", "100K Log Viewer")
-                        draw_sidebar_row(mut v, "nav_arch", "system-run-symbolic", "Reconciler & Metrics")
-                        draw_sidebar_row(mut v, "nav_about", "help-about-symbolic", "About")
+    v.on_file("open", { path => Msg.FileChosen { path: path.clone() } })
+    v.on_wake(1u32, { payload => Msg.WakeReceived { payload } })
+    v.shortcut("toggle_dark", "<Control>d", Msg.SetDark { enabled: !s.dark })
+    v.shortcut("open_file", "<Control>o", Msg.OpenFileDialog)
+    v.shortcut("toggle_sheet", "<Control>b", Msg.SetSheetOpen { open: !s.sheet_open })
+    v.shortcut("quit_app", "<Control>q", Msg.QuitApp)
+
+    let menu_items: Vec<adw.app.MenuItem> = [
+        adw.app.MenuItem { label: "Open File…", action: "menu_open" },
+        adw.app.MenuItem { label: "Toggle Inspector Sheet", action: "menu_sheet" },
+        adw.app.MenuItem { label: "Reset Showcase…", action: "menu_reset" },
+        adw.app.MenuItem { label: "Quit", action: "menu_quit" },
+    ]
+
+    v.bottom_sheet("root_sheet", s.sheet_open, { open => Msg.SetSheetOpen { open } }) { mut v =>
+        v.content { mut v =>
+            v.split_view("split", "blood-gtk", page_title(s.page), 620i32) { mut v =>
+                v.sidebar { mut v =>
+                    v.toolbar_view("sb_tv", "blood-gtk", "GTK4 · Adwaita") { mut v =>
+                        v.scroll("sb_scroll") { mut v =>
+                            v.listbox(
+                                "sb_nav",
+                                .Single,
+                                page_index(s.page),
+                                { idx => Msg.SelectPage { index: idx } },
+                            ) { mut v =>
+                                draw_sidebar_row(mut v, "nav_ov", "preferences-system-symbolic", "Overview & Controls")
+                                draw_sidebar_row(mut v, "nav_logs", "utilities-terminal-symbolic", "100K Log Viewer")
+                                draw_sidebar_row(mut v, "nav_arch", "system-run-symbolic", "Reconciler & Metrics")
+                                draw_sidebar_row(mut v, "nav_about", "help-about-symbolic", "About")
+                            }
+                            v.css("navigation-sidebar")
+                        }
                     }
-                    v.css("navigation-sidebar")
+                }
+
+                v.content { mut v =>
+                    v.toolbar_view("ct_tv", page_title(s.page), "Zero-unsafe Blood bindings") { mut v =>
+                        v.header_end { mut v =>
+                            v.icon_button("ct_theme", theme_icon, theme_tip, Msg.SetDark { enabled: !s.dark })
+                            v.menu_button(
+                                "ct_menu",
+                                "open-menu-symbolic",
+                                "Main Menu",
+                                menu_items.view_of(),
+                                { act => Msg.MenuAction { action: act.clone() } },
+                            )
+                        }
+
+                        match s.page {
+                            .Overview => draw_overview(s, mut v)
+                            .Logs => draw_logs(s, mut v)
+                            .Architecture => draw_architecture(s, mut v)
+                            .About => draw_about(mut v)
+                        }
+                    }
                 }
             }
         }
 
-        v.content { mut v =>
-            v.toolbar_view("ct_tv", page_title(s.page), "Zero-unsafe Blood bindings") { mut v =>
-                v.header_button_end("ct_theme", theme_icon, theme_tip, Msg.SetDark { enabled: !s.dark })
-                v.header_button_end(
-                    "ct_toast",
-                    "star-new-symbolic",
-                    "Show Test Toast",
-                    Msg.ShowToast { text: "Native AdwToast from Blood!" },
+        v.sheet { mut v =>
+            v.vbox("sheet_body", 14i32) { mut v =>
+                v.label("sheet_title", "Live Inspector (AdwBottomSheet)")
+                v.css("title-2")
+                v.label(
+                    "sheet_desc",
+                    "Native Libadwaita bottom sheet controlled declaratively via Blood TEA state.",
                 )
+                v.css("dim-label")
+                v.wrap(true)
 
-                match s.page {
-                    .Overview => draw_overview(s, mut v)
-                    .Logs => draw_logs(s, mut v)
-                    .Architecture => draw_architecture(s, mut v)
-                    .About => draw_about(mut v)
+                v.prefs_group("sheet_grp", "Session Snapshot", "") { mut v =>
+                    v.info_row("sh_page", "Active View", "Current navigation pane", page_title(s.page))
+                    v.info_row("sh_rows", "Filtered Log Rows", "100K virtualized dataset", "${s.log_matched} / ${s.log_total}")
+                    v.info_row("sh_wakes", "Async Wakeups", "Delivered via g_idle_add", "${s.wake_count}")
                 }
+
+                v.button("sheet_close_btn", "Close Sheet", Msg.SetSheetOpen { open: false })
+                v.css("pill")
+                v.css("suggested-action")
+                v.align(.Center, .Center)
             }
+            v.margins(30i32, 24i32, 24i32, 24i32)
         }
     }
 }
@@ -444,11 +525,51 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
         }
         .SetDark { enabled } => {
             s.dark = enabled
+            s.scheme_preset = if enabled { 2u32 } else { 1u32 }
             cmds.set_color_scheme(if enabled { .ForceDark } else { .ForceLight })
+        }
+        .SetSchemePreset { index } => {
+            s.scheme_preset = index
+            if index == 0u32 {
+                cmds.set_color_scheme(.Default)
+            } else if index == 1u32 {
+                s.dark = false
+                cmds.set_color_scheme(.ForceLight)
+            } else {
+                s.dark = true
+                cmds.set_color_scheme(.ForceDark)
+            }
         }
         .SetBanner { revealed } => s.banner_revealed = revealed
         .SetGreeting { text } => s.greeting = move text
         .SetProgress { val } => s.progress = val
+        .SetAdvancedExpanded { expanded } => s.advanced_expanded = expanded
+        .SetSheetOpen { open } => s.sheet_open = open
+        .MenuAction { action } => {
+            if action == "menu_open" {
+                cmds.open_file("open", "Select a File")
+            } else if action == "menu_sheet" {
+                s.sheet_open = !s.sheet_open
+            } else if action == "menu_reset" {
+                cmds.send(Msg.AskReset)
+            } else if action == "menu_quit" {
+                cmds.quit()
+            }
+        }
+        .OpenFileDialog => cmds.open_file("open", "Select a File")
+        .FileChosen { path } => {
+            match move path {
+                .Some(p) => {
+                    s.last_file = p.clone()
+                    cmds.toast("Opened: $p", 3u32)
+                }
+                .None => cmds.toast("File selection cancelled", 2u32)
+            }
+        }
+        .WakeReceived { payload } => {
+            s.wake_count += 1u64
+            cmds.toast("Background wakeup payload=$payload", 2u32)
+        }
         .ShowToast { text } => cmds.toast(text, 3u32)
         .AskReset => {
             cmds.alert(
@@ -467,6 +588,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
             s.log_query = ""
             s.log_level = "ALL"
             s.fast_clicks = 0u64
+            s.sheet_open = false
             rebuild_logs(mut s)
             cmds.toast("Showcase state restored", 2u32)
         }
@@ -483,6 +605,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
         }
         .BumpFastCounter => s.fast_clicks += 1u64
         .BumpMemoRev => s.memo_rev += 1u64
+        .QuitApp => cmds.quit()
     }
 }
 
@@ -493,10 +616,19 @@ priv fn parse_page_arg(s: str) -> Page {
     else { .Overview }
 }
 
+priv fn parse_i64_or(s: str, fallback: i64) -> i64 {
+    try { std.num.parse_i64(s)? } catch { std.Malformed { .. } | std.Overflow { .. } => fallback }
+}
+
+priv fn parse_u64_or(s: str, fallback: u64) -> u64 {
+    try { std.num.parse_u64(s)? } catch { std.Malformed { .. } | std.Overflow { .. } => fallback }
+}
+
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
     let args = std.os.args()
     let screenshot: Option<str> = .None
     let dark = false
+    let sheet_open = false
     let page = Page.Overview
     let query: str = ""
     let width: i32 = 960i32
@@ -515,6 +647,9 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
         } else if a == "--light" {
             dark = false
             i += 1u64
+        } else if a == "--sheet" {
+            sheet_open = true
+            i += 1u64
         } else if a == "--page" && i + 1u64 < args.len() {
             page = parse_page_arg(args[i + 1u64])
             i += 2u64
@@ -522,15 +657,13 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             query = args[i + 1u64].clone()
             i += 2u64
         } else if a == "--width" && i + 1u64 < args.len() {
-            let w = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 960i64 }
-            width = w.to_i32()
+            width = parse_i64_or(args[i + 1u64], 960i64).to_i32()
             i += 2u64
         } else if a == "--height" && i + 1u64 < args.len() {
-            let h = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 640i64 }
-            height = h.to_i32()
+            height = parse_i64_or(args[i + 1u64], 640i64).to_i32()
             i += 2u64
         } else if a == "--rows" && i + 1u64 < args.len() {
-            log_total = try { std.num.parse_u64(args[i + 1u64])? } catch { _ => 100000u64 }
+            log_total = parse_u64_or(args[i + 1u64], 100000u64)
             i += 2u64
         } else {
             i += 1u64
@@ -538,7 +671,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
     }
 
     let is_shot = screenshot.is_some()
-    let state = initial_state(page, dark, log_total, query)
+    let state = initial_state(page, dark, sheet_open, log_total, query)
     let cfg = adw.app.RunConfig {
         app_id: "org.bloodlang.Showcase"
         title: "blood-gtk Showcase"
@@ -562,22 +695,42 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
     }
 }
 
-test "showcase_headless_navigation_logs_memo_and_alert" {
+test "showcase_v2_headless_navigation_widgets_dialogs_and_wake" {
     provide { adw.app.TestBackend } {
-        let st = initial_state(.Overview, false, 1000u64, "")
+        let st = initial_state(.Overview, false, false, 1000u64, "")
         let runner = adw.app.TestRunner.open<State, Msg>(adw.app.RunConfig { title: "Showcase" }, move st)?
         defer runner.close()
 
         let _ = runner.render(draw)?
-        // Verify breakpoint registered for NavigationSplitView
         assert adw.app.TestControl.breakpoints().len() == 1u64
+        assert adw.app.TestControl.shortcuts().len() >= 4u64
 
-        // Toggle dark mode via SwitchRow
-        assert adw.app.TestControl.find_key("sw_dark") is .Some(_)
-        assert adw.app.TestControl.push_toggle("sw_dark", true)
+        // Test ComboRow preset selection -> Dark mode
+        assert adw.app.TestControl.push_select("cmb_scheme", 2i32)
         let _ = runner.pump(draw, on)?
         assert runner.state.dark
         assert adw.app.TestControl.color_scheme() == adw.ColorScheme.ForceDark
+
+        // Test SpinRow value change -> syncs progress
+        assert adw.app.TestControl.push_value("spin_progress", 85.0)
+        let _ = runner.pump(draw, on)?
+        assert runner.state.progress == 85.0
+
+        // Test MenuButton -> Open FileDialog -> choose path
+        assert adw.app.TestControl.push_menu_action("menu_open")
+        let _ = runner.pump(draw, on)?
+        assert adw.app.TestControl.file_dialogs().len() == 1u64
+        assert adw.app.TestControl.push_file_chosen("open", .Some("/tmp/demo.blood"))
+        let _ = runner.pump(draw, on)?
+        assert runner.state.last_file == "/tmp/demo.blood"
+
+        // Test BottomSheet toggle via shortcut & wake bridge
+        assert adw.app.TestControl.push_menu_action("toggle_sheet")
+        let _ = runner.pump(draw, on)?
+        assert runner.state.sheet_open
+        adw.app.TestControl.push_wake(1u32, 42i64)
+        let _ = runner.pump(draw, on)?
+        assert runner.state.wake_count == 1u64
 
         // Trigger AlertDialog and confirm reset
         assert adw.app.TestControl.push_click("act_reset")
@@ -585,7 +738,7 @@ test "showcase_headless_navigation_logs_memo_and_alert" {
         assert adw.app.TestControl.alerts().len() == 1u64
         assert adw.app.TestControl.push_alert_response("confirm")
         let _ = runner.pump(draw, on)?
-        assert adw.app.TestControl.toasts().len() == 1u64
+        assert !runner.state.sheet_open
 
         // Switch to 100K Log Viewer and filter by ERR
         assert adw.app.TestControl.push_select("sb_nav", 1i32)
