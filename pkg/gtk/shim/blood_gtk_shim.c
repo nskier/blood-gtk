@@ -111,6 +111,25 @@ extern gpointer gtk_file_dialog_save_finish(gpointer dlg, gpointer res, void **e
 extern void gtk_file_dialog_select_folder(gpointer dlg, gpointer parent, gpointer cancellable, GAsyncReadyCallback cb, gpointer data);
 extern gpointer gtk_file_dialog_select_folder_finish(gpointer dlg, gpointer res, void **err);
 
+// GtkDrawingArea + Cairo vector canvas (zero headers required; libcairo is already required by GTK4)
+typedef void (*GtkDrawingAreaDrawFunc)(gpointer drawing_area, gpointer cr, int width, int height, gpointer user_data);
+extern gpointer gtk_drawing_area_new(void);
+extern void gtk_drawing_area_set_content_width(gpointer area, gint width);
+extern void gtk_drawing_area_set_content_height(gpointer area, gint height);
+extern void gtk_drawing_area_set_draw_func(gpointer area, GtkDrawingAreaDrawFunc func, gpointer user_data, GDestroyNotify destroy);
+extern void cairo_set_source_rgba(gpointer cr, double red, double green, double blue, double alpha);
+extern void cairo_set_line_width(gpointer cr, double width);
+extern void cairo_set_line_cap(gpointer cr, int line_cap);
+extern void cairo_new_sub_path(gpointer cr);
+extern void cairo_close_path(gpointer cr);
+extern void cairo_move_to(gpointer cr, double x, double y);
+extern void cairo_line_to(gpointer cr, double x, double y);
+extern void cairo_arc(gpointer cr, double xc, double yc, double radius, double angle1, double angle2);
+extern void cairo_rectangle(gpointer cr, double x, double y, double width, double height);
+extern void cairo_fill(gpointer cr);
+extern void cairo_stroke(gpointer cr);
+extern void cairo_paint(gpointer cr);
+
 // GTK4 init & display
 extern void gtk_init(void);
 extern gpointer gdk_display_get_default(void);
@@ -1233,4 +1252,139 @@ void blood_gtk_file_dialog_save(
 
 void blood_gtk_file_dialog_select_folder(uint64_t parent_win, const uint8_t *t_ptr, size_t t_len, uint32_t slot) {
     launch_file_dialog(parent_win, t_ptr, t_len, NULL, 0, slot, 2u);
+}
+
+// ---- Phase 4 Vector Canvas (GtkDrawingArea + flat @repr(C) BloodCanvasCmd buffer) ----
+typedef struct {
+    uint32_t kind;  // 0=clear, 1=round_rect, 2=circle, 3=line, 4=arc
+    uint32_t flags; // bit 0 = fill, bit 1 = stroke
+    float x;
+    float y;
+    float w;
+    float h;
+    float p0;
+    float p1;
+    float p2;
+    float r;
+    float g;
+    float b;
+    float a;
+} BloodCanvasCmd;
+
+_Static_assert(sizeof(BloodCanvasCmd) == 52, "BloodCanvasCmd ABI size mismatch");
+
+typedef struct {
+    BloodCanvasCmd *cmds;
+    size_t len;
+    size_t cap;
+} BloodCanvasBuf;
+
+static void blood_canvas_buf_free(gpointer data) {
+    BloodCanvasBuf *buf = (BloodCanvasBuf *)data;
+    if (!buf) return;
+    free(buf->cmds);
+    free(buf);
+}
+
+static void blood_cairo_round_rect(gpointer cr, double x, double y, double w, double h, double rad) {
+    if (w <= 0.0 || h <= 0.0) return;
+    double max_r = (w < h ? w : h) * 0.5;
+    if (rad > max_r) rad = max_r;
+    if (rad <= 0.0) {
+        cairo_rectangle(cr, x, y, w, h);
+        return;
+    }
+    const double half_pi = 1.5707963267948966;
+    const double pi = 3.1415926535897932;
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x + w - rad, y + rad, rad, -half_pi, 0.0);
+    cairo_arc(cr, x + w - rad, y + h - rad, rad, 0.0, half_pi);
+    cairo_arc(cr, x + rad, y + h - rad, rad, half_pi, pi);
+    cairo_arc(cr, x + rad, y + rad, rad, pi, pi + half_pi);
+    cairo_close_path(cr);
+}
+
+static void on_blood_canvas_draw(gpointer area, gpointer cr, int width, int height, gpointer user_data) {
+    (void)area;
+    (void)width;
+    (void)height;
+    BloodCanvasBuf *buf = (BloodCanvasBuf *)user_data;
+    if (!buf || !buf->cmds || buf->len == 0) return;
+
+    const double two_pi = 6.2831853071795865;
+    for (size_t i = 0; i < buf->len; ++i) {
+        const BloodCanvasCmd *c = &buf->cmds[i];
+        cairo_set_source_rgba(cr, (double)c->r, (double)c->g, (double)c->b, (double)c->a);
+        if (c->kind == 0u) {
+            cairo_paint(cr);
+        } else if (c->kind == 1u) {
+            blood_cairo_round_rect(cr, (double)c->x, (double)c->y, (double)c->w, (double)c->h, (double)c->p0);
+            if ((c->flags & 1u) != 0u) {
+                cairo_fill(cr);
+            } else {
+                cairo_set_line_width(cr, (double)(c->p1 > 0.0f ? c->p1 : 1.5f));
+                cairo_stroke(cr);
+            }
+        } else if (c->kind == 2u) {
+            cairo_new_sub_path(cr);
+            cairo_arc(cr, (double)c->x, (double)c->y, (double)c->w, 0.0, two_pi);
+            if ((c->flags & 1u) != 0u) {
+                cairo_fill(cr);
+            } else {
+                cairo_set_line_width(cr, (double)(c->p0 > 0.0f ? c->p0 : 1.5f));
+                cairo_stroke(cr);
+            }
+        } else if (c->kind == 3u) {
+            cairo_set_line_cap(cr, 1); // CAIRO_LINE_CAP_ROUND
+            cairo_set_line_width(cr, (double)(c->p0 > 0.0f ? c->p0 : 2.0f));
+            cairo_move_to(cr, (double)c->x, (double)c->y);
+            cairo_line_to(cr, (double)c->w, (double)c->h);
+            cairo_stroke(cr);
+        } else if (c->kind == 4u) {
+            cairo_set_line_cap(cr, 1); // CAIRO_LINE_CAP_ROUND
+            cairo_set_line_width(cr, (double)(c->p2 > 0.0f ? c->p2 : 6.0f));
+            cairo_new_sub_path(cr);
+            cairo_arc(cr, (double)c->x, (double)c->y, (double)c->w, (double)c->p0, (double)c->p1);
+            cairo_stroke(cr);
+        }
+    }
+}
+
+uint64_t blood_gtk_canvas_new(int32_t content_w, int32_t content_h) {
+    gpointer area = gtk_drawing_area_new();
+    if (!area) return 0;
+    if (content_w > 0) gtk_drawing_area_set_content_width(area, content_w);
+    if (content_h > 0) gtk_drawing_area_set_content_height(area, content_h);
+    BloodCanvasBuf *buf = (BloodCanvasBuf *)calloc(1, sizeof(BloodCanvasBuf));
+    if (buf) {
+        g_object_set_data_full(area, "blood_canvas_buf", buf, NULL);
+        gtk_drawing_area_set_draw_func(area, on_blood_canvas_draw, buf, blood_canvas_buf_free);
+    }
+    return (uint64_t)(uintptr_t)g_object_ref_sink(area);
+}
+
+void blood_gtk_canvas_set_size(uint64_t canvas, int32_t content_w, int32_t content_h) {
+    if (!canvas) return;
+    gpointer area = (gpointer)(uintptr_t)canvas;
+    if (content_w > 0) gtk_drawing_area_set_content_width(area, content_w);
+    if (content_h > 0) gtk_drawing_area_set_content_height(area, content_h);
+}
+
+void blood_gtk_canvas_set_cmds(uint64_t canvas, const BloodCanvasCmd *cmds, size_t count) {
+    if (!canvas) return;
+    gpointer area = (gpointer)(uintptr_t)canvas;
+    BloodCanvasBuf *buf = (BloodCanvasBuf *)g_object_get_data(area, "blood_canvas_buf");
+    if (!buf) return;
+    if (count > buf->cap) {
+        size_t new_cap = count < 32u ? 32u : count;
+        BloodCanvasCmd *grown = (BloodCanvasCmd *)realloc(buf->cmds, new_cap * sizeof(BloodCanvasCmd));
+        if (!grown) return;
+        buf->cmds = grown;
+        buf->cap = new_cap;
+    }
+    if (count > 0 && cmds != NULL) {
+        memcpy(buf->cmds, cmds, count * sizeof(BloodCanvasCmd));
+    }
+    buf->len = count;
+    gtk_widget_queue_draw(area);
 }

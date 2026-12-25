@@ -1,0 +1,127 @@
+/// Zero-callback vector canvas command buffer (`gtk.CanvasCmd` & `gtk.CanvasDraw`)
+/// rendered by `GtkDrawingArea` inside GTK4's GSK pipeline with zero `allow_callbacks`.
+namespace gtk
+
+pub const CMD_CLEAR: u32 = 0u32
+pub const CMD_ROUND_RECT: u32 = 1u32
+pub const CMD_CIRCLE: u32 = 2u32
+pub const CMD_LINE: u32 = 3u32
+pub const CMD_ARC: u32 = 4u32
+
+pub const DRAW_FILL: u32 = 1u32
+pub const DRAW_STROKE: u32 = 2u32
+
+/// RGBA color with channels in `0.0..=1.0`.
+@derive(Copy, Eq, Show)
+pub struct Rgba {
+    r: f32 = 0.0f32
+    g: f32 = 0.0f32
+    b: f32 = 0.0f32
+    a: f32 = 1.0f32
+}
+
+pub fn Rgba.rgb_u8(r: u8, g: u8, b: u8, a: f32 = 1.0f32) -> Rgba {
+    Rgba {
+        r: r.to_f32() / 255.0f32,
+        g: g.to_f32() / 255.0f32,
+        b: b.to_f32() / 255.0f32,
+        a,
+    }
+}
+
+/// Flat C-ABI vector draw primitive matching `BloodCanvasCmd` in `blood_gtk_shim.c`.
+@repr(C) @derive(Copy, Eq)
+pub struct CanvasCmd {
+    kind: u32 = 0u32
+    flags: u32 = 0u32
+    x: f32 = 0.0f32
+    y: f32 = 0.0f32
+    w: f32 = 0.0f32
+    h: f32 = 0.0f32
+    p0: f32 = 0.0f32
+    p1: f32 = 0.0f32
+    p2: f32 = 0.0f32
+    r: f32 = 0.0f32
+    g: f32 = 0.0f32
+    b: f32 = 0.0f32
+    a: f32 = 1.0f32
+}
+
+/// Reusable vector draw command list (clear & refill across frames with zero heap churn).
+pub struct CanvasDraw {
+    cmds: Vec<CanvasCmd> = []
+}
+
+pub fn CanvasDraw.new(cap: u64 = 64u64) -> CanvasDraw {
+    CanvasDraw { cmds: Vec.with_capacity<CanvasCmd>(cap) }
+}
+
+pub fn CanvasDraw.clear(mut d: CanvasDraw) {
+    d.cmds.clear()
+}
+
+pub fn CanvasDraw.len(d: CanvasDraw) -> u64 {
+    d.cmds.len()
+}
+
+pub fn CanvasDraw.as_slice(d: CanvasDraw) -> [CanvasCmd] {
+    d.cmds.view_of()
+}
+
+pub fn CanvasDraw.fill_bg(mut d: CanvasDraw, color: Rgba) {
+    d.cmds.push(CanvasCmd {
+        kind: CMD_CLEAR,
+        flags: DRAW_FILL,
+        r: color.r, g: color.g, b: color.b, a: color.a,
+    })
+}
+
+pub fn CanvasDraw.fill_round_rect(mut d: CanvasDraw, x: f32, y: f32, w: f32, h: f32, radius: f32, color: Rgba) {
+    d.cmds.push(CanvasCmd {
+        kind: CMD_ROUND_RECT,
+        flags: DRAW_FILL,
+        x, y, w, h, p0: radius,
+        r: color.r, g: color.g, b: color.b, a: color.a,
+    })
+}
+
+pub fn CanvasDraw.stroke_round_rect(mut d: CanvasDraw, x: f32, y: f32, w: f32, h: f32, radius: f32, stroke_w: f32, color: Rgba) {
+    d.cmds.push(CanvasCmd {
+        kind: CMD_ROUND_RECT,
+        flags: DRAW_STROKE,
+        x, y, w, h, p0: radius, p1: stroke_w,
+        r: color.r, g: color.g, b: color.b, a: color.a,
+    })
+}
+
+pub fn CanvasDraw.fill_circle(mut d: CanvasDraw, cx: f32, cy: f32, radius: f32, color: Rgba) {
+    d.cmds.push(CanvasCmd {
+        kind: CMD_CIRCLE,
+        flags: DRAW_FILL,
+        x: cx, y: cy, w: radius,
+        r: color.r, g: color.g, b: color.b, a: color.a,
+    })
+}
+
+pub fn CanvasDraw.line(mut d: CanvasDraw, x1: f32, y1: f32, x2: f32, y2: f32, stroke_w: f32, color: Rgba) {
+    d.cmds.push(CanvasCmd {
+        kind: CMD_LINE,
+        flags: DRAW_STROKE,
+        x: x1, y: y1, w: x2, h: y2, p0: stroke_w,
+        r: color.r, g: color.g, b: color.b, a: color.a,
+    })
+}
+
+pub fn CanvasDraw.arc(mut d: CanvasDraw, cx: f32, cy: f32, radius: f32, start_rad: f32, end_rad: f32, stroke_w: f32, color: Rgba) {
+    d.cmds.push(CanvasCmd {
+        kind: CMD_ARC,
+        flags: DRAW_STROKE,
+        x: cx, y: cy, w: radius, p0: start_rad, p1: end_rad, p2: stroke_w,
+        r: color.r, g: color.g, b: color.b, a: color.a,
+    })
+}
+
+/// Direct constructor returning a leak-checked `gobject.Owned<Canvas>`.
+pub fn canvas_new(width: i32, height: i32) -> gobject.Owned<Canvas> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<Canvas>(GtkSys.canvas_new(width, height), "GtkDrawingArea")?
+}

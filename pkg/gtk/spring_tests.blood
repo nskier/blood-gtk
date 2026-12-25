@@ -1,0 +1,77 @@
+/// Pure-Blood unit tests for `gtk.Spring` closed-form physics and `gtk.CanvasDraw`.
+namespace gtk
+
+test "spring_underdamped_critically_and_overdamped_convergence" {
+    // Underdamped (bouncy) overshoots target then settles cleanly at 100.0
+    let s1 = SpringState.rest(0.0)
+    s1.retarget(100.0)
+    let peak: f64 = 0.0
+    let steps: u64 = 0u64
+    while steps < 240u64 {
+        let moving = s1.advance(1.0 / 60.0, Spring.bouncy())
+        if s1.value > peak { peak = s1.value }
+        steps += 1u64
+        if !moving { break }
+    }
+    assert peak > 100.0
+    assert s1.value == 100.0
+    assert s1.velocity == 0.0
+
+    // Critically damped / gentle settles monotonically without overshoot
+    let s2 = SpringState.rest(0.0)
+    s2.retarget(100.0)
+    let max2: f64 = 0.0
+    let i: u64 = 0u64
+    while i < 240u64 {
+        let moving = s2.advance(1.0 / 60.0, Spring.gentle())
+        if s2.value > max2 { max2 = s2.value }
+        i += 1u64
+        if !moving { break }
+    }
+    assert max2 <= 100.05
+    assert s2.value == 100.0
+
+    // Overdamped settles monotonically
+    let s3 = SpringState.rest(0.0)
+    s3.retarget(50.0)
+    let over = Spring { stiffness: 100.0, damping: 40.0 }
+    let j: u64 = 0u64
+    while j < 400u64 {
+        if !s3.advance(1.0 / 60.0, over) { break }
+        assert s3.value <= 50.01
+        j += 1u64
+    }
+    assert s3.value == 50.0
+}
+
+test "spring_midflight_retarget_preserves_velocity_and_zero_allocs" {
+    let s = SpringState.rest(0.0)
+    s.retarget(100.0)
+    let _ = s.advance(0.05, Spring.snappy())
+    assert s.velocity > 0.0
+    let v_before = s.velocity
+    s.retarget(20.0)
+    assert s.velocity == v_before
+
+    let allocs0 = std.perf.heap_allocs()
+    let k: u64 = 0u64
+    while k < 120u64 {
+        let _ = s.advance(1.0 / 60.0, Spring.snappy())
+        k += 1u64
+    }
+    assert std.perf.heap_allocs() == allocs0
+    assert s.value == 20.0
+}
+
+test "canvas_draw_builder_and_abi_size" {
+    assert std.mem.size_of<CanvasCmd>() == 52u64
+    let d = CanvasDraw.new()
+    let accent = Rgba.rgb_u8(53u8, 132u8, 228u8)
+    d.fill_round_rect(0.0f32, 0.0f32, 200.0f32, 100.0f32, 12.0f32, accent)
+    d.arc(100.0f32, 50.0f32, 32.0f32, 0.0f32, 3.14f32, 6.0f32, accent)
+    d.line(10.0f32, 80.0f32, 190.0f32, 80.0f32, 2.0f32, accent)
+    assert d.len() == 3u64
+    assert d.as_slice()[0u64].kind == CMD_ROUND_RECT
+    assert d.as_slice()[1u64].kind == CMD_ARC
+    assert d.as_slice()[2u64].kind == CMD_LINE
+}

@@ -78,6 +78,9 @@ pub struct TestWidget {
     page_names: Vec<str> = []
     page_titles: Vec<str> = []
     page_icons: Vec<str> = []
+    canvas_w: i32 = 0i32
+    canvas_h: i32 = 0i32
+    canvas_cmd_count: u64 = 0u64
 }
 
 /// Recorded toast shown via `Cmds.toast`.
@@ -146,6 +149,7 @@ pub struct TestCounters {
     live_widgets: u64 = 0u64
     prop_mutations: u64 = 0u64
     vlist_uploads: u64 = 0u64
+    canvas_uploads: u64 = 0u64
     batch_count: u64 = 0u64
     batch_depth: i32 = 0i32
 }
@@ -160,6 +164,9 @@ pub struct QueuedEvent {
 pub struct TestState {
     next_handle: u64 = 100u64
     next_timer_id: u32 = 1u32
+    next_tick_id: u32 = 1u32
+    tick_id: u32 = 0u32
+    tick_slot: u32 = 0u32
     app_handle: u64 = 0u64
     app_id: str = ""
     win_handle: u64 = 0u64
@@ -275,6 +282,7 @@ pub service TestControl {
     fn applied_css() -> Vec<str>
     fn screenshots() -> Vec<str>
     fn window_closed() -> bool
+    fn tick_active() -> bool
 
     // Synthetic event injection (by logical widget key or global)
     fn push_click(key: str) -> bool
@@ -290,6 +298,7 @@ pub service TestControl {
     fn push_wake(tag: u32, payload: i64)
     fn push_timeout(source_id: u32) -> bool
     fn push_all_timeouts() -> u64
+    fn push_tick(frame_time_us: i64) -> bool
     fn push_close()
     fn push_raw_event(ev: gobject.RawEvent, text: str)
 }
@@ -571,6 +580,25 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
+    fn add_frame_tick(_win: u64, slot: u32) -> u32 {
+        with_st(shared) { mut st =>
+            let id = st.next_tick_id
+            st.next_tick_id += 1u32
+            st.tick_id = id
+            st.tick_slot = slot
+            id
+        }
+    }
+
+    fn remove_frame_tick(_win: u64, tick_id: u32) {
+        with_st(shared) { mut st =>
+            if st.tick_id == tick_id {
+                st.tick_id = 0u32
+                st.tick_slot = 0u32
+            }
+        }
+    }
+
     fn create_widget(
         kind: NodeKind,
         key: str,
@@ -630,6 +658,8 @@ pub layer TestBackend(): Backend, TestControl {
                 spacing,
                 hexpand: def_exp,
                 vexpand: def_exp,
+                canvas_w: if kind == .Canvas { min_val.to_i32() } else { 0i32 },
+                canvas_h: if kind == .Canvas { max_val.to_i32() } else { 0i32 },
             })
             st.handle_to_idx.insert(main, idx)
             if aux1 != 0u64 { st.aux_to_main.insert(aux1, main) }
@@ -1104,6 +1134,26 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
+    fn set_canvas_size(h: u64, width: i32, height: i32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].canvas_w = width
+                st.widgets[idx].canvas_h = height
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_canvas_cmds(h: u64, cmds: [gtk.CanvasCmd]) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].canvas_cmd_count = cmds.len()
+                st.counters.prop_mutations += 1u64
+                st.counters.canvas_uploads += 1u64
+            }
+        }
+    }
+
     fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
         if child == 0u64 { return }
         with_st(shared) { mut st =>
@@ -1297,6 +1347,10 @@ pub layer TestBackend(): Backend, TestControl {
 
     fn window_closed() -> bool {
         with_st(shared) { mut st => st.win_closed }
+    }
+
+    fn tick_active() -> bool {
+        with_st(shared) { mut st => st.tick_id != 0u32 }
     }
 
     fn push_click(key: str) -> bool {
@@ -1520,6 +1574,21 @@ pub layer TestBackend(): Backend, TestControl {
                 i += 1u64
             }
             fired
+        }
+    }
+
+    fn push_tick(frame_time_us: i64) -> bool {
+        with_st(shared) { mut st =>
+            if st.tick_id == 0u32 {
+                return false
+            }
+            let slot = st.tick_slot
+            push_event_locked(
+                mut st,
+                gobject.RawEvent { kind: gobject.EV_TICK, slot, a: frame_time_us },
+                "",
+            )
+            true
         }
     }
 

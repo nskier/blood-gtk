@@ -1,0 +1,117 @@
+/// Pure-Blood closed-form damped harmonic spring physics (`gtk.Spring` & `gtk.SpringState`),
+/// modeled after Blood `pkg/motion` for zero-FFI 60/120fps animations synced to `GdkFrameClock`.
+namespace gtk
+
+/// Analytical harmonic spring parameters (unit mass `m = 1.0`).
+@derive(Copy, Eq, Show)
+pub struct Spring {
+    stiffness: f64 = 300.0
+    damping: f64 = 26.0
+}
+
+/// Crisp, responsive UI spring (slight lively feel, settles ~280 ms).
+pub fn Spring.snappy() -> Spring { Spring { stiffness: 320.0, damping: 28.0 } }
+
+/// Smooth, calm spring with zero overshoot (critically damped).
+pub fn Spring.gentle() -> Spring { Spring { stiffness: 180.0, damping: 26.83 } }
+
+/// Playful underdamped spring with gentle overshoot.
+pub fn Spring.bouncy() -> Spring { Spring { stiffness: 280.0, damping: 16.0 } }
+
+/// Fast, high-stiffness micro-interaction spring.
+pub fn Spring.stiff() -> Spring { Spring { stiffness: 520.0, damping: 42.0 } }
+
+/// Live value + velocity + target state for one animated scalar property.
+@derive(Copy, Eq, Show)
+pub struct SpringState {
+    value: f64 = 0.0
+    velocity: f64 = 0.0
+    target: f64 = 0.0
+}
+
+/// Construct a spring already at rest at `initial`.
+pub fn SpringState.rest(initial: f64) -> SpringState {
+    SpringState { value: initial, velocity: 0.0, target: initial }
+}
+
+/// Retarget smoothly mid-flight while preserving exact current `value` and `velocity`.
+pub fn SpringState.retarget(mut s: SpringState, new_target: f64) {
+    s.target = new_target
+}
+
+/// Snap immediately to `val` with zero velocity.
+pub fn SpringState.snap(mut s: SpringState, val: f64) {
+    s.value = val
+    s.velocity = 0.0
+    s.target = val
+}
+
+/// Returns true while the spring is still in motion toward `target`.
+pub fn SpringState.is_moving(s: SpringState, eps: f64 = 0.005) -> bool {
+    std.f64.abs(s.target - s.value) > eps || std.f64.abs(s.velocity) > eps
+}
+
+/// Advance the spring analytically by `dt_sec` seconds (exact closed-form solution for
+/// underdamped, critically damped, and overdamped regimes; zero heap allocations).
+/// Returns `true` while still moving, `false` once settled cleanly on `target`.
+pub fn SpringState.advance(mut s: SpringState, dt_sec: f64, sp: Spring) -> bool {
+    if !s.is_moving() {
+        s.value = s.target
+        s.velocity = 0.0
+        return false
+    }
+    let dt = if dt_sec <= 0.0 { 0.0 } else if dt_sec > 0.1 { 0.1 } else { dt_sec }
+    if dt == 0.0 {
+        return true
+    }
+
+    let k = if sp.stiffness > 0.001 { sp.stiffness } else { 0.001 }
+    let c = if sp.damping >= 0.0 { sp.damping } else { 0.0 }
+    let omega = std.f64.sqrt(k)
+    let zeta = c / (2.0 * omega)
+
+    let x0 = s.value - s.target
+    let v0 = s.velocity
+    let x1: f64 = 0.0
+    let v1: f64 = 0.0
+
+    if zeta < 0.9999 {
+        // Underdamped closed form
+        let decay = std.f64.exp(-zeta * omega * dt)
+        let wd = omega * std.f64.sqrt(1.0 - zeta * zeta)
+        let a = x0
+        let b = (v0 + zeta * omega * x0) / wd
+        let cs = std.f64.cos(wd * dt)
+        let sn = std.f64.sin(wd * dt)
+        x1 = decay * (a * cs + b * sn)
+        v1 = decay * ((b * wd - a * zeta * omega) * cs - (a * wd + b * zeta * omega) * sn)
+    } else if zeta <= 1.0001 {
+        // Critically damped closed form
+        let decay = std.f64.exp(-omega * dt)
+        let a = x0
+        let b = v0 + omega * x0
+        x1 = decay * (a + b * dt)
+        v1 = decay * (b - omega * (a + b * dt))
+    } else {
+        // Overdamped closed form
+        let disc = std.f64.sqrt(zeta * zeta - 1.0)
+        let r1 = -omega * (zeta - disc)
+        let r2 = -omega * (zeta + disc)
+        let denom = r1 - r2
+        let c1 = (v0 - r2 * x0) / denom
+        let c2 = (r1 * x0 - v0) / denom
+        let e1 = std.f64.exp(r1 * dt)
+        let e2 = std.f64.exp(r2 * dt)
+        x1 = c1 * e1 + c2 * e2
+        v1 = c1 * r1 * e1 + c2 * r2 * e2
+    }
+
+    s.value = s.target + x1
+    s.velocity = v1
+    if !s.is_moving() {
+        s.value = s.target
+        s.velocity = 0.0
+        return false
+    }
+    true
+}

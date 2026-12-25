@@ -735,6 +735,30 @@ priv fn Reconciler.sync_props<Msg>(
                 stats.prop_mutations += 1u64
             }
         }
+        .Canvas => {
+            let w = decl.f64_2[d_idx].to_i32()
+            let ch = decl.f64_3[d_idx].to_i32()
+            let wh_bits = ((w.to_u64() & 4294967295u64) << 32u64) | (ch.to_u64() & 4294967295u64)
+            if is_new {
+                r.nodes[c_idx].f64_1_bits = wh_bits
+            } else if wh_bits != r.nodes[c_idx].f64_1_bits {
+                Backend.set_canvas_size(h, w, ch)
+                r.nodes[c_idx].f64_1_bits = wh_bits
+                stats.prop_mutations += 1u64
+            }
+            let range_idx = decl.int1[d_idx]
+            let new_rev = decl.revs[d_idx]
+            if is_new || new_rev != r.nodes[c_idx].rev {
+                if range_idx >= 0i32 && range_idx.to_u64() < decl.canvas_ranges.len() {
+                    let (start, count) = decl.canvas_ranges[range_idx.to_u64()]
+                    let s0 = start.to_u64()
+                    let s1 = s0 + count.to_u64()
+                    Backend.set_canvas_cmds(h, decl.canvas_cmd_pool.view_of()[s0..s1])
+                }
+                r.nodes[c_idx].rev = new_rev
+                stats.prop_mutations += 1u64
+            }
+        }
         _ => {}
     }
 
@@ -910,6 +934,8 @@ priv fn Reconciler.reconcile_node<Msg>(
     r.sync_props(decl, c_idx, d_idx, is_new, mut stats)
     if kind == .VList && decl.int1[d_idx] != -2i32 {
         decl.vlist_prev_rev.insert(kh, decl.revs[d_idx])
+    } else if kind == .Canvas {
+        decl.canvas_prev_rev.insert(kh, decl.revs[d_idx])
     }
 
     // Reconcile children if container or Memo
@@ -1221,6 +1247,8 @@ pub fn Reconciler.commit<Msg>(
             } else if k == .VList {
                 let _ = decl.vlist_prev_rev.remove(kh)
                 let _ = r.vlist_by_key.remove(r.nodes[j].str1)
+            } else if k == .Canvas {
+                let _ = decl.canvas_prev_rev.remove(kh)
             } else if k == .Shortcut {
                 Backend.unregister_shortcut(r.app_handle, r.nodes[j].str1, slot)
             }

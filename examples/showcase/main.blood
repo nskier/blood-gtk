@@ -36,6 +36,7 @@ pub enum Msg {
     ActivateLogRow { pos: u32 }
     BumpFastCounter
     BumpMemoRev
+    Tick { frame_us: i64 }
     QuitApp
 }
 
@@ -46,7 +47,11 @@ pub struct State {
     banner_revealed: bool = true
     greeting: str = "Hello from Blood + Libadwaita"
     progress: f64 = 72.0
-    advanced_expanded: bool = true
+    gauge_spring: gtk.SpringState = gtk.SpringState.rest(72.0)
+    last_tick_us: i64 = 0i64
+    canvas_rev: u64 = 1u64
+    history: Vec<f64> = [34.0, 42.0, 38.0, 51.0, 47.0, 58.0, 63.0, 55.0, 68.0, 62.0, 74.0, 69.0, 78.0, 71.0, 66.0, 72.0]
+    advanced_expanded: bool = false
     sheet_open: bool = false
     last_file: str = "None selected"
     wake_count: u64 = 0u64
@@ -215,6 +220,118 @@ priv fn draw_sidebar_row(mut v: adw.app.View<Msg>, key: str, icon: str, label: s
     v.margins(8i32, 8i32, 8i32, 8i32)
 }
 
+priv fn build_gauge_canvas(s: State) -> gtk.CanvasDraw {
+    let cd = gtk.CanvasDraw.new(64u64)
+
+    // Adwaita Light / Dark adaptive palette
+    let accent = if s.dark {
+        gtk.Rgba.rgb_u8(120u8, 174u8, 237u8, 1.0f32)
+    } else {
+        gtk.Rgba.rgb_u8(53u8, 132u8, 228u8, 1.0f32)
+    }
+    let accent_glow = if s.dark {
+        gtk.Rgba.rgb_u8(120u8, 174u8, 237u8, 0.22f32)
+    } else {
+        gtk.Rgba.rgb_u8(53u8, 132u8, 228u8, 0.16f32)
+    }
+    let trend_col = if s.dark {
+        gtk.Rgba.rgb_u8(87u8, 227u8, 137u8, 0.95f32)
+    } else {
+        gtk.Rgba.rgb_u8(38u8, 162u8, 105u8, 0.95f32)
+    }
+    let track = if s.dark {
+        gtk.Rgba { r: 1.0f32, g: 1.0f32, b: 1.0f32, a: 0.11f32 }
+    } else {
+        gtk.Rgba { r: 0.0f32, g: 0.0f32, b: 0.0f32, a: 0.09f32 }
+    }
+    let panel_bg = if s.dark {
+        gtk.Rgba { r: 1.0f32, g: 1.0f32, b: 1.0f32, a: 0.045f32 }
+    } else {
+        gtk.Rgba { r: 0.0f32, g: 0.0f32, b: 0.0f32, a: 0.035f32 }
+    }
+    let grid_col = if s.dark {
+        gtk.Rgba { r: 1.0f32, g: 1.0f32, b: 1.0f32, a: 0.07f32 }
+    } else {
+        gtk.Rgba { r: 0.0f32, g: 0.0f32, b: 0.0f32, a: 0.06f32 }
+    }
+
+    // 1. Left: 270-degree spring-driven radial gauge
+    let cx = 56.0f32
+    let cy = 56.0f32
+    let rad = 36.0f32
+    let start_rad = 0.75 * std.f64.PI
+    let sweep_max = 1.5 * std.f64.PI
+    let clamped = if s.gauge_spring.value < 0.0 {
+        0.0
+    } else if s.gauge_spring.value > 100.0 {
+        100.0
+    } else {
+        s.gauge_spring.value
+    }
+    let frac = clamped / 100.0
+    let end_rad = start_rad + frac * sweep_max
+
+    cd.fill_circle(cx, cy, 24.0f32, panel_bg)
+    cd.arc(cx, cy, rad, start_rad.to_f32(), (start_rad + sweep_max).to_f32(), 8.0f32, track)
+    if frac > 0.005 {
+        cd.arc(cx, cy, rad, start_rad.to_f32(), end_rad.to_f32(), 14.0f32, accent_glow)
+        cd.arc(cx, cy, rad, start_rad.to_f32(), end_rad.to_f32(), 8.0f32, accent)
+        let tip_x = cx + (rad.to_f64() * std.f64.cos(end_rad)).to_f32()
+        let tip_y = cy + (rad.to_f64() * std.f64.sin(end_rad)).to_f32()
+        cd.fill_circle(tip_x, tip_y, 5.2f32, trend_col)
+    }
+    cd.fill_circle(cx, cy, 4.5f32, accent)
+
+    // Divider line
+    cd.line(118.0f32, 16.0f32, 118.0f32, 92.0f32, 1.0f32, grid_col)
+
+    // 2. Right: Rounded sparkline panel + 16 telemetry bars + live spring bar + emerald trend line
+    cd.fill_round_rect(134.0f32, 10.0f32, 368.0f32, 88.0f32, 10.0f32, panel_bg)
+    cd.stroke_round_rect(134.0f32, 10.0f32, 368.0f32, 88.0f32, 10.0f32, 1.0f32, grid_col)
+    cd.line(146.0f32, 32.0f32, 490.0f32, 32.0f32, 1.0f32, grid_col)
+    cd.line(146.0f32, 54.0f32, 490.0f32, 54.0f32, 1.0f32, grid_col)
+    cd.line(146.0f32, 76.0f32, 490.0f32, 76.0f32, 1.0f32, grid_col)
+
+    let n = s.history.len()
+    let bar_w = 14.0f32
+    let step_x = 21.0f32
+    let base_x = 152.0f32
+    let base_y = 88.0f32
+    let max_h = 68.0f32
+
+    let i: u64 = 0u64
+    let prev_px = 0.0f32
+    let prev_py = 0.0f32
+    while i < n {
+        let is_last = i + 1u64 == n
+        let raw_v = if is_last { clamped } else { s.history[i] }
+        let v_clamped = if raw_v < 2.0 { 2.0 } else if raw_v > 100.0 { 100.0 } else { raw_v }
+        let bh = ((v_clamped / 100.0) * max_h.to_f64()).to_f32()
+        let bx = base_x + i.to_f32() * step_x
+        let by = base_y - bh
+        let alpha = if is_last {
+            1.0f32
+        } else {
+            0.28f32 + (i.to_f32() / 16.0f32) * 0.48f32
+        }
+        let bar_col = gtk.Rgba { r: accent.r, g: accent.g, b: accent.b, a: alpha }
+        cd.fill_round_rect(bx, by, bar_w, bh, 4.0f32, bar_col)
+
+        let px = bx + bar_w * 0.5f32
+        let py = by
+        if i > 0u64 {
+            cd.line(prev_px, prev_py, px, py, 2.0f32, trend_col)
+        }
+        prev_px = px
+        prev_py = py
+        i += 1u64
+    }
+    if n > 0u64 {
+        cd.fill_circle(prev_px, prev_py, 3.8f32, trend_col)
+    }
+    cd
+}
+
 priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
     v.vbox("ov_root", 0i32) { mut v =>
         v.banner(
@@ -227,9 +344,28 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
 
         v.prefs_page("ov_prefs") { mut v =>
             v.prefs_group(
+                "ov_grp_meter",
+                "Live Spring Vector Canvas & Synced Controls",
+                "Zero-callback gtk.Canvas + closed-form gtk.Spring synced to GdkFrameClock",
+            ) { mut v =>
+                v.vbox("meter_card", 0i32) { mut v =>
+                    v.vbox("meter_box", 10i32) { mut v =>
+                        let cd = build_gauge_canvas(s)
+                        v.canvas("ov_gauge", 512i32, 108i32, cd.as_slice(), s.canvas_rev)
+                        v.align(.Center, .Center)
+                        let pct = s.progress.to_i64()
+                        v.progress_bar("ov_pbar", s.progress / 100.0, "${pct}% Target Throughput")
+                        v.scale("ov_scale", 0.0, 100.0, 1.0, s.progress, { val => Msg.SetProgress { val } })
+                    }
+                    v.margins(14i32, 12i32, 16i32, 16i32)
+                }
+                v.css("card")
+            }
+
+            v.prefs_group(
                 "ov_grp_controls",
                 "Appearance & Libadwaita v2 Controls",
-                "Native ComboRow, SpinRow, ExpanderRow, SwitchRow, and EntryRow",
+                "Native ComboRow, SpinRow, EntryRow, and ExpanderRow",
             ) { mut v =>
                 v.combo_row(
                     "cmb_scheme",
@@ -242,7 +378,7 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
                 v.spin_row(
                     "spin_progress",
                     "Target Throughput (%)",
-                    "Native AdwSpinRow synced live with GtkProgressBar & GtkScale",
+                    "Native AdwSpinRow driving the spring gauge above",
                     0.0,
                     100.0,
                     5.0,
@@ -271,22 +407,6 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
                     )
                     v.info_row("info_file", "Last Opened File", "Selected via native GtkFileDialog", s.last_file)
                 }
-            }
-
-            v.prefs_group(
-                "ov_grp_meter",
-                "Live Synced GTK4 Controls",
-                "GtkScale & AdwSpinRow both drive the same Blood TEA state",
-            ) { mut v =>
-                v.vbox("meter_card", 0i32) { mut v =>
-                    v.vbox("meter_box", 10i32) { mut v =>
-                        let pct = s.progress.to_i64()
-                        v.progress_bar("ov_pbar", s.progress / 100.0, "${pct}% Target Throughput")
-                        v.scale("ov_scale", 0.0, 100.0, 1.0, s.progress, { val => Msg.SetProgress { val } })
-                    }
-                    v.margins(14i32, 12i32, 16i32, 16i32)
-                }
-                v.css("card")
             }
 
             v.prefs_group(
@@ -431,6 +551,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
 
     v.on_file("open", { path => Msg.FileChosen { path: path.clone() } })
     v.on_wake(1u32, { payload => Msg.WakeReceived { payload } })
+    v.on_tick(s.gauge_spring.is_moving(), { us => Msg.Tick { frame_us: us } })
     v.shortcut("toggle_dark", "<Control>d", Msg.SetDark { enabled: !s.dark })
     v.shortcut("open_file", "<Control>o", Msg.OpenFileDialog)
     v.shortcut("toggle_sheet", "<Control>b", Msg.SetSheetOpen { open: !s.sheet_open })
@@ -526,10 +647,12 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
         .SetDark { enabled } => {
             s.dark = enabled
             s.scheme_preset = if enabled { 2u32 } else { 1u32 }
+            s.canvas_rev += 1u64
             cmds.set_color_scheme(if enabled { .ForceDark } else { .ForceLight })
         }
         .SetSchemePreset { index } => {
             s.scheme_preset = index
+            s.canvas_rev += 1u64
             if index == 0u32 {
                 cmds.set_color_scheme(.Default)
             } else if index == 1u32 {
@@ -542,7 +665,16 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
         }
         .SetBanner { revealed } => s.banner_revealed = revealed
         .SetGreeting { text } => s.greeting = move text
-        .SetProgress { val } => s.progress = val
+        .SetProgress { val } => {
+            s.progress = val
+            s.gauge_spring.retarget(val)
+            s.last_tick_us = 0i64
+            if s.history.len() >= 16u64 {
+                let _ = s.history.remove(0u64) ?? 0.0
+            }
+            s.history.push(val)
+            s.canvas_rev += 1u64
+        }
         .SetAdvancedExpanded { expanded } => s.advanced_expanded = expanded
         .SetSheetOpen { open } => s.sheet_open = open
         .MenuAction { action } => {
@@ -585,6 +717,9 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
             s.banner_revealed = true
             s.greeting = "Hello from Blood + Libadwaita"
             s.progress = 72.0
+            s.gauge_spring.retarget(72.0)
+            s.last_tick_us = 0i64
+            s.canvas_rev += 1u64
             s.log_query = ""
             s.log_level = "ALL"
             s.fast_clicks = 0u64
@@ -605,6 +740,16 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
         }
         .BumpFastCounter => s.fast_clicks += 1u64
         .BumpMemoRev => s.memo_rev += 1u64
+        .Tick { frame_us } => {
+            let dt = if s.last_tick_us == 0i64 {
+                0.0166666667
+            } else {
+                (frame_us - s.last_tick_us).to_f64() / 1000000.0
+            }
+            s.last_tick_us = frame_us
+            let _ = s.gauge_spring.advance(dt, gtk.Spring.snappy())
+            s.canvas_rev += 1u64
+        }
         .QuitApp => cmds.quit()
     }
 }
@@ -711,10 +856,21 @@ test "showcase_v2_headless_navigation_widgets_dialogs_and_wake" {
         assert runner.state.dark
         assert adw.app.TestControl.color_scheme() == adw.ColorScheme.ForceDark
 
-        // Test SpinRow value change -> syncs progress
+        // Test SpinRow value change -> syncs progress & arms GdkFrameClock spring animation!
         assert adw.app.TestControl.push_value("spin_progress", 85.0)
         let _ = runner.pump(draw, on)?
         assert runner.state.progress == 85.0
+        assert adw.app.TestControl.tick_active()
+        let tick_us: i64 = 1000000i64
+        let ticks: u64 = 0u64
+        while adw.app.TestControl.tick_active() && ticks < 180u64 {
+            tick_us += 16667i64
+            assert adw.app.TestControl.push_tick(tick_us)
+            let _ = runner.pump(draw, on)?
+            ticks += 1u64
+        }
+        assert !adw.app.TestControl.tick_active()
+        assert runner.state.gauge_spring.value == 85.0
 
         // Test MenuButton -> Open FileDialog -> choose path
         assert adw.app.TestControl.push_menu_action("menu_open")

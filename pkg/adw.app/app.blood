@@ -46,6 +46,7 @@ pub struct TestRunner<S, Msg: Discard> {
     priv pending_alerts: Map<u32, Msg> = Map.new<u32, Msg>()
     priv pending_file_dialogs: Map<u32, str> = Map.new<u32, str>()
     priv pending_vlist_rows: Map<str, str> = Map.new<str, str>()
+    priv tick_id: u32 = 0u32
 }
 
 /// Open a new application session against the active `Backend` (`LiveBackend` or `TestBackend`).
@@ -134,6 +135,12 @@ pub fn TestRunner.render<S, Msg: std.Storable>(
     let populated = view.finish()
     let stats = r.reconciler.commit(mut populated, r.win_handle, r.toast_overlay, r.app_handle)?
     r.decl = move populated
+    if r.decl.wants_tick && r.tick_id == 0u32 {
+        r.tick_id = Backend.add_frame_tick(r.win_handle, FRAME_TICK_SLOT)
+    } else if !r.decl.wants_tick && r.tick_id != 0u32 {
+        Backend.remove_frame_tick(r.win_handle, r.tick_id)
+        r.tick_id = 0u32
+    }
     r.flush_pending_vlists()
     stats
 }
@@ -402,10 +409,15 @@ pub fn TestRunner.close<S, Msg>(mut r: TestRunner<S, Msg>) needs { Backend } {
     r.pending_file_dialogs.clear()
     r.pending_vlist_rows.clear()
 
+    if r.tick_id != 0u32 {
+        Backend.remove_frame_tick(r.win_handle, r.tick_id)
+        r.tick_id = 0u32
+    }
     r.reconciler.close(r.toast_overlay)
     r.decl.clear_frame()
     r.decl.memo_prev.clear()
     r.decl.vlist_prev_rev.clear()
+    r.decl.canvas_prev_rev.clear()
     r.decl.key_to_slot.clear()
     r.decl.slot_msgs.clear()
     r.decl.slot_free.clear()

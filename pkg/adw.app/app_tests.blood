@@ -1198,3 +1198,101 @@ test "vlist_zero_text_pool_bloat_and_slot_cmd" {
         assert TestControl.counters().live_widgets == 0u64
     }
 }
+
+
+// ============================================================================
+// Test 12: Phase 4 Vector Canvas (`v.canvas`) & Frame-Clock Spring (`v.on_tick`)
+// ============================================================================
+
+@derive(Copy, Eq, Show)
+enum AnimMsg {
+    SetTarget { val: f64 }
+    FrameTick { frame_us: i64 }
+}
+
+@derive(Copy)
+struct AnimState {
+    spring: gtk.SpringState = gtk.SpringState.rest(0.0)
+    last_us: i64 = 0i64
+    canvas_rev: u64 = 1u64
+    ticks_seen: u64 = 0u64
+}
+
+fn draw_anim(s: AnimState, mut v: View<AnimMsg>) {
+    v.on_tick(s.spring.is_moving(), { us => .FrameTick { frame_us: us } })
+    let cd = gtk.CanvasDraw.new(8u64)
+    cd.fill_bg(gtk.Rgba.rgb_u8(24u8, 24u8, 28u8))
+    let w = (s.spring.value * 2.0).to_f32()
+    cd.fill_round_rect(10.0f32, 10.0f32, w, 24.0f32, 6.0f32, gtk.Rgba.rgb_u8(53u8, 132u8, 228u8))
+    v.vbox("anim_root", 8i32) { mut v =>
+        v.canvas("anim_canvas", 240i32, 64i32, cd.as_slice(), s.canvas_rev)
+        v.button("go_100", "Go", .SetTarget { val: 100.0 })
+    }
+}
+
+fn on_anim(mut s: AnimState, move msg: AnimMsg, mut _cmds: Cmds<AnimMsg>) {
+    match msg {
+        .SetTarget { val } => {
+            s.spring.retarget(val)
+            s.last_us = 0i64
+        }
+        .FrameTick { frame_us } => {
+            let dt = if s.last_us == 0i64 {
+                0.0166666667
+            } else {
+                (frame_us - s.last_us).to_f64() / 1000000.0
+            }
+            s.last_us = frame_us
+            let _ = s.spring.advance(dt, gtk.Spring.snappy())
+            s.ticks_seen += 1u64
+            s.canvas_rev += 1u64
+        }
+    }
+}
+
+test "canvas_and_spring_frame_clock_tick_auto_disarms" {
+    provide { TestBackend } {
+        let app = TestRunner.open<AnimState, AnimMsg>(RunConfig { title: "Anim" }, AnimState {})?
+        let _ = app.render(draw_anim)?
+
+        // At rest: canvas uploaded once, frame tick is disarmed (0% idle CPU)!
+        let c0 = must_widget("anim_canvas")?
+        assert c0.kind == .Canvas
+        assert c0.canvas_w == 240i32
+        assert c0.canvas_h == 64i32
+        assert c0.canvas_cmd_count == 2u64
+        assert TestControl.counters().canvas_uploads == 1u64
+        assert !TestControl.tick_active()
+        assert !TestControl.push_tick(16666i64)
+
+        // Warm redraw with same rev -> 0 mutations, 0 extra canvas uploads!
+        let st_warm = app.render(draw_anim)?
+        assert st_warm.prop_mutations == 0u64
+        assert TestControl.counters().canvas_uploads == 1u64
+
+        // Trigger spring retarget -> frame clock arms automatically!
+        assert TestControl.push_click("go_100")
+        assert app.pump(draw_anim, on_anim)? == 1u64
+        assert TestControl.tick_active()
+
+        // Drive 60Hz ticks until spring settles cleanly
+        let t_us: i64 = 1000000i64
+        let steps: u64 = 0u64
+        while TestControl.tick_active() && steps < 180u64 {
+            t_us += 16667i64
+            assert TestControl.push_tick(t_us)
+            assert app.pump(draw_anim, on_anim)? == 1u64
+            steps += 1u64
+        }
+
+        // Settled cleanly on target & frame clock auto-disarmed!
+        assert !TestControl.tick_active()
+        assert steps > 5u64 && steps < 120u64
+        assert app.state.spring.value == 100.0
+        assert !app.state.spring.is_moving()
+        assert TestControl.counters().canvas_uploads == 1u64 + steps
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}

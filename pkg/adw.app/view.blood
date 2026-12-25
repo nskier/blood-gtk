@@ -187,6 +187,12 @@ pub struct Decl<Msg: Discard> {
     vlist_prev_rev: Map<u64, u64> = Map.new<u64, u64>()
     vlist_payloads: Vec<str> = []
 
+    // Phase 4 reusable flat Canvas command buffer & GdkFrameClock tick request
+    canvas_prev_rev: Map<u64, u64> = Map.new<u64, u64>()
+    canvas_cmd_pool: Vec<gtk.CanvasCmd> = []
+    canvas_ranges: Vec<(u32, u32)> = []
+    wants_tick: bool = false
+
     // Inline payload event probe state (active only during payload event resolution)
     probing: bool = false
     probe_done: bool = false
@@ -245,6 +251,9 @@ pub fn Decl.clear_frame<Msg>(mut d: Decl<Msg>) {
     d.css_links.clear()
     d.menu_items.clear()
     d.vlist_payloads = []
+    d.canvas_cmd_pool.clear()
+    d.canvas_ranges.clear()
+    d.wants_tick = false
     d.memo_skipped = 0u64
     d.probing = false
     d.probe_done = false
@@ -803,6 +812,21 @@ pub fn View.on_wake<Msg>(mut v: View<Msg>, tag: u32, on_wake: (i64) -> Msg) {
     }
 }
 
+/// Declarative `GdkFrameClock` animation tick hook synced to monitor vsync (60/120/144Hz).
+/// Automatically disarms the native GTK tick callback whenever `active == false` (0% idle CPU).
+pub fn View.on_tick<Msg>(mut v: View<Msg>, active: bool, on_tick: (i64) -> Msg) {
+    if v.decl.probing {
+        if active && !v.decl.probe_done && v.decl.probe_kind == gobject.EV_TICK {
+            v.decl.probe_done = true
+            v.decl.probe_resolved = .Some(on_tick(v.decl.probe_a))
+        }
+        return
+    }
+    if active {
+        v.decl.wants_tick = true
+    }
+}
+
 /// Register a global application keyboard shortcut (`GSimpleAction` + `gtk_application_set_accels_for_action`)
 /// dispatching `msg` on `EV_MENU_ACTION`. Creates no visible widget.
 pub fn View.shortcut<Msg>(mut v: View<Msg>, action: str, accel: str, move msg: Msg) {
@@ -1164,6 +1188,43 @@ pub fn View.vlist_slot<Msg>(
     let _ = v.push_node(
         .VList, key, .None, "", "", "", false, "", -2i32, .Vertical, .None,
         0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
+    )
+}
+
+/// Zero-callback vector canvas (`GtkDrawingArea`) accepting a flat `[gtk.CanvasCmd]` buffer.
+/// Skips copying & uploading commands completely when `rev` matches the previously committed frame.
+pub fn View.canvas<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    width: i32,
+    height: i32,
+    cmds: [gtk.CanvasCmd],
+    rev: u64,
+) {
+    if v.decl.probing {
+        v.last_node = NO_NODE
+        return
+    }
+    let range_idx: i32 = -1i32
+    let kh = mix_key_hash(v.cur_key_hash, key)
+    let unchanged = match v.decl.canvas_prev_rev.lookup(kh) {
+        .Some(prev) => prev == rev
+        .None => false
+    }
+    if !unchanged {
+        let start = v.decl.canvas_cmd_pool.len().to_u32()
+        let n = cmds.len()
+        let i: u64 = 0u64
+        while i < n {
+            v.decl.canvas_cmd_pool.push(cmds[i])
+            i += 1u64
+        }
+        range_idx = v.decl.canvas_ranges.len().to_i32()
+        v.decl.canvas_ranges.push((start, n.to_u32()))
+    }
+    let _ = v.push_node(
+        .Canvas, key, .None, "", "", "", false, "", range_idx, .Horizontal, .None,
+        0.0, width.to_f64(), height.to_f64(), 0.0, rev, false, false, .None,
     )
 }
 

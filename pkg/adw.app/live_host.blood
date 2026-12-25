@@ -214,6 +214,20 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    fn add_frame_tick(win: u64, slot: u32) -> u32 {
+        if win != 0u64 {
+            gtk.GtkSys.widget_add_tick(win, slot)
+        } else {
+            0u32
+        }
+    }
+
+    fn remove_frame_tick(win: u64, tick_id: u32) {
+        if win != 0u64 && tick_id != 0u32 {
+            gtk.GtkSys.widget_remove_tick(win, tick_id)
+        }
+    }
+
     fn create_widget(
         kind: NodeKind,
         _key: str,
@@ -433,6 +447,10 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
                 let lv = check_handle(gtk.GtkSys.vlist_new(slot), "GtkListView")?
                 gtk.GtkSys.widget_set_expand(lv, 1i32, 1i32)
                 WidgetHandles { main: lv }
+            }
+            .Canvas => {
+                let c = check_handle(gtk.GtkSys.canvas_new(min_val.to_i32(), max_val.to_i32()), "GtkDrawingArea")?
+                WidgetHandles { main: c }
             }
         }
     }
@@ -675,6 +693,18 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
     fn set_view_stack_switcher(handles: WidgetHandles, show: bool) {
         if handles.aux2 != 0u64 {
             gtk.GtkSys.widget_set_visible(handles.aux2, bool_i32(show))
+        }
+    }
+
+    fn set_canvas_size(h: u64, width: i32, height: i32) {
+        if h != 0u64 {
+            gtk.GtkSys.canvas_set_size(h, width, height)
+        }
+    }
+
+    fn set_canvas_cmds(h: u64, cmds: [gtk.CanvasCmd]) {
+        if h != 0u64 {
+            gtk.GtkSys.canvas_set_cmds(h, cmds)
         }
     }
 

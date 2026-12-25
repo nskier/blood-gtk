@@ -94,17 +94,18 @@ Measured on **AMD Ryzen 7 5700X (AVX2/FMA) · NVIDIA RTX 3060 12G · Fedora 45 �
 
 | Metric | C23 (direct) | Rust `gtk4-rs` | Rust `Relm4` | Blood `direct` | Blood `adw.app` |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Stripped Binary** | **27.4 KB** | 364.5 KB | 466.9 KB | 591.7 KB | 739.8 KB |
-| **Clean Build (offline, full LTO)** | 2.99 s | 147.41 s | 81.21 s | **1.67 s** | 2.89 s |
-| **1-Line Code Incremental Rebuild** | **0.88 s** | 4.04 s | 5.57 s | 0.89 s | 1.14 s |
-| **Cold Startup — Cairo / Vulkan** | 139 / 371 ms | 149 / **370 ms** | **134** / 383 ms | 135 / 385 ms | 149 / 382 ms |
-| **RAM (Cairo RSS, 100K vlist)** | **89.8 MB** | 90.1 MB | 90.3 MB | 90.6 MB | 122.4 MB* |
+| **Stripped Binary** | **27.4 KB** | 364.5 KB | 466.9 KB | 591.7 KB | 762.5 KB |
+| **Clean Build (offline, full LTO)** | 2.99 s | 147.41 s | 81.21 s | **1.67 s** | 2.52 s |
+| **1-Line Code Incremental Rebuild** | **0.88 s** | 4.04 s | 5.57 s | 0.89 s | 0.90 s |
+| **Cold Startup — Cairo / Vulkan** | 139 / 371 ms | 149 / 370 ms | 134 / 383 ms | 135 / 385 ms | **133 / 368 ms** |
+| **RAM (Cairo RSS, 100K vlist)** | 89.8 MB | 90.1 MB | 90.3 MB | 90.6 MB | **88.8 MB** |
+| **RAM (Vulkan RSS, 100K vlist)** | 191.2 MB | 193.3 MB | 204.7 MB | 194.2 MB | **190.8 MB** |
 | **`update-single` (1/50 labels)** | 0.637 µs | 0.508 µs | 7.796 µs | **0.466 µs** | **2.705 µs** *(memo)* |
 | **`update-batch50` (50/50 labels)** | 27.54 µs | 25.90 µs | 31.78 µs | **24.28 µs** | 34.78 µs |
-| **100K Filter Compute (`vulkan`)** | 3.83 ms | **2.17 ms** | 2.25 ms | 5.13 ms | 5.07 ms |
-| **100K Filter + `GtkListView`** | 32.90 ms | **25.09 ms** | 27.47 ms | 30.75 ms | 31.15 ms |
+| **100K Filter Compute (`vulkan`)** | 3.83 ms | **2.17 ms** | 2.25 ms | 5.13 ms | 5.10 ms |
+| **100K Filter + `GtkListView`** | 32.90 ms | **25.09 ms** | 27.47 ms | 30.75 ms | 29.54 ms |
 
-*\*`adw.app` currently retains a ~12.6 MB TSV prop string across `State`, `Decl.text_pool`, and `CommittedNode` (+32 MB vs `blood-direct`); see [`bench/RESULTS.md`](bench/RESULTS.md) for full breakdown.*
+*`adw.app` keeps virtual list payloads out of persistent `Decl.text_pool` (and offers zero-retention `v.vlist_slot` + `Cmds.set_vlist_rows`), achieving dead-heat RAM parity with hand-written C23 on both Cairo (**88.8 MB**) and Vulkan (**190.8 MB**); see [`bench/RESULTS.md`](bench/RESULTS.md) for full breakdown.*
 
 ---
 
@@ -115,9 +116,9 @@ The workspace is split into independent packages so **Libadwaita is strictly opt
 | Package | Path | Links | Purpose |
 |---|---|---|---|
 | **`gobject`** | `pkg/gobject` | `gobject-2.0`, `gio-2.0`, `glib-2.0` | Compile-time leak-proof `linear struct Owned<T>`, scoped `Ref<T>`, `GError`, `GMenu`/`GSimpleAction`, pull-mode GLib event ring buffer & cross-thread `idle_wake`. |
-| **`gtk`** | `pkg/gtk` | `gtk-4` (+ GLib/GObject/GIO) | **Plain GTK4 bindings (zero Libadwaita dependency)**, headerless C23 shim, 230 direct GIR methods + 12 enums + 23 class hierarchies, `GtkFileDialog`, `GtkMenuButton`, `GtkBuilder` `.ui` templates, virtualized `GtkListView`, and GSK PNG capture. |
+| **`gtk`** | `pkg/gtk` | `gtk-4`, `cairo` (+ GLib/GObject/GIO) | **Plain GTK4 bindings (zero Libadwaita dependency)**, headerless C23 shim, 230 direct GIR methods + 12 enums + 23 class hierarchies, `GtkFileDialog`, `GtkMenuButton`, `GtkBuilder` `.ui` templates, virtualized `GtkListView`, pure-Blood closed-form `gtk.Spring` physics, zero-callback `gtk.Canvas` (`GtkDrawingArea` + flat `@repr(C) CanvasCmd`), and GSK PNG capture. |
 | **`adw`** | `pkg/adw` | `adwaita-1` (+ GTK4) | Libadwaita 1.x bindings, 174 direct GIR methods + 8 enums + 25 class hierarchies, adaptive `AdwBreakpoint`, `ComboRow`, `SpinRow`, `ExpanderRow`, `BottomSheet`, `ViewStack`/`ViewSwitcher`, `PreferencesDialog`, `ToastOverlay`, `AlertDialog`. |
-| **`adw.app`** | `pkg/adw.app` | *(pure Blood over `gobject`/`gtk`/`adw`)* | Flagship declarative Elm/TEA engine with SoA slab diffing, O(1) `v.memo(key, rev)` skipping, async `GtkFileDialog` commands, `MenuButton`/shortcuts, `on_wake` async task bridge, `LiveBackend`, and headless `TestBackend`. |
+| **`adw.app`** | `pkg/adw.app` | *(pure Blood over `gobject`/`gtk`/`adw`)* | Flagship declarative Elm/TEA engine with SoA slab diffing, O(1) `v.memo(key, rev)` skipping, zero-retention `v.vlist_slot` + `Cmds.set_vlist_rows`, `v.canvas` + auto-disarming `GdkFrameClock` `v.on_tick`, async `GtkFileDialog` commands, `MenuButton`/shortcuts, `on_wake` async task bridge, `LiveBackend`, and headless `TestBackend`. |
 | **`blood_gir`** | `tools/blood-gir` | *(pure Blood, zero C)* | Streaming `.gir` XML scanner & deterministic Blood codegen (enums, hierarchy upcasts, direct C-symbol methods) **plus** `blood_gir ui` for typed `.ui`/Blueprint templates. |
 
 ---
@@ -131,7 +132,7 @@ The workspace is split into independent packages so **Libadwaita is strictly opt
 ### Build, Test & Run Demos
 
 ```sh
-# Typecheck, lint (0 warnings), and run all 25 tests headlessly (zero X11/Wayland!)
+# Typecheck, lint (0 warnings), and run all 30 tests headlessly (zero X11/Wayland!)
 blood check
 blood lint
 blood test --release

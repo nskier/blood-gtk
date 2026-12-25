@@ -92,6 +92,7 @@ pub fn SelectionMode.raw(m: SelectionMode) -> i32 {
 @derive(Copy, Eq) pub struct Stack {}
 @derive(Copy, Eq) pub struct ListBox {}
 @derive(Copy, Eq) pub struct ListView {}
+@derive(Copy, Eq) pub struct Canvas {}
 @derive(Copy, Eq) pub struct Builder {}
 
 /// Low-level C ABI for GTK4 widgets and GSK screenshot capture.
@@ -216,6 +217,11 @@ pub extern service GtkSys {
     fn file_dialog_open(parent_win: u64, title: [u8], slot: u32) = "blood_gtk_file_dialog_open"
     fn file_dialog_save(parent_win: u64, title: [u8], initial_name: [u8], slot: u32) = "blood_gtk_file_dialog_save"
     fn file_dialog_select_folder(parent_win: u64, title: [u8], slot: u32) = "blood_gtk_file_dialog_select_folder"
+
+    // Phase 4 Vector Canvas (GtkDrawingArea + flat CanvasCmd buffer)
+    fn canvas_new(content_w: i32, content_h: i32) -> u64 = "blood_gtk_canvas_new"
+    fn canvas_set_size(canvas: u64, content_w: i32, content_h: i32) = "blood_gtk_canvas_set_size"
+    fn canvas_set_cmds(canvas: u64, cmds: [CanvasCmd]) = "blood_gtk_canvas_set_cmds"
 }
 
 /// `G_APPLICATION_DEFAULT_FLAGS` / `G_APPLICATION_NON_UNIQUE` for plain `GtkApplication`.

@@ -8,6 +8,7 @@ pub const WINDOW_CLOSE_SLOT: u32 = 2147483647u32 // 0x7FFF_FFFF
 pub const TIMER_SLOT_BASE: u32 = 2147483648u32   // 0x8000_0000
 pub const ALERT_SLOT_BASE: u32 = 3221225472u32   // 0xC000_0000
 pub const FILE_SLOT_BASE: u32 = 3758096384u32    // 0xE000_0000
+pub const FRAME_TICK_SLOT: u32 = 4294967294u32   // 0xFFFF_FFFE
 
 /// Declarative item inside a `v.menu_button` (`GMenu` + `GSimpleAction` + optional accelerator).
 @derive(Eq, Show)
@@ -70,6 +71,7 @@ pub enum NodeKind {
     StatusPage
     Banner
     VList
+    Canvas
 }
 
 /// Returns true if this node kind defaults to expanding in both directions in GTK4.
@@ -184,6 +186,8 @@ pub service Backend {
     ) -> u64
     fn timeout_once(delay_ms: u32, slot: u32, payload: i64) -> u32
     fn source_remove(source_id: u32)
+    fn add_frame_tick(win: u64, slot: u32) -> u32
+    fn remove_frame_tick(win: u64, tick_id: u32)
 
     // Widget lifecycle
     fn create_widget(
@@ -244,6 +248,8 @@ pub service Backend {
     fn view_stack_add_page(handles: WidgetHandles, child: u64, name: str, title: str, icon: str)
     fn set_view_stack_visible(handles: WidgetHandles, name: str)
     fn set_view_stack_switcher(handles: WidgetHandles, show: bool)
+    fn set_canvas_size(h: u64, width: i32, height: i32)
+    fn set_canvas_cmds(h: u64, cmds: [gtk.CanvasCmd])
 
     // Container operations
     fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64)
