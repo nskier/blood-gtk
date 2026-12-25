@@ -236,7 +236,7 @@ def build_rust(name: str, subdir: str, bin_name: str) -> dict[str, Any]:
 
 
 def build_blood(name: str, subdir: str, entry: str, bin_name: str, include_adw_app: bool) -> dict[str, Any]:
-    print(f"[build] Blood {name} (BLOOD_CPU=native BLOOD_USE_MOLD=1 blood build --release --opt 3 --lto full)...", flush=True)
+    print(f"[build] Blood {name} (BLOOD_CPU=native BLOOD_USE_MOLD=1 blood build --release --opt 3 --lto full --strip-blame)...", flush=True)
     b_dir = BENCH_DIR / subdir
     bin_unstripped = b_dir / bin_name
     bin_stripped = b_dir / f"{bin_name}_stripped"
@@ -269,7 +269,7 @@ def build_blood(name: str, subdir: str, entry: str, bin_name: str, include_adw_a
     build_cmd = [
         "blood", "build", entry,
         "--db", str(db_dir),
-        "--release", "--opt", "3", "--lto", "full",
+        "--release", "--opt", "3", "--lto", "full", "--strip-blame",
         "-o", str(bin_unstripped),
     ]
     last_out, last_err, clean_s = "", "", 0.0

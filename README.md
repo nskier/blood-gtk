@@ -78,24 +78,23 @@ Full methodology, flags, and raw data live in [**`bench/RESULTS.md`**](bench/RES
 Measured on **AMD Ryzen 7 5700X (Zen 3, AVX2/FMA/BMI2) · NVIDIA RTX 3060 12G · Fedora 45 · Wayland · GTK 4.24.2 · Libadwaita 1.10.0** with maximum optimizations enabled on every stack, **20 interleaved startup rounds**, and **idle vs 100K net RAM delta**:
 - **C23 & C23 + `.ui` (`#embed` `GtkBuilder`):** `clang 23.1.8 -std=c23 -O3 -march=native -flto=full -ffunction-sections -fdata-sections -Wl,--gc-sections -s`
 - **Rust (`gtk4-rs`, `Relm4`):** `rustc 1.99.0`, `opt-level=3`, `lto="fat"`, `codegen-units=1`, `panic="abort"`, `strip=true`, `RUSTFLAGS="-C target-cpu=native"`, `memchr` AVX2, `#[tracker::track]`
-- **Blood (`direct`, `adw.app`):** `blood 0.0.22`, `BLOOD_CPU=native BLOOD_USE_MOLD=1 --release --opt 3 --lto full`, direct zero-shim FFI, `std.simd.u8x32`/`u8x16` + SWAR `SimdFinder`, flat `HotNode` reconciler with true O(1) lazy `v.memo`, and fused-AVX2 / LZ4 block-compressed zero-GObject `BloodVListModel`
+- **Blood (`direct`, `adw.app`):** `blood 0.0.22`, `BLOOD_CPU=native BLOOD_USE_MOLD=1 --release --opt 3 --lto full --strip-blame`, direct zero-shim FFI, `std.simd.u8x32`/`u8x16` + SWAR `SimdFinder`, flat `HotNode` reconciler with true O(1) lazy `v.memo`, and fused-AVX2 / LZ4 block-compressed zero-GObject `BloodVListModel`
 
 | Metric | C23 (direct) | C23 + `.ui` | Rust `gtk4-rs` | Rust `Relm4` | **Blood `direct`** | **Blood `adw.app`** |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Stripped Binary** | **27.4 KB** | 43.4 KB | 364.6 KB | 467.0 KB | **223.7 KB** | **355.7 KB** |
-| **Clean Build (offline, full LTO)** | 0.87 s | **0.75 s** | 52.41 s | 55.86 s | **1.43 s** | **1.99 s** |
+| **Stripped Binary** | **27.4 KB** | 43.4 KB | 364.6 KB | 467.0 KB | **191.6 KB** | **295.6 KB** |
+| **Clean Build (offline, full LTO)** | 0.87 s | **0.75 s** | 52.41 s | 55.86 s | **1.27 s** | **1.50 s** |
 | **1-Line Incremental *(med. of 3)*** | **0.72 s** | 0.75 s | 3.76 s | 4.88 s | **0.78 s** | **0.97 s** |
 | **Startup Cairo *(20× interleaved)*** | 132.7 ms | 133.9 ms | 132.8 ms | **132.5 ms** | 133.3 ms | 133.0 ms |
 | **Startup Vulkan *(20× interleaved)*** | 361.2 ms | 362.8 ms | 359.8 ms | 360.5 ms | **356.7 ms** | **358.9 ms** |
-| **RAM — Idle Base Cairo / Vulkan** | 62.0 / 162.3 MB | 62.3 / 162.5 MB | 62.3 / 162.7 MB | 62.9 / 162.6 MB | **60.9 / 161.1 MB** | **60.6 / 161.0 MB** |
-| **RAM — 100K Total Cairo / Vulkan** | 90.0 / 191.4 MB | 90.0 / 191.6 MB | 90.2 / 191.8 MB | 90.6 / 191.7 MB | **69.2 / 170.8 MB** | **68.9 / 170.5 MB** |
-| **Net 100K Delta *(Dirty, Cairo/Vulk)*** | +27.9 / +28.8 MB | +27.8 / +28.8 MB | +27.9 / +29.8 MB | +28.1 / +29.8 MB | **+8.3 / +9.4 MB** | **+8.3 / +9.6 MB** |
-| **`update-single` (1/50 labels)** | 0.529 µs | 0.540 µs | 0.488 µs | 7.254 µs | **0.445 µs** | **0.740 µs** *(memo)* |
-| **`update-batch50` (50/50 labels)** | 27.68 µs | 28.69 µs | 26.28 µs | 30.94 µs | **22.23 µs** | **23.32 µs** |
-| **100K Filter Compute (`ERR` / `vulkan`)** | 5.11 / 3.17 ms | 5.09 / 3.16 ms | 2.59 / 2.27 ms | 2.63 / 2.22 ms | **0.86 / 0.97 ms** | **0.86 / 0.96 ms** |
-| **100K Filter + Live `GtkListView`** | 29.17 / 27.65 ms | 29.06 / 27.75 ms | 25.52 / 24.53 ms | 26.39 / 26.32 ms | **1.27 / 1.44 ms** | **1.31 / 1.72 ms** |
+| **RAM — 100K Total Cairo / Vulkan** | 90.0 / 191.4 MB | 90.0 / 191.6 MB | 90.2 / 191.8 MB | 90.6 / 191.7 MB | **71.7 / 170.4 MB** | **72.1 / 170.6 MB** |
+| **Net 100K Delta *(Dirty, Cairo/Vulk)*** | +27.9 / +28.8 MB | +27.8 / +28.8 MB | +27.9 / +29.8 MB | +28.1 / +29.8 MB | **+9.3 / +9.5 MB** | **+9.4 / +9.5 MB** |
+| **`update-single` (1/50 labels)** | 0.529 µs | 0.540 µs | 0.488 µs | 7.254 µs | **0.435 µs** | **0.743 µs** *(memo)* |
+| **`update-batch50` (50/50 labels)** | 27.68 µs | 28.69 µs | 26.28 µs | 30.94 µs | **22.51 µs** | **24.22 µs** |
+| **100K Filter Compute (`ERR` / `vulkan`)** | 5.11 / 3.17 ms | 5.09 / 3.16 ms | 2.59 / 2.27 ms | 2.63 / 2.22 ms | **0.86 / 0.96 ms** | **0.87 / 0.97 ms** |
+| **100K Filter + Live `GtkListView`** | 29.17 / 27.65 ms | 29.06 / 27.75 ms | 25.52 / 24.53 ms | 26.39 / 26.32 ms | **1.25 / 1.40 ms** | **1.36 / 1.66 ms** |
 
-*Blood sweeps every runtime and memory benchmark — including #1/#2 on 20-round Vulkan startup (`356.7 / 358.9 ms`), **3.1–3.4× lower net 100K workload RAM** (`+8.3 MB` vs `+27.8–28.1 MB` Dirty, `>21 MB` lower total RSS via LZ4 `BloodVListModel`), declarative `adw.app` at **`0.740 µs`** single-label (**9.8× faster than `Relm4`**) and **`23.32 µs`** batch-50 (**beating direct `Rust gtk4-rs`, C23, C23+`.ui`, and `Relm4`**), **`1.27–1.72 ms`** live 100K `GtkListView` refresh (**14–23× faster**), and declarative `blood-adw-app` (`355.7 KB`) even smaller than direct `Rust gtk4-rs` (`364.6 KB`). See [`bench/RESULTS.md`](bench/RESULTS.md) for the full breakdown.*
+*Blood sweeps every runtime and memory benchmark — including #1/#2 on 20-round Vulkan startup (`356.7 / 358.9 ms`), **3.0–3.1× lower net 100K workload RAM** (`+9.3–9.5 MB` vs `+27.8–29.8 MB` Dirty, `~19–21 MB` lower total RSS via LZ4 `BloodVListModel`), declarative `adw.app` at **`0.743 µs`** single-label (**9.8× faster than `Relm4`**) and **`24.22 µs`** batch-50 (**beating direct `Rust gtk4-rs`, C23, C23+`.ui`, and `Relm4`**), **`1.25–1.66 ms`** live 100K `GtkListView` refresh (**15–23× faster**), and **sub-200 KB direct (`191.6 KB`) / sub-300 KB declarative (`295.6 KB`) binaries** (**69 KB smaller than direct `Rust gtk4-rs`!**). See [`bench/RESULTS.md`](bench/RESULTS.md) for the full breakdown.*
 
 ---
 

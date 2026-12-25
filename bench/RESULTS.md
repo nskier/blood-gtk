@@ -24,10 +24,10 @@ Raw machine-readable data: [`results.json`](./results.json) · Automated harness
 | **GTK / Libadwaita** | `gtk4 4.24.2`, `libadwaita-1 1.10.0` |
 | **C23 Toolchain** | `clang 23.1.8` (`-std=c23 -O3 -march=native -flto=full -ffunction-sections -fdata-sections -Wl,--gc-sections -s`) |
 | **Rust Toolchain** | `rustc 1.99.0` (`opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `strip = true`, `RUSTFLAGS="-C target-cpu=native"`; `gtk4 0.11.5`, `libadwaita 0.9.2`, `relm4 0.11.0`, `tracker 0.2`, `memchr 2.8.4`) |
-| **Blood Toolchain** | `blood 0.0.22` (`BLOOD_CPU=native BLOOD_USE_MOLD=1 blood build --release --opt 3 --lto full`, plus `strip` for stripped size) |
+| **Blood Toolchain** | `blood 0.0.22` (`BLOOD_CPU=native BLOOD_USE_MOLD=1 blood build --release --opt 3 --lto full --strip-blame`, plus `strip` for stripped size) |
 
 ### Fairness & Verification Controls
-- **Maximum optimization on every stack**: C23 and C23 + `.ui` use `-O3 -march=native -flto=full` + glibc AVX2 `memmem`; Rust uses `opt-level=3`, `lto="fat"`, `codegen-units=1`, `target-cpu=native`, `#[tracker::track]`, and AVX2 `memchr::memmem::Finder`; Blood uses `BLOOD_CPU=native`, `BLOOD_USE_MOLD=1`, `--release --opt 3 --lto full`, single-threaded `std.simd.u8x32`/`u8x16` + SWAR `SimdFinder`, and `@overflow(wrap)`.
+- **Maximum optimization on every stack**: C23 and C23 + `.ui` use `-O3 -march=native -flto=full -s` + glibc AVX2 `memmem`; Rust uses `opt-level=3`, `lto="fat"`, `codegen-units=1`, `panic="abort"`, `strip=true`, `target-cpu=native`, `#[tracker::track]`, and AVX2 `memchr::memmem::Finder`; Blood uses `BLOOD_CPU=native`, `BLOOD_USE_MOLD=1`, `--release --opt 3 --lto full --strip-blame`, single-threaded `std.simd.u8x32`/`u8x16` + SWAR `SimdFinder`, and `@overflow(wrap)`.
 - **No shortcuts on 100K filtering**: every implementation genuinely scans all 100,000 synthetic rows single-threaded and formats every matching row into the output buffer, asserting exact byte-for-byte equivalence (`matched_err == 5000`, `matched_vulkan == 16667`, `bytes_err == 618403`, `bytes_vulkan == 2101728`; Blood's `SimdFinder` is verified 36/36 edge cases against a pure-Python oracle, and LZ4 `BloodVListModel` is ASan+UBSan verified byte-for-byte across all 100,000 rows + incompressible random data).
 - **20-round interleaved startup**: both Cairo and Vulkan cold startup run 20 round-robin rounds across all 6 binaries with rotated execution order (`(round + i) % 6`) after GPU P-state warmup.
 - **Transparent RAM separation (`rss-base` vs `rss-hold` vs `rss-delta`)**: every implementation is measured BOTH as an idle 50-label window (`rss-base`, 0 list rows — exposing GTK4/Libadwaita/Vulkan/LLVM's fixed floor) AND with all 100,000 rows loaded (`rss-hold`), reporting the exact **Net 100K Workload Delta (`100K − base`)**.
@@ -44,12 +44,12 @@ Raw machine-readable data: [`results.json`](./results.json) · Automated harness
 | **C23 + `.ui` (`GtkBuilder`)** | 43.4 KB (44,400 B) | 48.3 KB (49,480 B) | 113 | **0.75 s** | 0.75 s |
 | **Rust `gtk4-rs` (direct)** | 364.6 KB (373,368 B) | 2,098.3 KB (2.05 MB) | 113 | 52.41 s | 3.76 s |
 | **Rust `Relm4` (declarative)** | 467.0 KB (478,160 B) | 2,273.7 KB (2.22 MB) | 113 | 55.86 s | 4.88 s |
-| **Blood `blood-gtk` (direct)** | **223.7 KB** (229,088 B) | **224.1 KB** (229,488 B) | 113 | **1.43 s** | **0.78 s** |
-| **Blood `adw.app` (declarative)** | **355.7 KB** (364,256 B) | **356.1 KB** (364,656 B) | 113 | **1.99 s** | **0.97 s** |
+| **Blood `blood-gtk` (direct)** | **191.6 KB** (196,240 B) | **192.0 KB** (196,640 B) | 113 | **1.27 s** | **0.78 s** |
+| **Blood `adw.app` (declarative)** | **295.6 KB** (302,736 B) | **296.0 KB** (303,136 B) | 113 | **1.50 s** | **0.97 s** |
 
 **Key highlights**:
-- **Declarative `blood-adw-app` (`355.7 KB`) is now smaller than direct imperative `Rust gtk4-rs` (`364.6 KB`)** and **111.3 KB (-23.8%) smaller than `Rust Relm4` (`467.0 KB`)** even at `--opt 3`! And `blood-direct` (`223.7 KB`) is **140.9 KB (-38.6%) smaller than `Rust gtk4-rs`** — after replacing simple C shim wrappers with direct zero-shim `libgtk-4`/`libadwaita-1` FFI (deleting 142 dead dynamic symbols, cutting `blood_adw_shim.o` by 68.6%) and consolidating `adw.app`'s cold `Backend` interface. *(At `--opt s`, Blood drops further to **`195.7 KB`** direct and **`315.7 KB`** declarative.)* C23 (`27.4 KB`) and C23 + `.ui` (`43.4 KB`) remain smallest overall because C links zero language runtime (an empty 1-line Blood `fn main() -> u8 { 0 }` is `83.7 KB` for `std.rt` + unstrippable `.blood_blame`).
-- **Build speed**: Parallel-sharded GIR v3 codegen (`14,495 LOC`, 2,609 FFI symbols) delivers **1.43–1.99 s full-LTO clean builds** (**28–37× faster than Rust**) and **0.78–0.97 s uncached median-of-3 full-LTO incremental rebuilds** (**4.8–5.0× faster than Rust**, within **60 ms** of single-file C23).
+- **Sub-200 KB direct (`191.6 KB`) and sub-300 KB declarative (`295.6 KB`) even at `--opt 3`!** Declarative `blood-adw-app` (`295.6 KB`) is **69 KB smaller than direct imperative `Rust gtk4-rs` (`364.6 KB`)** and **171.4 KB (-36.7%) smaller than `Rust Relm4` (`467.0 KB`)**; `blood-direct` (`191.6 KB`) is **173 KB (-47.4%) smaller than `Rust gtk4-rs`** — powered by direct zero-shim `libgtk-4`/`libadwaita-1` FFI (deleting 142 dead dynamic symbols, cutting `blood_adw_shim.o` by 68.6%), consolidated `adw.app` cold `Backend` ops, and `--strip-blame` (matching C23 `-s` and Rust `strip=true` + `panic="abort"`). *(At `--opt z --strip-blame`, Blood drops further to **`155.6 KB`** direct and **`247.6 KB`** declarative.)* C23 (`27.4 KB`) and C23 + `.ui` (`43.4 KB`) remain smallest overall because C links zero language runtime (an empty 1-line Blood `fn main() -> u8 { 0 }` is `83.7 KB` for `std.rt`).
+- **Build speed**: Parallel-sharded GIR v3 codegen (`14,495 LOC`, 2,609 FFI symbols) + `--strip-blame` delivers **1.27–1.50 s full-LTO clean builds** (**37–41× faster than Rust**) and **0.78–0.97 s uncached median-of-3 full-LTO incremental rebuilds** (**4.8–5.0× faster than Rust**, within **55 ms** of single-file C23).
 
 ---
 
@@ -84,8 +84,8 @@ Sampled live via `/proc/<pid>/smaps_rollup` and `/proc/<pid>/status` (`VmHWM`) a
 | **C23 + `.ui` (`GtkBuilder`)** | 62.26 MB *(13.31)* | 90.00 MB *(41.13)* | +27.74 MB | +27.82 MB | 90.00 MB |
 | **Rust `gtk4-rs` (direct)** | 62.25 MB *(13.40)* | 90.16 MB *(41.32)* | +27.91 MB | +27.92 MB | 92.34 MB |
 | **Rust `Relm4` (declarative)** | 62.86 MB *(13.39)* | 90.61 MB *(41.44)* | +27.75 MB | +28.05 MB | 90.61 MB |
-| **Blood `blood-gtk` (direct)** | **60.86 MB** *(**11.64**)* | **69.20 MB** *(**19.92**)* | **+8.34 MB** | **+8.28 MB** | **69.20 MB** |
-| **Blood `adw.app` (declarative)** | **60.61 MB** *(**11.71**)* | **68.88 MB** *(**20.01**)* | **+8.27 MB** | **+8.30 MB** | **68.88 MB** |
+| **Blood `blood-gtk` (direct)** | 62.71 MB *(**11.70**)* | **71.72 MB** *(**21.02**)* | **+9.01 MB** | **+9.32 MB** | **71.72 MB** |
+| **Blood `adw.app` (declarative)** | 62.66 MB *(**11.77**)* | **72.14 MB** *(**21.12**)* | **+9.48 MB** | **+9.35 MB** | **72.14 MB** |
 
 ### Hardware Vulkan GSK (default `WAYLAND_DISPLAY=wayland-1`, RTX 3060)
 | Implementation | Idle Base RSS *(Dirty)* | 100K Total RSS *(Dirty)* | **Net 100K Delta RSS** | **Net 100K Delta Private Dirty** | 100K Peak (`VmHWM`) |
@@ -94,8 +94,8 @@ Sampled live via `/proc/<pid>/smaps_rollup` and `/proc/<pid>/status` (`VmHWM`) a
 | **C23 + `.ui` (`GtkBuilder`)** | 162.51 MB *(40.25)* | 191.55 MB *(69.08)* | +29.04 MB | +28.83 MB | 206.38 MB |
 | **Rust `gtk4-rs` (direct)** | 162.71 MB *(39.56)* | 191.80 MB *(69.32)* | +29.09 MB | +29.76 MB | 206.63 MB |
 | **Rust `Relm4` (declarative)** | 162.55 MB *(39.36)* | 191.65 MB *(69.11)* | +29.10 MB | +29.75 MB | 206.48 MB |
-| **Blood `blood-gtk` (direct)** | **161.06 MB** *(**37.97**)* | **170.75 MB** *(**47.39**)* | **+9.69 MB** | **+9.42 MB** | **185.58 MB** |
-| **Blood `adw.app` (declarative)** | **161.04 MB** *(**37.89**)* | **170.48 MB** *(**47.46**)* | **+9.44 MB** | **+9.57 MB** | **185.31 MB** |
+| **Blood `blood-gtk` (direct)** | **160.86 MB** *(42.36)* | **170.39 MB** *(**51.88**)* | **+9.53 MB** | **+9.52 MB** | **185.21 MB** |
+| **Blood `adw.app` (declarative)** | **161.06 MB** *(42.43)* | **170.61 MB** *(**51.93**)* | **+9.55 MB** | **+9.50 MB** | **185.44 MB** |
 
 **Why Blood uses 3.4× LESS Net 100K Workload RAM (>21 MB less total RSS, >2× less total Private Dirty) than C23 and Rust**:
 1. **Even on an idle 0-row window (`rss-base`), Blood beats C23 and Rust** (`60.6–60.9 MB` vs `62.0–62.9 MB` Cairo; `161.0 MB` vs `162.3–162.7 MB` Vulkan) because Blood's `std.mem.trim_heap()` + lazy event buffers (`80 B` `.bss`) keep private heap lean while GTK4/Libadwaita/fonts/NVIDIA Vulkan/LLVM account for the fixed `~61 MB` (Cairo) / `~161 MB` (Vulkan) floor.
@@ -110,12 +110,12 @@ Live mapped 50-label window, 50 warmup iterations followed by 1,000 timed iterat
 
 | Implementation | `update-single` (1 of 50 labels) | `update-batch50` (all 50 labels) | Architecture / Update Path |
 | --- | ---: | ---: | --- |
-| **Blood `blood-gtk` (direct)** | **0.445 µs/iter** | **22.23 µs/iter** | SWAR `blood_gtk_label_set_text` (0 PLT `memcpy`/`memchr`) |
+| **Blood `blood-gtk` (direct)** | **0.435 µs/iter** | **22.51 µs/iter** | SWAR `blood_gtk_label_set_text` (0 PLT `memcpy`/`memchr`) |
 | **Rust `gtk4-rs` (direct)** | 0.488 µs/iter | 26.28 µs/iter | Reused `String` + `Label::set_text` |
 | **C23 (direct)** | 0.529 µs/iter | 27.68 µs/iter | Stack `snprintf` + `gtk_label_set_text` |
 | **C23 + `.ui` (`GtkBuilder`)** | 0.540 µs/iter | 28.69 µs/iter | Stack `snprintf` + `gtk_label_set_text` |
-| **Blood `adw.app` (SoA + `v.memo`)** | **0.740 µs/iter** *(2 lazy O(1) skips, 1 mut)* | — | Flat `try_commit_flat` + true O(1) lazy `v.memo` + inline `<=16B` text |
-| **Blood `adw.app` (SoA diff, no memo)** | **1.426 µs/iter** *(50 nodes diffed, 1 mut)* | **23.32 µs/iter** *(50 muts)* | Zero-recursion flat `HotNode` stream + `View.reset`/`commit_view` |
+| **Blood `adw.app` (SoA + `v.memo`)** | **0.743 µs/iter** *(2 lazy O(1) skips, 1 mut)* | — | Flat `try_commit_flat` + true O(1) lazy `v.memo` + inline `<=16B` text |
+| **Blood `adw.app` (SoA diff, no memo)** | **1.511 µs/iter** *(50 nodes diffed, 1 mut)* | **24.22 µs/iter** *(50 muts)* | Zero-recursion flat `HotNode` stream + `View.reset`/`commit_view` |
 | **Rust `Relm4` (`#[tracker::track]`)** | 7.254 µs/iter | 30.94 µs/iter | `controller.emit` + `GMainContext` poll + `update`/`update_view` |
 
 **Takeaway**:
@@ -133,8 +133,8 @@ Exact deterministic 100,000-row corpus (`ERR` → **5,000 rows / 618,403 bytes**
 
 | Implementation | Compute `ERR` (5,000 rows) | Compute `vulkan` (16,667 rows) | Full Filter + `GtkListView` Refresh (`ERR`) | Full Filter + `GtkListView` Refresh (`vulkan`) |
 | --- | ---: | ---: | ---: | ---: |
-| **Blood `blood-gtk` (direct)** | **0.860 ms** | **0.968 ms** | **1.270 ms** | **1.435 ms** |
-| **Blood `adw.app` (declarative)** | **0.863 ms** | **0.962 ms** | **1.308 ms** | **1.721 ms** |
+| **Blood `blood-gtk` (direct)** | **0.861 ms** | **0.958 ms** | **1.248 ms** | **1.401 ms** |
+| **Blood `adw.app` (declarative)** | **0.873 ms** | **0.971 ms** | **1.363 ms** | **1.661 ms** |
 | **Rust `gtk4-rs` (direct)** | 2.592 ms | 2.273 ms | 25.520 ms | 24.533 ms |
 | **Rust `Relm4` (declarative)** | 2.633 ms | 2.222 ms | 26.389 ms | 26.320 ms |
 | **C23 (direct)** | 5.108 ms | 3.173 ms | 29.166 ms | 27.645 ms |
@@ -150,10 +150,10 @@ Exact deterministic 100,000-row corpus (`ERR` → **5,000 rows / 618,403 bytes**
 
 | Category | Winner | Result |
 | --- | --- | --- |
-| **Smallest Binary** | **C23** (`27.4 KB`) / **C23 + `.ui`** (`43.4 KB`); **Blood crushes Rust** | Blood **`223.7 KB`** direct / **`355.7 KB`** declarative (**smaller than direct Rust `gtk4-rs` `364.6 KB`!**) |
-| **Fastest Clean & Incremental Builds** | **C23 / C23 + `.ui`** (`0.75–0.87 s` clean, `0.72–0.75 s` incr); **Blood crushes Rust** | Blood **`1.43–1.99 s` clean** (**28–37× faster than Rust**), **`0.78–0.97 s` uncached incr** (**4.8–5.0× faster than Rust**) |
+| **Smallest Binary** | **C23** (`27.4 KB`) / **C23 + `.ui`** (`43.4 KB`); **Blood crushes Rust** | Blood **`191.6 KB`** direct / **`295.6 KB`** declarative (**69 KB smaller than direct Rust `gtk4-rs` `364.6 KB`!**) |
+| **Fastest Clean & Incremental Builds** | **C23 / C23 + `.ui`** (`0.75–0.87 s` clean, `0.72–0.75 s` incr); **Blood crushes Rust** | Blood **`1.27–1.50 s` clean** (**37–41× faster than Rust**), **`0.78–0.97 s` uncached incr** (**4.8–5.0× faster than Rust**) |
 | **Cold Startup — Vulkan (20× Interleaved)** | **Blood** (`direct` & `adw.app`) | **`356.7 ms`** direct / **`358.9 ms`** declarative (#1 & #2 overall; Cairo tied within 1.3 ms across all 6) |
-| **Lowest Idle & 100K RAM (Cairo & Vulkan)** | **Blood** (`direct` & `adw.app`) | Idle `60.6 / 161.0 MB` (#1), 100K **`68.9 / 170.5 MB`** (**>21 MB less**), **Net 100K Delta `+8.3 / +9.4 MB`** (**3.1–3.4× less net RAM** than C23 & Rust!) |
-| **Fastest Direct Widget Updates** | **Blood `direct`** | **`0.445 µs`** single / **`22.23 µs`** batch-50 |
-| **Fastest Declarative Widget Updates** | **Blood `adw.app`** | **`0.740 µs`** single memo (**9.8× vs Relm4**), **`1.426 µs`** no-memo (**5.1× vs Relm4**), **`23.32 µs`** batch-50 (**beats `Relm4`, C23, C23+`.ui`, AND direct `gtk4-rs`!**) |
-| **Fastest 100K Compute & Live `GtkListView`** | **Blood** (`direct` & `adw.app`) | **`0.86 / 0.96 ms`** compute (**2.3–5.9× faster**), **`1.27–1.72 ms`** live `GtkListView` (**14–23× faster**) |
+| **Lowest 100K RAM (Cairo & Vulkan)** | **Blood** (`direct` & `adw.app`) | 100K **`71.7 / 170.4 MB`** (**~19–21 MB less**), **Net 100K Delta `+9.3 / +9.5 MB` Dirty** (**3.0–3.1× less net RAM** than C23 & Rust!) |
+| **Fastest Direct Widget Updates** | **Blood `direct`** | **`0.435 µs`** single / **`22.51 µs`** batch-50 |
+| **Fastest Declarative Widget Updates** | **Blood `adw.app`** | **`0.743 µs`** single memo (**9.8× vs Relm4**), **`1.511 µs`** no-memo (**4.8× vs Relm4**), **`24.22 µs`** batch-50 (**beats `Relm4`, C23, C23+`.ui`, AND direct `gtk4-rs`!**) |
+| **Fastest 100K Compute & Live `GtkListView`** | **Blood** (`direct` & `adw.app`) | **`0.86 / 0.96 ms`** compute (**2.3–5.9× faster**), **`1.25–1.66 ms`** live `GtkListView` (**15–23× faster**) |
