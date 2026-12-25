@@ -10,7 +10,7 @@ jobs:
     name: Blood Check, Test, Lint & GIR Determinism
     runs-on: ubuntu-latest
     container:
-      image: fedora:42
+      image: fedora:45
     steps:
       - name: Install system toolchain, GTK4, Libadwaita, and GIR metadata
         run: |
@@ -53,3 +53,60 @@ jobs:
           ./target/blood-gir --out-dir /tmp/gir-run-1
           ./target/blood-gir --out-dir /tmp/gir-run-2
           diff -ru /tmp/gir-run-1 /tmp/gir-run-2
+
+      - name: Verify external Git consumer (adw.app & plain GTK4)
+        run: |
+          SHA=$(git rev-parse HEAD)
+          REPO_URL="file://$PWD"
+          rm -rf /tmp/ext-ci
+          mkdir -p /tmp/ext-ci/app /tmp/ext-ci/plain
+          printf 'Workspace {\n    toolchain: "0.0.23"\n    members: ["app", "plain"]\n}\n' > /tmp/ext-ci/workspace.blood
+          cat > /tmp/ext-ci/app/package.blood << EOF
+          Package {
+              name: "app"
+              entry: "app.main"
+              deps: [
+                  Dep { name: "gobject", source: .Git { url: "$REPO_URL", rev: "$SHA", path: "pkg/gobject" }, allow_ffi: true },
+                  Dep { name: "gtk",     source: .Git { url: "$REPO_URL", rev: "$SHA", path: "pkg/gtk" },     allow_ffi: true },
+                  Dep { name: "adw",     source: .Git { url: "$REPO_URL", rev: "$SHA", path: "pkg/adw" },     allow_ffi: true },
+                  Dep { name: "adw.app", source: .Git { url: "$REPO_URL", rev: "$SHA", path: "pkg/adw.app" }, allow_ffi: true },
+              ]
+          }
+          EOF
+          cat > /tmp/ext-ci/app/main.blood << 'EOF'
+          namespace app
+          @derive(Copy, Eq) pub enum Msg { Inc }
+          @derive(Copy) pub struct State { pub n: i64 = 0i64 }
+          fn draw(s: State, mut v: adw.app.View<Msg>) { v.page("Hi", "") { mut v => v.title1("${s.n}") } }
+          fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) { match msg { .Inc => s.n += 1i64 } }
+          pub fn main() -> u8 fails { gobject.GError } {
+              provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } { adw.app.launch("Hi", State {}, draw, on)? }
+          }
+          EOF
+          cat > /tmp/ext-ci/plain/package.blood << EOF
+          Package {
+              name: "plain"
+              entry: "plain.main"
+              deps: [
+                  Dep { name: "gobject", source: .Git { url: "$REPO_URL", rev: "$SHA", path: "pkg/gobject" }, allow_ffi: true },
+                  Dep { name: "gtk",     source: .Git { url: "$REPO_URL", rev: "$SHA", path: "pkg/gtk" },     allow_ffi: true },
+              ]
+          }
+          EOF
+          cat > /tmp/ext-ci/plain/main.blood << 'EOF'
+          namespace plain
+          pub fn main() -> u8 fails { gobject.GError } {
+              provide { gobject.GObjectSys, gtk.GtkSys } {
+                  let app = gtk.app_new("org.example.Plain", gtk.APP_NON_UNIQUE)?
+                  defer { gtk.GtkSys.app_release(gobject.as_handle(app).raw()); gobject.unref(move app) }
+                  0u8
+              }
+          }
+          EOF
+          cd /tmp/ext-ci
+          BLOOD_PKG_ALLOW_LOCAL=1 blood pkg lock
+          blood check
+          blood build app.main --release -o /tmp/ext-ci/app_bin
+          blood build plain.main --release -o /tmp/ext-ci/plain_bin
+          ldd /tmp/ext-ci/plain_bin | grep -q libgtk-4
+          ! ldd /tmp/ext-ci/plain_bin | grep -q libadwaita

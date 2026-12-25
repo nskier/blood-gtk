@@ -49,9 +49,9 @@ fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
     }
 }
 
-pub fn main() -> u8 needs { std.sys.Stdio } {
+pub fn main() -> u8 fails { gobject.GError } {
     provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } {
-        adw.app.launch("Counter", State {}, draw, on)
+        adw.app.launch("Counter", State {}, draw, on)?
     }
 }
 ```
@@ -85,7 +85,7 @@ Package {
 }
 ```
 
-For plain GTK4 without Libadwaita, depend only on `gobject` and `gtk`.
+For plain GTK4 without Libadwaita, depend only on `gobject` and `gtk`. Run `blood pkg lock` once after adding dependencies.
 
 ## Examples
 
