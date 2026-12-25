@@ -7,6 +7,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(__x86_64__) || defined(_M_X64)
+#include <immintrin.h>
+#endif
+
+#if defined(__clang__)
+#define BLOOD_COLD __attribute__((cold, minsize))
+#elif defined(__GNUC__)
+#define BLOOD_COLD __attribute__((cold, optimize("Os")))
+#else
+#define BLOOD_COLD
+#endif
+
 // ---- Cross-shim exports from pkg/gobject/shim/blood_gobj_shim.c ----
 extern int32_t blood_gobj_is_suppressed(void);
 extern void blood_gobj_push_event(
@@ -25,19 +37,109 @@ extern void blood_gobj_push_event_cstr(
     const char *cstr
 );
 
-// ---- Compact stack-allocated NUL-terminated string helper (zero heap alloc <= 511 bytes) ----
-__attribute__((noinline))
-static const char *blood_cstr_make_slow(
+// ---- Inline SWAR/SSE2 copy + NUL check (zero PLT memcpy/memchr on hot paths) ----
+#if !defined(__SSE2__)
+static inline bool blood_has_zero64(uint64_t w) {
+    return ((w - 0x0101010101010101ULL) & ~w & 0x8080808080808080ULL) != 0ULL;
+}
+#endif
+
+// Copies [ptr, ptr+len) to dst and appends '\0'. Returns false if any embedded NUL is present.
+// Precondition: ptr != NULL, 1 <= len < dst_cap.
+static inline bool blood_cstr_copy_nonul_fast(char *dst, const uint8_t *ptr, size_t len) {
+    if (__builtin_expect((len - 8u) <= 8u, 1)) {
+        // 8..16 bytes (covers 90%+ of short live labels with 1 range branch and 0 loops)
+        uint64_t w0, w1;
+        memcpy(&w0, ptr, 8);
+        memcpy(&w1, ptr + len - 8u, 8);
+        uint64_t z = ((w0 - 0x0101010101010101ULL) & ~w0)
+                   | ((w1 - 0x0101010101010101ULL) & ~w1);
+        if (__builtin_expect((z & 0x8080808080808080ULL) != 0ULL, 0)) {
+            return false;
+        }
+        memcpy(dst, &w0, 8);
+        memcpy(dst + len - 8u, &w1, 8);
+        dst[len] = '\0';
+        return true;
+    }
+    if (len > 16u) {
+#if defined(__SSE2__)
+        const __m128i zero = _mm_setzero_si128();
+        size_t i = 0;
+        do {
+            __m128i v = _mm_loadu_si128((const __m128i *)(ptr + i));
+            if (__builtin_expect(_mm_movemask_epi8(_mm_cmpeq_epi8(v, zero)) != 0, 0)) {
+                return false;
+            }
+            _mm_storeu_si128((__m128i *)(dst + i), v);
+            i += 16u;
+        } while (i + 16u <= len);
+        if (i < len) {
+            __m128i v = _mm_loadu_si128((const __m128i *)(ptr + len - 16u));
+            if (__builtin_expect(_mm_movemask_epi8(_mm_cmpeq_epi8(v, zero)) != 0, 0)) {
+                return false;
+            }
+            _mm_storeu_si128((__m128i *)(dst + len - 16u), v);
+        }
+#else
+        size_t i = 0;
+        do {
+            uint64_t w;
+            memcpy(&w, ptr + i, 8);
+            if (__builtin_expect(blood_has_zero64(w), 0)) {
+                return false;
+            }
+            memcpy(dst + i, &w, 8);
+            i += 8u;
+        } while (i + 8u <= len);
+        if (i < len) {
+            uint64_t w;
+            memcpy(&w, ptr + len - 8u, 8);
+            if (__builtin_expect(blood_has_zero64(w), 0)) {
+                return false;
+            }
+            memcpy(dst + len - 8u, &w, 8);
+        }
+#endif
+        dst[len] = '\0';
+        return true;
+    }
+    if (len >= 4u) {
+        uint32_t w0, w1;
+        memcpy(&w0, ptr, 4);
+        memcpy(&w1, ptr + len - 4u, 4);
+        uint32_t z = ((w0 - 0x01010101U) & ~w0) | ((w1 - 0x01010101U) & ~w1);
+        if (__builtin_expect((z & 0x80808080U) != 0U, 0)) {
+            return false;
+        }
+        memcpy(dst, &w0, 4);
+        memcpy(dst + len - 4u, &w1, 4);
+        dst[len] = '\0';
+        return true;
+    }
+    for (size_t i = 0; i < len; ++i) {
+        uint8_t c = ptr[i];
+        if (__builtin_expect(c == 0, 0)) return false;
+        dst[i] = (char)c;
+    }
+    dst[len] = '\0';
+    return true;
+}
+
+__attribute__((noinline)) BLOOD_COLD
+static const char *blood_cstr_make_cold(
     const uint8_t *ptr, size_t len, char *stack_buf, size_t stack_cap, char **heap_out
 ) {
+    *heap_out = NULL;
+    if (ptr == NULL || len == 0) return "";
     char *dst = stack_buf;
     size_t n = len;
     if (len >= stack_cap) {
-        *heap_out = (char *)malloc(len + 1);
+        *heap_out = (char *)malloc(len + 1u);
         if (*heap_out != NULL) {
             dst = *heap_out;
         } else {
-            n = stack_cap - 1;
+            n = stack_cap - 1u;
         }
     }
     memcpy(dst, ptr, n);
@@ -51,25 +153,10 @@ static const char *blood_cstr_make_slow(
     return dst;
 }
 
-static inline const char *blood_cstr_make(
-    const uint8_t *ptr, size_t len, char *stack_buf, size_t stack_cap, char **heap_out
-) {
-    *heap_out = NULL;
-    if (ptr == NULL || len == 0) return "";
-    if (__builtin_expect(len < stack_cap, 1)) {
-        memcpy(stack_buf, ptr, len);
-        stack_buf[len] = '\0';
-        if (__builtin_expect(memchr(stack_buf, '\0', len) == NULL, 1)) {
-            return stack_buf;
-        }
-    }
-    return blood_cstr_make_slow(ptr, len, stack_buf, stack_cap, heap_out);
-}
-
 #define BLOOD_CSTR_ENTER(ptr, len, name)                                     \
-    char name##_stack[512];                                                  \
+    char name##_stack[256];                                                  \
     char *name##_heap = NULL;                                                \
-    const char *name = blood_cstr_make((ptr), (len), name##_stack, sizeof(name##_stack), &name##_heap)
+    const char *name = blood_cstr_make_cold((ptr), (len), name##_stack, sizeof(name##_stack), &name##_heap)
 
 #define BLOOD_CSTR_EXIT(name) \
     do {                      \
@@ -80,6 +167,7 @@ static inline const char *blood_cstr_make(
 typedef int gboolean;
 typedef int gint;
 typedef unsigned int guint;
+typedef uint32_t GQuark;
 typedef long gssize;
 typedef void *gpointer;
 typedef void (*GCallback)(void);
@@ -90,8 +178,9 @@ typedef gboolean (*GtkTickCallback)(gpointer widget, gpointer frame_clock, gpoin
 extern gpointer g_object_ref(gpointer obj);
 extern gpointer g_object_ref_sink(gpointer obj);
 extern void g_object_unref(gpointer obj);
-extern void g_object_set_data_full(gpointer obj, const char *key, gpointer data, GDestroyNotify destroy);
-extern gpointer g_object_get_data(gpointer obj, const char *key);
+extern GQuark g_quark_from_static_string(const char *string);
+extern void g_object_set_qdata_full(gpointer obj, GQuark quark, gpointer data, GDestroyNotify destroy);
+extern gpointer g_object_get_qdata(gpointer obj, GQuark quark);
 extern unsigned long g_signal_connect_data(
     gpointer instance,
     const char *detailed_signal,
@@ -203,6 +292,7 @@ extern void gtk_box_set_homogeneous(gpointer box, gboolean homogeneous);
 // GtkLabel
 extern gpointer gtk_label_new(const char *str);
 extern void gtk_label_set_text(gpointer label, const char *str);
+extern const char *gtk_label_get_text(gpointer label);
 extern void gtk_label_set_xalign(gpointer label, float xalign);
 extern void gtk_label_set_wrap(gpointer label, gboolean wrap);
 extern void gtk_label_set_selectable(gpointer label, gboolean setting);
@@ -268,12 +358,8 @@ extern void gtk_style_context_add_provider_for_display(gpointer display, gpointe
 extern gpointer gtk_builder_new_from_string(const char *str, gssize length);
 extern gpointer gtk_builder_get_object(gpointer builder, const char *name);
 
-// Virtualized GtkListView + GtkStringList + GtkSignalListItemFactory
-extern gpointer gtk_string_list_new(const char *const *strings);
-extern void gtk_string_list_splice(gpointer self, guint position, guint n_removals, const char *const *additions);
+// Virtualized GtkListView + GtkSingleSelection + GtkSignalListItemFactory
 extern gpointer gtk_single_selection_new(gpointer model);
-extern guint gtk_single_selection_get_selected(gpointer self);
-extern void gtk_single_selection_set_selected(gpointer self, guint position);
 extern gpointer gtk_signal_list_item_factory_new(void);
 extern void gtk_list_item_set_child(gpointer item, gpointer child);
 extern gpointer gtk_list_item_get_child(gpointer item);
@@ -293,6 +379,34 @@ extern gboolean gsk_renderer_realize_for_display(gpointer renderer, gpointer dis
 extern void gsk_renderer_unrealize(gpointer renderer);
 extern void gsk_render_node_unref(gpointer node);
 extern gboolean gdk_texture_save_to_png(gpointer texture, const char *filename);
+
+// ---- Compact cold trampolines (eliminate duplicated C-string & signal boilerplate) ----
+typedef void (*BloodCStrSetterFn)(gpointer, const char *);
+typedef gpointer (*BloodCStrCtorFn)(const char *);
+
+__attribute__((noinline)) BLOOD_COLD
+static void blood_call_cstr_setter(uint64_t obj, const uint8_t *ptr, size_t len, BloodCStrSetterFn fn) {
+    if (!obj) return;
+    BLOOD_CSTR_ENTER(ptr, len, s);
+    fn((gpointer)(uintptr_t)obj, s);
+    BLOOD_CSTR_EXIT(s);
+}
+
+__attribute__((noinline)) BLOOD_COLD
+static uint64_t blood_call_cstr_ctor(const uint8_t *ptr, size_t len, BloodCStrCtorFn fn) {
+    BLOOD_CSTR_ENTER(ptr, len, s);
+    gpointer w = fn(s);
+    BLOOD_CSTR_EXIT(s);
+    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+}
+
+__attribute__((noinline)) BLOOD_COLD
+static uint64_t blood_connect_slot(uint64_t obj, const char *sig, GCallback cb, uint32_t slot) {
+    if (!obj) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)obj, sig, cb, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
 
 // ---- Signal trampolines (push into blood_gobj event queue) ----
 static void on_clicked(gpointer widget, gpointer user_data) {
@@ -364,6 +478,7 @@ static gboolean on_frame_tick(gpointer widget, gpointer clock, gpointer user_dat
 }
 
 // ---- Public Blood FFI functions ----
+BLOOD_COLD
 void blood_gtk_init(void) {
     gtk_init();
 }
@@ -381,20 +496,19 @@ void blood_gtk_widget_set_sensitive(uint64_t w, int32_t sens) {
     if (w) gtk_widget_set_sensitive((gpointer)(uintptr_t)w, sens ? 1 : 0);
 }
 
+BLOOD_COLD
 void blood_gtk_widget_add_css_class(uint64_t w, const uint8_t *ptr, size_t len) {
-    if (!w || len == 0) return;
-    BLOOD_CSTR_ENTER(ptr, len, cls);
-    gtk_widget_add_css_class((gpointer)(uintptr_t)w, cls);
-    BLOOD_CSTR_EXIT(cls);
+    if (len == 0) return;
+    blood_call_cstr_setter(w, ptr, len, gtk_widget_add_css_class);
 }
 
+BLOOD_COLD
 void blood_gtk_widget_remove_css_class(uint64_t w, const uint8_t *ptr, size_t len) {
-    if (!w || len == 0) return;
-    BLOOD_CSTR_ENTER(ptr, len, cls);
-    gtk_widget_remove_css_class((gpointer)(uintptr_t)w, cls);
-    BLOOD_CSTR_EXIT(cls);
+    if (len == 0) return;
+    blood_call_cstr_setter(w, ptr, len, gtk_widget_remove_css_class);
 }
 
+BLOOD_COLD
 void blood_gtk_widget_set_margins(uint64_t w, int32_t top, int32_t bottom, int32_t start, int32_t end) {
     if (!w) return;
     gpointer p = (gpointer)(uintptr_t)w;
@@ -404,6 +518,7 @@ void blood_gtk_widget_set_margins(uint64_t w, int32_t top, int32_t bottom, int32
     gtk_widget_set_margin_end(p, end);
 }
 
+BLOOD_COLD
 void blood_gtk_widget_set_expand(uint64_t w, int32_t hexpand, int32_t vexpand) {
     if (!w) return;
     gpointer p = (gpointer)(uintptr_t)w;
@@ -411,6 +526,7 @@ void blood_gtk_widget_set_expand(uint64_t w, int32_t hexpand, int32_t vexpand) {
     gtk_widget_set_vexpand(p, vexpand ? 1 : 0);
 }
 
+BLOOD_COLD
 void blood_gtk_widget_set_align(uint64_t w, int32_t halign, int32_t valign) {
     if (!w) return;
     gpointer p = (gpointer)(uintptr_t)w;
@@ -418,19 +534,19 @@ void blood_gtk_widget_set_align(uint64_t w, int32_t halign, int32_t valign) {
     gtk_widget_set_valign(p, valign);
 }
 
+BLOOD_COLD
 void blood_gtk_widget_set_size_request(uint64_t w, int32_t width, int32_t height) {
     if (w) gtk_widget_set_size_request((gpointer)(uintptr_t)w, width, height);
 }
 
+BLOOD_COLD
 void blood_gtk_widget_set_tooltip(uint64_t w, const uint8_t *ptr, size_t len) {
     if (!w) return;
     if (len == 0) {
         gtk_widget_set_tooltip_text((gpointer)(uintptr_t)w, NULL);
         return;
     }
-    BLOOD_CSTR_ENTER(ptr, len, tip);
-    gtk_widget_set_tooltip_text((gpointer)(uintptr_t)w, tip);
-    BLOOD_CSTR_EXIT(tip);
+    blood_call_cstr_setter(w, ptr, len, gtk_widget_set_tooltip_text);
 }
 
 int32_t blood_gtk_widget_get_width(uint64_t w) {
@@ -441,10 +557,12 @@ int32_t blood_gtk_widget_get_height(uint64_t w) {
     return w ? gtk_widget_get_height((gpointer)(uintptr_t)w) : 0;
 }
 
+BLOOD_COLD
 void blood_gtk_widget_unparent(uint64_t w) {
     if (w) gtk_widget_unparent((gpointer)(uintptr_t)w);
 }
 
+BLOOD_COLD
 uint32_t blood_gtk_widget_add_tick(uint64_t w, uint32_t slot) {
     if (!w) return 0;
     return (uint32_t)gtk_widget_add_tick_callback(
@@ -452,71 +570,79 @@ uint32_t blood_gtk_widget_add_tick(uint64_t w, uint32_t slot) {
     );
 }
 
+BLOOD_COLD
 void blood_gtk_widget_remove_tick(uint64_t w, uint32_t tick_id) {
     if (w && tick_id) gtk_widget_remove_tick_callback((gpointer)(uintptr_t)w, tick_id);
 }
 
 // Window
+BLOOD_COLD
 uint64_t blood_gtk_window_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_window_new());
 }
 
+BLOOD_COLD
 void blood_gtk_window_set_title(uint64_t win, const uint8_t *ptr, size_t len) {
-    if (!win) return;
-    BLOOD_CSTR_ENTER(ptr, len, title);
-    gtk_window_set_title((gpointer)(uintptr_t)win, title);
-    BLOOD_CSTR_EXIT(title);
+    blood_call_cstr_setter(win, ptr, len, gtk_window_set_title);
 }
 
+BLOOD_COLD
 void blood_gtk_window_set_default_size(uint64_t win, int32_t w, int32_t h) {
     if (win) gtk_window_set_default_size((gpointer)(uintptr_t)win, w, h);
 }
 
+BLOOD_COLD
 void blood_gtk_window_set_resizable(uint64_t win, int32_t resizable) {
     if (win) gtk_window_set_resizable((gpointer)(uintptr_t)win, resizable ? 1 : 0);
 }
 
+BLOOD_COLD
 void blood_gtk_window_set_child(uint64_t win, uint64_t child) {
     if (win) gtk_window_set_child((gpointer)(uintptr_t)win, (gpointer)(uintptr_t)child);
 }
 
+BLOOD_COLD
 void blood_gtk_window_present(uint64_t win) {
     if (win) gtk_window_present((gpointer)(uintptr_t)win);
 }
 
+BLOOD_COLD
 void blood_gtk_window_close(uint64_t win) {
     if (win) gtk_window_close((gpointer)(uintptr_t)win);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_window_connect_close(uint64_t win, uint32_t slot) {
-    if (!win) return 0;
-    return (uint64_t)g_signal_connect_data(
-        (gpointer)(uintptr_t)win, "close-request",
-        (GCallback)on_close_request, (gpointer)(uintptr_t)slot, NULL, 0
-    );
+    return blood_connect_slot(win, "close-request", (GCallback)on_close_request, slot);
 }
 
 // Box
+BLOOD_COLD
 uint64_t blood_gtk_box_new(int32_t orientation, int32_t spacing) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_box_new(orientation, spacing));
 }
 
+BLOOD_COLD
 void blood_gtk_box_append(uint64_t box, uint64_t child) {
     if (box && child) gtk_box_append((gpointer)(uintptr_t)box, (gpointer)(uintptr_t)child);
 }
 
+BLOOD_COLD
 void blood_gtk_box_remove(uint64_t box, uint64_t child) {
     if (box && child) gtk_box_remove((gpointer)(uintptr_t)box, (gpointer)(uintptr_t)child);
 }
 
+BLOOD_COLD
 void blood_gtk_box_set_spacing(uint64_t box, int32_t spacing) {
     if (box) gtk_box_set_spacing((gpointer)(uintptr_t)box, spacing);
 }
 
+BLOOD_COLD
 void blood_gtk_box_set_homogeneous(uint64_t box, int32_t homo) {
     if (box) gtk_box_set_homogeneous((gpointer)(uintptr_t)box, homo ? 1 : 0);
 }
 
+BLOOD_COLD
 void blood_gtk_box_clear(uint64_t box) {
     if (!box) return;
     gpointer b = (gpointer)(uintptr_t)box;
@@ -528,156 +654,155 @@ void blood_gtk_box_clear(uint64_t box) {
     }
 }
 
-// Label
+// Label (blood_gtk_label_set_text is ULTRA-HOT: zero callee-save spills, zero PLT memcpy/memchr!)
+BLOOD_COLD
 uint64_t blood_gtk_label_new(const uint8_t *ptr, size_t len) {
-    BLOOD_CSTR_ENTER(ptr, len, text);
-    gpointer w = gtk_label_new(text);
-    BLOOD_CSTR_EXIT(text);
-    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+    return blood_call_cstr_ctor(ptr, len, gtk_label_new);
+}
+
+__attribute__((noinline)) BLOOD_COLD
+static void blood_gtk_label_set_text_slow(gpointer lbl, const uint8_t *ptr, size_t len) {
+    char stack[512];
+    char *heap = NULL;
+    const char *s = blood_cstr_make_cold(ptr, len, stack, sizeof(stack), &heap);
+    gtk_label_set_text(lbl, s);
+    if (heap != NULL) free(heap);
 }
 
 void blood_gtk_label_set_text(uint64_t lbl, const uint8_t *ptr, size_t len) {
-    if (!lbl) return;
-    BLOOD_CSTR_ENTER(ptr, len, text);
-    gtk_label_set_text((gpointer)(uintptr_t)lbl, text);
-    BLOOD_CSTR_EXIT(text);
+    if (__builtin_expect(lbl == 0, 0)) return;
+    gpointer p_lbl = (gpointer)(uintptr_t)lbl;
+    if (__builtin_expect(ptr == NULL || len == 0, 0)) {
+        gtk_label_set_text(p_lbl, "");
+        return;
+    }
+    char buf[256];
+    if (__builtin_expect(len < sizeof(buf) && blood_cstr_copy_nonul_fast(buf, ptr, len), 1)) {
+        gtk_label_set_text(p_lbl, buf);
+        return;
+    }
+    blood_gtk_label_set_text_slow(p_lbl, ptr, len);
 }
 
+BLOOD_COLD
 void blood_gtk_label_set_xalign(uint64_t lbl, float xalign) {
     if (lbl) gtk_label_set_xalign((gpointer)(uintptr_t)lbl, xalign);
 }
 
+BLOOD_COLD
 void blood_gtk_label_set_wrap(uint64_t lbl, int32_t wrap) {
     if (lbl) gtk_label_set_wrap((gpointer)(uintptr_t)lbl, wrap ? 1 : 0);
 }
 
+BLOOD_COLD
 void blood_gtk_label_set_selectable(uint64_t lbl, int32_t sel) {
     if (lbl) gtk_label_set_selectable((gpointer)(uintptr_t)lbl, sel ? 1 : 0);
 }
 
+BLOOD_COLD
 void blood_gtk_label_set_ellipsize(uint64_t lbl, int32_t mode) {
     if (lbl) gtk_label_set_ellipsize((gpointer)(uintptr_t)lbl, mode);
 }
 
 // Button
+BLOOD_COLD
 uint64_t blood_gtk_button_new(const uint8_t *ptr, size_t len) {
-    gpointer w = NULL;
     if (len == 0) {
-        w = gtk_button_new();
-    } else {
-        BLOOD_CSTR_ENTER(ptr, len, text);
-        w = gtk_button_new_with_label(text);
-        BLOOD_CSTR_EXIT(text);
+        return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_button_new());
     }
-    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+    return blood_call_cstr_ctor(ptr, len, gtk_button_new_with_label);
 }
 
+BLOOD_COLD
 void blood_gtk_button_set_label(uint64_t btn, const uint8_t *ptr, size_t len) {
-    if (!btn) return;
-    BLOOD_CSTR_ENTER(ptr, len, text);
-    gtk_button_set_label((gpointer)(uintptr_t)btn, text);
-    BLOOD_CSTR_EXIT(text);
+    blood_call_cstr_setter(btn, ptr, len, gtk_button_set_label);
 }
 
+BLOOD_COLD
 void blood_gtk_button_set_icon_name(uint64_t btn, const uint8_t *ptr, size_t len) {
-    if (!btn) return;
-    BLOOD_CSTR_ENTER(ptr, len, icon);
-    gtk_button_set_icon_name((gpointer)(uintptr_t)btn, icon);
-    BLOOD_CSTR_EXIT(icon);
+    blood_call_cstr_setter(btn, ptr, len, gtk_button_set_icon_name);
 }
 
+BLOOD_COLD
 void blood_gtk_button_set_child(uint64_t btn, uint64_t child) {
     if (btn) gtk_button_set_child((gpointer)(uintptr_t)btn, (gpointer)(uintptr_t)child);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_button_connect_clicked(uint64_t btn, uint32_t slot) {
-    if (!btn) return 0;
-    return (uint64_t)g_signal_connect_data(
-        (gpointer)(uintptr_t)btn, "clicked",
-        (GCallback)on_clicked, (gpointer)(uintptr_t)slot, NULL, 0
-    );
+    return blood_connect_slot(btn, "clicked", (GCallback)on_clicked, slot);
 }
 
 // ToggleButton
+BLOOD_COLD
 uint64_t blood_gtk_toggle_button_new(const uint8_t *ptr, size_t len) {
-    BLOOD_CSTR_ENTER(ptr, len, text);
-    gpointer w = gtk_toggle_button_new_with_label(text);
-    BLOOD_CSTR_EXIT(text);
-    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+    return blood_call_cstr_ctor(ptr, len, gtk_toggle_button_new_with_label);
 }
 
+BLOOD_COLD
 void blood_gtk_toggle_button_set_active(uint64_t btn, int32_t active) {
     if (btn) gtk_toggle_button_set_active((gpointer)(uintptr_t)btn, active ? 1 : 0);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_toggle_button_connect_toggled(uint64_t btn, uint32_t slot) {
-    if (!btn) return 0;
-    return (uint64_t)g_signal_connect_data(
-        (gpointer)(uintptr_t)btn, "toggled",
-        (GCallback)on_toggle_toggled, (gpointer)(uintptr_t)slot, NULL, 0
-    );
+    return blood_connect_slot(btn, "toggled", (GCallback)on_toggle_toggled, slot);
 }
 
 // Switch
+BLOOD_COLD
 uint64_t blood_gtk_switch_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_switch_new());
 }
 
+BLOOD_COLD
 void blood_gtk_switch_set_active(uint64_t sw, int32_t active) {
     if (sw) gtk_switch_set_active((gpointer)(uintptr_t)sw, active ? 1 : 0);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_switch_connect_active(uint64_t sw, uint32_t slot) {
-    if (!sw) return 0;
-    return (uint64_t)g_signal_connect_data(
-        (gpointer)(uintptr_t)sw, "notify::active",
-        (GCallback)on_switch_active, (gpointer)(uintptr_t)slot, NULL, 0
-    );
+    return blood_connect_slot(sw, "notify::active", (GCallback)on_switch_active, slot);
 }
 
 // CheckButton
+BLOOD_COLD
 uint64_t blood_gtk_check_button_new(const uint8_t *ptr, size_t len) {
-    BLOOD_CSTR_ENTER(ptr, len, text);
-    gpointer w = gtk_check_button_new_with_label(text);
-    BLOOD_CSTR_EXIT(text);
-    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+    return blood_call_cstr_ctor(ptr, len, gtk_check_button_new_with_label);
 }
 
+BLOOD_COLD
 void blood_gtk_check_button_set_active(uint64_t btn, int32_t active) {
     if (btn) gtk_check_button_set_active((gpointer)(uintptr_t)btn, active ? 1 : 0);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_check_button_connect_toggled(uint64_t btn, uint32_t slot) {
-    if (!btn) return 0;
-    return (uint64_t)g_signal_connect_data(
-        (gpointer)(uintptr_t)btn, "toggled",
-        (GCallback)on_check_toggled, (gpointer)(uintptr_t)slot, NULL, 0
-    );
+    return blood_connect_slot(btn, "toggled", (GCallback)on_check_toggled, slot);
 }
 
 // Entry & SearchEntry
+BLOOD_COLD
 uint64_t blood_gtk_entry_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_entry_new());
 }
 
+BLOOD_COLD
 void blood_gtk_entry_set_placeholder(uint64_t entry, const uint8_t *ptr, size_t len) {
-    if (!entry) return;
-    BLOOD_CSTR_ENTER(ptr, len, text);
-    gtk_entry_set_placeholder_text((gpointer)(uintptr_t)entry, text);
-    BLOOD_CSTR_EXIT(text);
+    blood_call_cstr_setter(entry, ptr, len, gtk_entry_set_placeholder_text);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_search_entry_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_search_entry_new());
 }
 
+BLOOD_COLD
 void blood_gtk_search_entry_set_placeholder(uint64_t entry, const uint8_t *ptr, size_t len) {
-    if (!entry) return;
-    BLOOD_CSTR_ENTER(ptr, len, text);
-    gtk_search_entry_set_placeholder_text((gpointer)(uintptr_t)entry, text);
-    BLOOD_CSTR_EXIT(text);
+    blood_call_cstr_setter(entry, ptr, len, gtk_search_entry_set_placeholder_text);
 }
 
+BLOOD_COLD
 void blood_gtk_editable_set_text(uint64_t ed, const uint8_t *ptr, size_t len) {
     if (!ed) return;
     BLOOD_CSTR_ENTER(ptr, len, text);
@@ -688,44 +813,37 @@ void blood_gtk_editable_set_text(uint64_t ed, const uint8_t *ptr, size_t len) {
     BLOOD_CSTR_EXIT(text);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_editable_connect_changed(uint64_t ed, uint32_t slot) {
-    if (!ed) return 0;
-    return (uint64_t)g_signal_connect_data(
-        (gpointer)(uintptr_t)ed, "changed",
-        (GCallback)on_editable_changed, (gpointer)(uintptr_t)slot, NULL, 0
-    );
+    return blood_connect_slot(ed, "changed", (GCallback)on_editable_changed, slot);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_search_entry_connect_changed(uint64_t ed, uint32_t slot) {
-    if (!ed) return 0;
-    return (uint64_t)g_signal_connect_data(
-        (gpointer)(uintptr_t)ed, "search-changed",
-        (GCallback)on_editable_changed, (gpointer)(uintptr_t)slot, NULL, 0
-    );
+    return blood_connect_slot(ed, "search-changed", (GCallback)on_editable_changed, slot);
 }
 
 // Scale, ProgressBar, Image, Separator, ScrolledWindow, Stack, ListBox
+BLOOD_COLD
 uint64_t blood_gtk_scale_new(int32_t orientation, double min, double max, double step) {
-    gpointer w = gtk_scale_new_with_range(orientation, min, max, step);
-    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_scale_new_with_range(orientation, min, max, step));
 }
 
 void blood_gtk_scale_set_value(uint64_t scale, double val) {
     if (scale) gtk_range_set_value((gpointer)(uintptr_t)scale, val);
 }
 
+BLOOD_COLD
 void blood_gtk_scale_set_draw_value(uint64_t scale, int32_t draw) {
     if (scale) gtk_scale_set_draw_value((gpointer)(uintptr_t)scale, draw ? 1 : 0);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_scale_connect_changed(uint64_t scale, uint32_t slot) {
-    if (!scale) return 0;
-    return (uint64_t)g_signal_connect_data(
-        (gpointer)(uintptr_t)scale, "value-changed",
-        (GCallback)on_range_value_changed, (gpointer)(uintptr_t)slot, NULL, 0
-    );
+    return blood_connect_slot(scale, "value-changed", (GCallback)on_range_value_changed, slot);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_progress_bar_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_progress_bar_new());
 }
@@ -734,58 +852,62 @@ void blood_gtk_progress_bar_set_fraction(uint64_t pbar, double frac) {
     if (pbar) gtk_progress_bar_set_fraction((gpointer)(uintptr_t)pbar, frac);
 }
 
+BLOOD_COLD
 void blood_gtk_progress_bar_set_text(uint64_t pbar, const uint8_t *ptr, size_t len) {
     if (!pbar) return;
     if (len == 0) {
         gtk_progress_bar_set_show_text((gpointer)(uintptr_t)pbar, 0);
         return;
     }
-    BLOOD_CSTR_ENTER(ptr, len, text);
     gtk_progress_bar_set_show_text((gpointer)(uintptr_t)pbar, 1);
-    gtk_progress_bar_set_text((gpointer)(uintptr_t)pbar, text);
-    BLOOD_CSTR_EXIT(text);
+    blood_call_cstr_setter(pbar, ptr, len, gtk_progress_bar_set_text);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_image_new_icon(const uint8_t *ptr, size_t len, int32_t pixel_size) {
-    BLOOD_CSTR_ENTER(ptr, len, icon);
-    gpointer w = gtk_image_new_from_icon_name(icon);
-    BLOOD_CSTR_EXIT(icon);
-    if (pixel_size > 0) gtk_image_set_pixel_size(w, pixel_size);
-    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+    uint64_t img = blood_call_cstr_ctor(ptr, len, gtk_image_new_from_icon_name);
+    if (pixel_size > 0 && img) gtk_image_set_pixel_size((gpointer)(uintptr_t)img, pixel_size);
+    return img;
 }
 
+BLOOD_COLD
 void blood_gtk_image_set_icon(uint64_t img, const uint8_t *ptr, size_t len, int32_t pixel_size) {
     if (!img) return;
-    BLOOD_CSTR_ENTER(ptr, len, icon);
-    gtk_image_set_from_icon_name((gpointer)(uintptr_t)img, icon);
-    BLOOD_CSTR_EXIT(icon);
+    blood_call_cstr_setter(img, ptr, len, gtk_image_set_from_icon_name);
     if (pixel_size > 0) gtk_image_set_pixel_size((gpointer)(uintptr_t)img, pixel_size);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_separator_new(int32_t orientation) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_separator_new(orientation));
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_scrolled_window_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_scrolled_window_new());
 }
 
+BLOOD_COLD
 void blood_gtk_scrolled_window_set_child(uint64_t sw, uint64_t child) {
     if (sw) gtk_scrolled_window_set_child((gpointer)(uintptr_t)sw, (gpointer)(uintptr_t)child);
 }
 
+BLOOD_COLD
 void blood_gtk_scrolled_window_set_policy(uint64_t sw, int32_t hp, int32_t vp) {
     if (sw) gtk_scrolled_window_set_policy((gpointer)(uintptr_t)sw, hp, vp);
 }
 
+BLOOD_COLD
 void blood_gtk_scrolled_window_set_min_height(uint64_t sw, int32_t h) {
     if (sw) gtk_scrolled_window_set_min_content_height((gpointer)(uintptr_t)sw, h);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_stack_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_stack_new());
 }
 
+BLOOD_COLD
 void blood_gtk_stack_add_named(uint64_t stack, uint64_t child, const uint8_t *ptr, size_t len) {
     if (!stack || !child) return;
     BLOOD_CSTR_ENTER(ptr, len, name);
@@ -793,25 +915,27 @@ void blood_gtk_stack_add_named(uint64_t stack, uint64_t child, const uint8_t *pt
     BLOOD_CSTR_EXIT(name);
 }
 
+BLOOD_COLD
 void blood_gtk_stack_set_visible(uint64_t stack, const uint8_t *ptr, size_t len) {
-    if (!stack) return;
-    BLOOD_CSTR_ENTER(ptr, len, name);
-    gtk_stack_set_visible_child_name((gpointer)(uintptr_t)stack, name);
-    BLOOD_CSTR_EXIT(name);
+    blood_call_cstr_setter(stack, ptr, len, gtk_stack_set_visible_child_name);
 }
 
+BLOOD_COLD
 void blood_gtk_stack_set_transition(uint64_t stack, int32_t transition_type) {
     if (stack) gtk_stack_set_transition_type((gpointer)(uintptr_t)stack, transition_type);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_listbox_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_list_box_new());
 }
 
+BLOOD_COLD
 void blood_gtk_listbox_append(uint64_t lb, uint64_t child) {
     if (lb && child) gtk_list_box_append((gpointer)(uintptr_t)lb, (gpointer)(uintptr_t)child);
 }
 
+BLOOD_COLD
 void blood_gtk_listbox_clear(uint64_t lb) {
     if (!lb) return;
     gpointer p = (gpointer)(uintptr_t)lb;
@@ -823,25 +947,25 @@ void blood_gtk_listbox_clear(uint64_t lb) {
     }
 }
 
+BLOOD_COLD
 void blood_gtk_listbox_set_selection_mode(uint64_t lb, int32_t mode) {
     if (lb) gtk_list_box_set_selection_mode((gpointer)(uintptr_t)lb, mode);
 }
 
+BLOOD_COLD
 void blood_gtk_listbox_select_index(uint64_t lb, int32_t idx) {
     if (!lb) return;
     gpointer row = gtk_list_box_get_row_at_index((gpointer)(uintptr_t)lb, idx);
     if (row) gtk_list_box_select_row((gpointer)(uintptr_t)lb, row);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_listbox_connect_selected(uint64_t lb, uint32_t slot) {
-    if (!lb) return 0;
-    return (uint64_t)g_signal_connect_data(
-        (gpointer)(uintptr_t)lb, "row-selected",
-        (GCallback)on_listbox_row_selected, (gpointer)(uintptr_t)slot, NULL, 0
-    );
+    return blood_connect_slot(lb, "row-selected", (GCallback)on_listbox_row_selected, slot);
 }
 
 // CSS & Builder
+BLOOD_COLD
 void blood_gtk_apply_css(const uint8_t *ptr, size_t len) {
     if (len == 0) return;
     gpointer display = gdk_display_get_default();
@@ -854,12 +978,14 @@ void blood_gtk_apply_css(const uint8_t *ptr, size_t len) {
     BLOOD_CSTR_EXIT(css);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_builder_from_string(const uint8_t *ptr, size_t len) {
     if (len == 0) return 0;
     gpointer b = gtk_builder_new_from_string((const char *)ptr, (gssize)len);
     return b ? (uint64_t)(uintptr_t)b : 0;
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_builder_get_object(uint64_t builder, const uint8_t *ptr, size_t len) {
     if (!builder || len == 0) return 0;
     BLOOD_CSTR_ENTER(ptr, len, name);
@@ -870,9 +996,9 @@ uint64_t blood_gtk_builder_get_object(uint64_t builder, const uint8_t *ptr, size
 }
 
 // ---- High-Speed Zero-GObject Virtualized GtkListView (custom GListModel + flat C arena) ----
-// Implements GListModel directly (GType registered once) with O(1) g_list_model_items_changed.
-// Zero GtkStringObject GObjects are allocated for offscreen rows; only the ~15-30 visible
-// viewport rows obtain a lightweight 24-byte GObject token from get_item().
+// Implements GListModel directly (GType registered once) with O(1) g_list_model_items_changed,
+// fused AVX2 copy+newline indexing, single offsets[row_count+1] index (halving index RAM),
+// and per-bound-row widget/text/visibility caching to skip unchanged GTK updates.
 typedef unsigned long BloodGType;
 typedef void (*BloodGClassInitFunc)(gpointer g_class, gpointer class_data);
 typedef void (*BloodGInstanceInitFunc)(gpointer instance, gpointer g_class);
@@ -939,6 +1065,7 @@ static gpointer blood_vlist_model_get_item(gpointer list, guint position) {
     return g_object_new((BloodGType)80UL, NULL);
 }
 
+BLOOD_COLD
 static void blood_vlist_model_iface_init(gpointer g_iface, gpointer iface_data) {
     (void)iface_data;
     BloodGListModelInterface *iface = (BloodGListModelInterface *)g_iface;
@@ -947,6 +1074,7 @@ static void blood_vlist_model_iface_init(gpointer g_iface, gpointer iface_data) 
     iface->get_item = blood_vlist_model_get_item;
 }
 
+BLOOD_COLD
 static BloodGType blood_vlist_model_get_type(void) {
     static BloodGType s_type = 0UL;
     if (__builtin_expect(s_type == 0UL, 0)) {
@@ -970,32 +1098,57 @@ static BloodGType blood_vlist_model_get_type(void) {
     return s_type;
 }
 
+// Fits cleanly in one 64-byte cache line (4.5x smaller than buffering title+sub inline).
+typedef struct {
+    gpointer badge;
+    gpointer title;
+    gpointer sub;
+    uint64_t last_gen;
+    uint64_t title_fp;
+    uint64_t sub_fp;
+    uint8_t badge_vis;
+    uint8_t sub_vis;
+    uint8_t badge_len; // 0..12 cached in last_badge, 255 = long/uncached
+    char last_badge[13];
+} BloodVListRow;
+
+_Static_assert(sizeof(BloodVListRow) == 64, "BloodVListRow must fit in 64 bytes");
+
+typedef struct {
+    gpointer item;
+    BloodVListRow *rw;
+} BloodVListBound;
+
 typedef struct {
     BloodVListModel *model;
     gpointer selection;
+    uint64_t generation;
     uint32_t row_count;
-    uint32_t row_cap;
-    uint32_t *offsets;
-    uint32_t *lengths;
+    uint32_t row_cap;   // capacity in uint32_t elements of offsets (needs row_count + 1)
+    uint32_t *offsets;  // row i spans [offsets[i], offsets[i + 1] - 1)
     char *arena;
     size_t arena_len;
     size_t arena_cap;
-    gpointer *bound_items;
+    BloodVListBound *bound_items;
     uint32_t bound_count;
     uint32_t bound_cap;
     uint32_t slot;
 } BloodVListState;
 
+static GQuark s_vlist_state_quark = 0;
+static GQuark s_vlist_row_quark = 0;
+
+BLOOD_COLD
 static void vlist_state_free(gpointer data) {
     BloodVListState *st = (BloodVListState *)data;
     if (!st) return;
     free(st->bound_items);
     free(st->offsets);
-    free(st->lengths);
     free(st->arena);
     free(st);
 }
 
+BLOOD_COLD
 static void on_vlist_setup(gpointer factory, gpointer item, gpointer user_data) {
     (void)factory;
     (void)user_data;
@@ -1025,81 +1178,198 @@ static void on_vlist_setup(gpointer factory, gpointer item, gpointer user_data) 
     gtk_box_append(text_col, sub);
     gtk_box_append(row, text_col);
 
-    g_object_set_data_full(row, "b_badge", badge, NULL);
-    g_object_set_data_full(row, "b_title", title, NULL);
-    g_object_set_data_full(row, "b_sub", sub, NULL);
+    BloodVListRow *rw = (BloodVListRow *)calloc(1, sizeof(BloodVListRow));
+    if (rw) {
+        rw->badge = badge;
+        rw->title = title;
+        rw->sub = sub;
+        rw->badge_vis = 1u;
+        rw->sub_vis = 1u;
+        g_object_set_qdata_full(row, s_vlist_row_quark, rw, free);
+    }
 
     gtk_list_item_set_child(item, row);
 }
 
-static void blood_vlist_update_item(BloodVListState *st, gpointer item) {
-    gpointer row = gtk_list_item_get_child(item);
-    if (!st || !row) return;
-    guint pos = gtk_list_item_get_position(item);
-    if (pos >= st->row_count) return;
+static inline const char *blood_find_byte_swar(const char *p, size_t n, uint8_t needle) {
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+    uint64_t splat = (uint64_t)needle * 0x0101010101010101ULL;
+    size_t i = 0;
+    while (i + 8u <= n) {
+        uint64_t w;
+        memcpy(&w, p + i, 8);
+        uint64_t x = w ^ splat;
+        uint64_t m = (x - 0x0101010101010101ULL) & ~x & 0x8080808080808080ULL;
+        if (m != 0ULL) {
+            return p + i + ((unsigned)__builtin_ctzll(m) >> 3);
+        }
+        i += 8u;
+    }
+    while (i < n) {
+        if ((uint8_t)p[i] == needle) return p + i;
+        i++;
+    }
+    return NULL;
+#else
+    return (const char *)memchr(p, (int)needle, n);
+#endif
+}
 
-    const char *base = st->arena + st->offsets[pos];
-    uint32_t total = st->lengths[pos];
+static inline uint64_t blood_str_fp(const char *s, size_t len) {
+    if (len == 0) return 0ULL;
+    uint64_t h = (uint64_t)len * 0x9E3779B97F4A7C15ULL;
+    if (len >= 8u) {
+        uint64_t w0, w1;
+        memcpy(&w0, s, 8);
+        memcpy(&w1, s + len - 8u, 8);
+        h ^= w0 * 0xBF58476D1CE4E5B9ULL;
+        h ^= w1 * 0x94D049BB133111EBULL;
+        if (len >= 16u) {
+            uint64_t wm;
+            memcpy(&wm, s + (len >> 1) - 4u, 8);
+            h ^= wm;
+        }
+    } else {
+        uint64_t w = (uint64_t)(uint8_t)s[0]
+                   | ((uint64_t)(uint8_t)s[len >> 1] << 8)
+                   | ((uint64_t)(uint8_t)s[len - 1u] << 16);
+        h ^= w * 0xBF58476D1CE4E5B9ULL;
+    }
+    return h | 1ULL;
+}
+
+__attribute__((noinline)) BLOOD_COLD
+static void blood_vlist_set_long_badge(gpointer lbl, const char *src, size_t len, uint8_t *cached_len) {
     char tmp[512];
-    size_t n = total < sizeof(tmp) - 1 ? (size_t)total : sizeof(tmp) - 1;
-    memcpy(tmp, base, n);
+    size_t n = len < sizeof(tmp) - 1u ? len : sizeof(tmp) - 1u;
+    memcpy(tmp, src, n);
     tmp[n] = '\0';
+    const char *cur = gtk_label_get_text(lbl);
+    if (cur == NULL || strcmp(cur, tmp) != 0) {
+        gtk_label_set_text(lbl, tmp);
+    }
+    *cached_len = 255u;
+}
 
-    char *p1 = (char *)memchr(tmp, '\t', n);
+__attribute__((noinline))
+static void blood_vlist_set_fp_label(
+    gpointer lbl, const char *src, size_t len, uint64_t *cached_fp, char *tmp_buf
+) {
+    uint64_t fp = blood_str_fp(src, len);
+    if (fp == *cached_fp) {
+        if (len == 0) return;
+        const char *cur = gtk_label_get_text(lbl);
+        if (cur != NULL && memcmp(cur, src, len) == 0 && cur[len] == '\0') {
+            return;
+        }
+    }
+    *cached_fp = fp;
+    if (len == 0) {
+        gtk_label_set_text(lbl, "");
+        return;
+    }
+    memcpy(tmp_buf, src, len);
+    tmp_buf[len] = '\0';
+    gtk_label_set_text(lbl, tmp_buf);
+}
+
+static void blood_vlist_update_item(BloodVListState *st, gpointer item, BloodVListRow *rw) {
+    if (__builtin_expect(!st || !rw, 0)) return;
+    guint pos = gtk_list_item_get_position(item);
+    if (__builtin_expect(pos >= st->row_count, 0)) return;
+    rw->last_gen = st->generation;
+
+    uint32_t start = st->offsets[pos];
+    uint32_t total = st->offsets[pos + 1u] - start - 1u;
+    const char *base = st->arena + start;
+    size_t n = total < 511u ? (size_t)total : 511u;
+
     const char *s_badge = "";
-    const char *s_title = tmp;
+    size_t l_badge = 0;
+    const char *s_title = base;
+    size_t l_title = n;
     const char *s_sub = "";
+    size_t l_sub = 0;
+
+    const char *p1 = blood_find_byte_swar(base, n, (uint8_t)'\t');
     if (p1 != NULL) {
-        *p1 = '\0';
-        s_badge = tmp;
+        s_badge = base;
+        l_badge = (size_t)(p1 - base);
         s_title = p1 + 1;
-        size_t rem = (size_t)((tmp + n) - (p1 + 1));
-        char *p2 = (char *)memchr(s_title, '\t', rem);
+        size_t rem = n - l_badge - 1u;
+        const char *p2 = blood_find_byte_swar(s_title, rem, (uint8_t)'\t');
         if (p2 != NULL) {
-            *p2 = '\0';
+            l_title = (size_t)(p2 - s_title);
             s_sub = p2 + 1;
+            l_sub = rem - l_title - 1u;
+        } else {
+            l_title = rem;
         }
     }
 
-    gpointer badge = g_object_get_data(row, "b_badge");
-    gpointer title = g_object_get_data(row, "b_title");
-    gpointer sub = g_object_get_data(row, "b_sub");
-    if (badge) {
-        gtk_label_set_text(badge, s_badge);
-        gtk_widget_set_visible(badge, s_badge[0] != '\0');
+    uint8_t want_badge_vis = (l_badge > 0 && s_badge[0] != '\0') ? 1u : 0u;
+    if (__builtin_expect(l_badge < sizeof(rw->last_badge), 1)) {
+        if (rw->badge_len != (uint8_t)l_badge || (l_badge > 0 && memcmp(rw->last_badge, s_badge, l_badge) != 0)) {
+            if (l_badge > 0) memcpy(rw->last_badge, s_badge, l_badge);
+            rw->last_badge[l_badge] = '\0';
+            rw->badge_len = (uint8_t)l_badge;
+            gtk_label_set_text(rw->badge, rw->last_badge);
+        }
+    } else {
+        blood_vlist_set_long_badge(rw->badge, s_badge, l_badge, &rw->badge_len);
     }
-    if (title) gtk_label_set_text(title, s_title);
-    if (sub) {
-        gtk_label_set_text(sub, s_sub);
-        gtk_widget_set_visible(sub, s_sub[0] != '\0');
+    if (__builtin_expect(want_badge_vis != rw->badge_vis, 0)) {
+        rw->badge_vis = want_badge_vis;
+        gtk_widget_set_visible(rw->badge, want_badge_vis);
     }
+
+    char tmp[512];
+    blood_vlist_set_fp_label(rw->title, s_title, l_title, &rw->title_fp, tmp);
+
+    uint8_t want_sub_vis = (l_sub > 0 && s_sub[0] != '\0') ? 1u : 0u;
+    blood_vlist_set_fp_label(rw->sub, s_sub, l_sub, &rw->sub_fp, tmp);
+    if (__builtin_expect(want_sub_vis != rw->sub_vis, 0)) {
+        rw->sub_vis = want_sub_vis;
+        gtk_widget_set_visible(rw->sub, want_sub_vis);
+    }
+}
+
+__attribute__((noinline)) BLOOD_COLD
+static bool vlist_grow_bound(BloodVListState *st) {
+    uint32_t ncap = st->bound_cap ? st->bound_cap * 2u : 64u;
+    BloodVListBound *grown = (BloodVListBound *)realloc(st->bound_items, (size_t)ncap * sizeof(BloodVListBound));
+    if (!grown) return false;
+    st->bound_items = grown;
+    st->bound_cap = ncap;
+    return true;
 }
 
 static void on_vlist_bind(gpointer factory, gpointer item, gpointer user_data) {
     (void)factory;
     BloodVListState *st = (BloodVListState *)user_data;
     if (!st || !item) return;
+    gpointer row = gtk_list_item_get_child(item);
+    BloodVListRow *rw = row ? (BloodVListRow *)g_object_get_qdata(row, s_vlist_row_quark) : NULL;
+    if (!rw) return;
+
     bool found = false;
     for (uint32_t i = 0; i < st->bound_count; ++i) {
-        if (st->bound_items[i] == item) {
+        if (st->bound_items[i].item == item) {
+            st->bound_items[i].rw = rw;
             found = true;
             break;
         }
     }
     if (!found) {
-        if (st->bound_count >= st->bound_cap) {
-            uint32_t ncap = st->bound_cap ? st->bound_cap * 2u : 64u;
-            gpointer *grown = (gpointer *)realloc(st->bound_items, (size_t)ncap * sizeof(gpointer));
-            if (grown) {
-                st->bound_items = grown;
-                st->bound_cap = ncap;
+        if (__builtin_expect(st->bound_count >= st->bound_cap, 0)) {
+            if (!vlist_grow_bound(st)) {
+                blood_vlist_update_item(st, item, rw);
+                return;
             }
         }
-        if (st->bound_count < st->bound_cap) {
-            st->bound_items[st->bound_count++] = item;
-        }
+        st->bound_items[st->bound_count++] = (BloodVListBound){ .item = item, .rw = rw };
     }
-    blood_vlist_update_item(st, item);
+    blood_vlist_update_item(st, item, rw);
 }
 
 static void on_vlist_unbind(gpointer factory, gpointer item, gpointer user_data) {
@@ -1107,7 +1377,7 @@ static void on_vlist_unbind(gpointer factory, gpointer item, gpointer user_data)
     BloodVListState *st = (BloodVListState *)user_data;
     if (!st || !item) return;
     for (uint32_t i = 0; i < st->bound_count; ++i) {
-        if (st->bound_items[i] == item) {
+        if (st->bound_items[i].item == item) {
             st->bound_items[i] = st->bound_items[--st->bound_count];
             return;
         }
@@ -1121,7 +1391,12 @@ static void on_vlist_activate(gpointer lv, guint pos, gpointer user_data) {
     blood_gobj_push_event(11u, slot, (int64_t)pos, 0, NULL, 0);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_vlist_new(uint32_t slot) {
+    if (__builtin_expect(s_vlist_state_quark == 0, 0)) {
+        s_vlist_state_quark = g_quark_from_static_string("blood_vlist_state");
+        s_vlist_row_quark = g_quark_from_static_string("blood_vlist_row");
+    }
     BloodVListModel *model = (BloodVListModel *)g_object_new(blood_vlist_model_get_type(), NULL);
     model->row_count = 0;
     gpointer sel = gtk_single_selection_new((gpointer)model);
@@ -1137,18 +1412,154 @@ uint64_t blood_gtk_vlist_new(uint32_t slot) {
 
     gpointer lv = gtk_list_view_new(sel, fac);
     gtk_list_view_set_single_click_activate(lv, 1);
-    g_object_set_data_full(lv, "blood_vlist_state", st, vlist_state_free);
+    g_object_set_qdata_full(lv, s_vlist_state_quark, st, vlist_state_free);
     g_signal_connect_data(lv, "activate", (GCallback)on_vlist_activate, (gpointer)(uintptr_t)slot, NULL, 0);
     return (uint64_t)(uintptr_t)g_object_ref_sink(lv);
 }
 
+__attribute__((noinline)) BLOOD_COLD
+static bool vlist_grow_offsets(BloodVListState *st, uint32_t min_cap) {
+    uint32_t next_cap = st->row_cap ? st->row_cap * 2u : 1024u;
+    while (next_cap < min_cap) {
+        if (next_cap > (UINT32_MAX / 2u)) {
+            next_cap = min_cap;
+            break;
+        }
+        next_cap *= 2u;
+    }
+    uint32_t *grown = (uint32_t *)realloc(st->offsets, (size_t)next_cap * sizeof(uint32_t));
+    if (!grown) return false;
+    st->offsets = grown;
+    st->row_cap = next_cap;
+    return true;
+}
+
+#if defined(__x86_64__) || defined(_M_X64)
+// Single-pass fused AVX2 copy + '\n' indexing into offsets[row_count + 1]:
+// reads src once, writes arena once, and extracts newline offsets directly from YMM registers.
+__attribute__((target("avx2"), noinline))
+static uint32_t blood_vlist_copy_index_avx2(BloodVListState *st, const uint8_t *src, size_t len) {
+    char *dst = st->arena;
+    uint32_t *offsets = st->offsets;
+    uint32_t cap = st->row_cap;
+    offsets[0] = 0u;
+    uint32_t count = 0u;
+
+    const __m256i v_nl = _mm256_set1_epi8('\n');
+    size_t pos = 0;
+    while (pos + 64u <= len) {
+        __m256i v0 = _mm256_loadu_si256((const __m256i *)(src + pos));
+        __m256i v1 = _mm256_loadu_si256((const __m256i *)(src + pos + 32u));
+        _mm256_storeu_si256((__m256i *)(dst + pos), v0);
+        _mm256_storeu_si256((__m256i *)(dst + pos + 32u), v1);
+        uint32_t m0 = (uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(v0, v_nl));
+        uint32_t m1 = (uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(v1, v_nl));
+        uint64_t mask = (uint64_t)m0 | ((uint64_t)m1 << 32);
+        if (mask != 0ULL) {
+            if (__builtin_expect(count + 66u > cap, 0)) {
+                if (!vlist_grow_offsets(st, count + 66u)) {
+                    dst[pos + 64u] = '\0';
+                    return count;
+                }
+                offsets = st->offsets;
+                cap = st->row_cap;
+            }
+            do {
+                uint32_t bit = (uint32_t)__builtin_ctzll(mask);
+                offsets[++count] = (uint32_t)(pos + bit + 1u);
+                mask &= mask - 1ULL;
+            } while (mask != 0ULL);
+        }
+        pos += 64u;
+    }
+    if (pos + 32u <= len) {
+        __m256i v0 = _mm256_loadu_si256((const __m256i *)(src + pos));
+        _mm256_storeu_si256((__m256i *)(dst + pos), v0);
+        uint32_t m0 = (uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(v0, v_nl));
+        if (m0 != 0u) {
+            if (__builtin_expect(count + 34u > cap, 0)) {
+                if (!vlist_grow_offsets(st, count + 34u)) {
+                    dst[pos + 32u] = '\0';
+                    return count;
+                }
+                offsets = st->offsets;
+                cap = st->row_cap;
+            }
+            do {
+                uint32_t bit = (uint32_t)__builtin_ctz(m0);
+                offsets[++count] = (uint32_t)(pos + bit + 1u);
+                m0 &= m0 - 1u;
+            } while (m0 != 0u);
+        }
+        pos += 32u;
+    }
+    while (pos < len) {
+        uint8_t c = src[pos];
+        dst[pos] = (char)c;
+        if (c == (uint8_t)'\n') {
+            if (__builtin_expect(count + 2u >= cap, 0)) {
+                if (!vlist_grow_offsets(st, count + 64u)) {
+                    dst[pos + 1u] = '\0';
+                    return count;
+                }
+                offsets = st->offsets;
+                cap = st->row_cap;
+            }
+            offsets[++count] = (uint32_t)(pos + 1u);
+        }
+        pos++;
+    }
+    dst[len] = '\0';
+    if (offsets[count] < (uint32_t)len) {
+        if (__builtin_expect(count + 2u > cap, 0)) {
+            if (!vlist_grow_offsets(st, count + 2u)) return count;
+            offsets = st->offsets;
+        }
+        offsets[++count] = (uint32_t)(len + 1u);
+    }
+    return count;
+}
+#endif
+
+__attribute__((noinline))
+#if defined(__x86_64__) || defined(_M_X64)
+BLOOD_COLD
+#endif
+static uint32_t blood_vlist_copy_index_portable(BloodVListState *st, const uint8_t *src, size_t len) {
+    memcpy(st->arena, src, len);
+    st->arena[len] = '\0';
+    uint32_t *offsets = st->offsets;
+    uint32_t cap = st->row_cap;
+    offsets[0] = 0u;
+    uint32_t count = 0u;
+    const char *base = st->arena;
+    const char *p = base;
+    const char *end = base + len;
+    while (p < end) {
+        if (__builtin_expect(count + 2u > cap, 0)) {
+            if (!vlist_grow_offsets(st, count + 64u)) return count;
+            offsets = st->offsets;
+            cap = st->row_cap;
+        }
+        const char *nl = (const char *)memchr(p, '\n', (size_t)(end - p));
+        if (nl != NULL) {
+            offsets[++count] = (uint32_t)((nl - base) + 1);
+            p = nl + 1;
+        } else {
+            offsets[++count] = (uint32_t)(len + 1u);
+            break;
+        }
+    }
+    return count;
+}
+
 // Replace all virtualized rows from a single newline-delimited UTF-8 buffer in Blood.
-// Uses glibc AVX2 memchr line indexing + tail-delta g_list_model_items_changed + in-place
-// visible-item rebind (zero widget teardown and zero O(N) GtkSingleSelection scans!).
+// Uses fused AVX2 copy+indexing + single offsets[N+1] table + O(1) tail-delta items_changed
+// + in-place cached visible-item rebind (zero widget teardown, zero double-alloc spikes).
 void blood_gtk_vlist_set_rows(uint64_t lv_u64, const uint8_t *bytes, size_t bytes_len) {
     if (!lv_u64) return;
     gpointer lv = (gpointer)(uintptr_t)lv_u64;
-    BloodVListState *st = (BloodVListState *)g_object_get_data(lv, "blood_vlist_state");
+    BloodVListState *st = (BloodVListState *)g_object_get_qdata(lv, s_vlist_state_quark);
     if (!st) return;
 
     uint32_t old_count = st->row_count;
@@ -1156,69 +1567,83 @@ void blood_gtk_vlist_set_rows(uint64_t lv_u64, const uint8_t *bytes, size_t byte
         st->row_count = 0;
         st->arena_len = 0;
         st->model->row_count = 0;
+        if (st->arena_cap > 262144u) {
+            free(st->arena);
+            st->arena = NULL;
+            st->arena_cap = 0;
+        }
+        if (st->row_cap > 4096u) {
+            free(st->offsets);
+            st->offsets = NULL;
+            st->row_cap = 0;
+        }
         if (old_count > 0) {
             g_list_model_items_changed(st->model, 0, old_count, 0);
         }
         return;
     }
 
-    if (bytes_len + 1 > st->arena_cap) {
-        size_t new_cap = bytes_len + 1;
-        char *grown = (char *)realloc(st->arena, new_cap);
-        if (!grown) return;
-        st->arena = grown;
-        st->arena_cap = new_cap;
+    if (__builtin_expect(bytes_len >= 0xFFFFFFFEu, 0)) {
+        bytes_len = 0xFFFFFFFDu;
     }
-    memcpy(st->arena, bytes, bytes_len);
-    st->arena[bytes_len] = '\0';
-    st->arena_len = bytes_len;
 
-    // Single-pass AVX2 memchr line indexing with capacity reuse
-    uint32_t est = (uint32_t)(bytes_len / 64 + 64);
-    if (est > st->row_cap) {
-        uint32_t *new_off = (uint32_t *)realloc(st->offsets, (size_t)est * sizeof(uint32_t));
-        uint32_t *new_len = (uint32_t *)realloc(st->lengths, (size_t)est * sizeof(uint32_t));
-        if (!new_off || !new_len) {
-            if (new_off) st->offsets = new_off;
-            if (new_len) st->lengths = new_len;
+    // Free-before-malloc avoids copying dead arena bytes and prevents temporary double-RAM.
+    // Also reclaim huge (>4 MB) arenas when shrinking by >4x (e.g. 12.6 MB -> 618 KB).
+    bool need_arena = (bytes_len + 1u > st->arena_cap)
+        || (st->arena_cap > (4u * 1024u * 1024u) && (bytes_len + 1u) * 4u < st->arena_cap);
+    if (need_arena) {
+        free(st->arena);
+        st->arena = NULL;
+        st->arena_cap = 0;
+        size_t new_cap = bytes_len + 1u;
+        char *fresh = (char *)malloc(new_cap);
+        if (!fresh) {
+            st->row_count = 0;
+            st->arena_len = 0;
+            st->model->row_count = 0;
+            if (old_count > 0) g_list_model_items_changed(st->model, 0, old_count, 0);
             return;
         }
-        st->offsets = new_off;
-        st->lengths = new_len;
+        st->arena = fresh;
+        st->arena_cap = new_cap;
+    }
+    st->arena_len = bytes_len;
+
+    uint32_t est = (uint32_t)(bytes_len / 96u + 68u);
+    bool need_off = (est > st->row_cap)
+        || (st->row_cap > 65536u && est * 4u < st->row_cap);
+    if (need_off) {
+        free(st->offsets);
+        st->offsets = NULL;
+        st->row_cap = 0;
+        uint32_t *fresh_off = (uint32_t *)malloc((size_t)est * sizeof(uint32_t));
+        if (!fresh_off) {
+            st->row_count = 0;
+            st->model->row_count = 0;
+            if (old_count > 0) g_list_model_items_changed(st->model, 0, old_count, 0);
+            return;
+        }
+        st->offsets = fresh_off;
         st->row_cap = est;
     }
 
-    uint32_t count = 0;
-    const char *base = st->arena;
-    const char *p = base;
-    const char *end = base + bytes_len;
-    while (p < end) {
-        const char *nl = (const char *)memchr(p, '\n', (size_t)(end - p));
-        size_t line_len = nl != NULL ? (size_t)(nl - p) : (size_t)(end - p);
-        if (__builtin_expect(count >= st->row_cap, 0)) {
-            uint32_t next_cap = st->row_cap ? st->row_cap * 2u : 1024u;
-            uint32_t *new_off = (uint32_t *)realloc(st->offsets, (size_t)next_cap * sizeof(uint32_t));
-            uint32_t *new_len = (uint32_t *)realloc(st->lengths, (size_t)next_cap * sizeof(uint32_t));
-            if (!new_off || !new_len) {
-                if (new_off) st->offsets = new_off;
-                if (new_len) st->lengths = new_len;
-                break;
-            }
-            st->offsets = new_off;
-            st->lengths = new_len;
-            st->row_cap = next_cap;
-        }
-        st->offsets[count] = (uint32_t)(p - base);
-        st->lengths[count] = (uint32_t)line_len;
-        count++;
-        p = nl != NULL ? (nl + 1) : end;
+    uint32_t count;
+#if defined(__x86_64__) || defined(_M_X64)
+    if (__builtin_expect(__builtin_cpu_supports("avx2"), 1)) {
+        count = blood_vlist_copy_index_avx2(st, bytes, bytes_len);
+    } else {
+        count = blood_vlist_copy_index_portable(st, bytes, bytes_len);
     }
+#else
+    count = blood_vlist_copy_index_portable(st, bytes, bytes_len);
+#endif
 
     st->row_count = count;
     st->model->row_count = count;
+    uint64_t gen = ++st->generation;
 
     // Update virtual list length via O(1) tail delta so GTK preserves bound GtkListItem widgets,
-    // then refresh every currently bound viewport item in-place with zero widget teardown!
+    // then refresh every currently bound viewport item not already updated during items_changed.
     if (old_count == 0) {
         g_list_model_items_changed(st->model, 0, 0, count);
     } else if (count > old_count) {
@@ -1227,12 +1652,16 @@ void blood_gtk_vlist_set_rows(uint64_t lv_u64, const uint8_t *bytes, size_t byte
         g_list_model_items_changed(st->model, count, old_count - count, 0);
     }
     for (uint32_t i = 0; i < st->bound_count; ++i) {
-        blood_vlist_update_item(st, st->bound_items[i]);
+        BloodVListBound b = st->bound_items[i];
+        if (b.rw->last_gen != gen) {
+            blood_vlist_update_item(st, b.item, b.rw);
+        }
     }
 }
 
 // ---- Real GSK Widget Screenshot Capture ----
 // Renders a live realized GTK4/Adwaita window or widget into a crisp PNG file.
+BLOOD_COLD
 int32_t blood_gtk_screenshot_widget(uint64_t widget_u64, const uint8_t *path_ptr, size_t path_len) {
     if (!widget_u64 || path_len == 0) return -1;
     gpointer widget = (gpointer)(uintptr_t)widget_u64;
@@ -1291,6 +1720,7 @@ int32_t blood_gtk_screenshot_widget(uint64_t widget_u64, const uint8_t *path_ptr
 }
 
 // ---- Plain GTK4 Application, HeaderBar, MenuButton, Shortcuts ----
+BLOOD_COLD
 uint64_t blood_gtk_app_new(const uint8_t *id_ptr, size_t id_len, int32_t flags) {
     gtk_init();
     BLOOD_CSTR_ENTER(id_ptr, id_len, app_id);
@@ -1306,15 +1736,18 @@ uint64_t blood_gtk_app_new(const uint8_t *id_ptr, size_t id_len, int32_t flags) 
     return (uint64_t)(uintptr_t)app;
 }
 
+BLOOD_COLD
 void blood_gtk_app_release(uint64_t app) {
     if (app) g_application_release((gpointer)(uintptr_t)app);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_app_window_new(uint64_t app) {
     if (!app) return 0;
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_application_window_new((gpointer)(uintptr_t)app));
 }
 
+BLOOD_COLD
 void blood_gtk_app_set_accel(
     uint64_t app,
     const uint8_t *act_ptr, size_t act_len,
@@ -1329,37 +1762,42 @@ void blood_gtk_app_set_accel(
     BLOOD_CSTR_EXIT(act);
 }
 
+BLOOD_COLD
 void blood_gtk_window_set_titlebar(uint64_t win, uint64_t bar) {
     if (win) gtk_window_set_titlebar((gpointer)(uintptr_t)win, (gpointer)(uintptr_t)bar);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_header_bar_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_header_bar_new());
 }
 
+BLOOD_COLD
 void blood_gtk_header_bar_pack_start(uint64_t hb, uint64_t child) {
     if (hb && child) gtk_header_bar_pack_start((gpointer)(uintptr_t)hb, (gpointer)(uintptr_t)child);
 }
 
+BLOOD_COLD
 void blood_gtk_header_bar_pack_end(uint64_t hb, uint64_t child) {
     if (hb && child) gtk_header_bar_pack_end((gpointer)(uintptr_t)hb, (gpointer)(uintptr_t)child);
 }
 
+BLOOD_COLD
 void blood_gtk_header_bar_set_title_widget(uint64_t hb, uint64_t w) {
     if (hb) gtk_header_bar_set_title_widget((gpointer)(uintptr_t)hb, (gpointer)(uintptr_t)w);
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_menu_button_new(void) {
     return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_menu_button_new());
 }
 
+BLOOD_COLD
 void blood_gtk_menu_button_set_icon(uint64_t mb, const uint8_t *ptr, size_t len) {
-    if (!mb) return;
-    BLOOD_CSTR_ENTER(ptr, len, icon);
-    gtk_menu_button_set_icon_name((gpointer)(uintptr_t)mb, icon);
-    BLOOD_CSTR_EXIT(icon);
+    blood_call_cstr_setter(mb, ptr, len, gtk_menu_button_set_icon_name);
 }
 
+BLOOD_COLD
 void blood_gtk_menu_button_set_menu(uint64_t mb, uint64_t menu_model) {
     if (mb) gtk_menu_button_set_menu_model((gpointer)(uintptr_t)mb, (gpointer)(uintptr_t)menu_model);
 }
@@ -1370,6 +1808,7 @@ typedef struct {
     uint32_t mode; // 0 = open, 1 = save, 2 = select_folder
 } BloodFileDlgCtx;
 
+BLOOD_COLD
 static void on_file_dialog_done(gpointer source, gpointer res, gpointer user_data) {
     BloodFileDlgCtx *ctx = (BloodFileDlgCtx *)user_data;
     if (!ctx) return;
@@ -1397,6 +1836,7 @@ static void on_file_dialog_done(gpointer source, gpointer res, gpointer user_dat
     g_object_unref(source);
 }
 
+__attribute__((noinline)) BLOOD_COLD
 static void launch_file_dialog(
     uint64_t parent_win,
     const uint8_t *title_ptr, size_t title_len,
@@ -1433,10 +1873,12 @@ static void launch_file_dialog(
     }
 }
 
+BLOOD_COLD
 void blood_gtk_file_dialog_open(uint64_t parent_win, const uint8_t *t_ptr, size_t t_len, uint32_t slot) {
     launch_file_dialog(parent_win, t_ptr, t_len, NULL, 0, slot, 0u);
 }
 
+BLOOD_COLD
 void blood_gtk_file_dialog_save(
     uint64_t parent_win,
     const uint8_t *t_ptr, size_t t_len,
@@ -1446,6 +1888,7 @@ void blood_gtk_file_dialog_save(
     launch_file_dialog(parent_win, t_ptr, t_len, init_ptr, init_len, slot, 1u);
 }
 
+BLOOD_COLD
 void blood_gtk_file_dialog_select_folder(uint64_t parent_win, const uint8_t *t_ptr, size_t t_len, uint32_t slot) {
     launch_file_dialog(parent_win, t_ptr, t_len, NULL, 0, slot, 2u);
 }
@@ -1475,6 +1918,9 @@ typedef struct {
     size_t cap;
 } BloodCanvasBuf;
 
+static GQuark s_canvas_buf_quark = 0;
+
+BLOOD_COLD
 static void blood_canvas_buf_free(gpointer data) {
     BloodCanvasBuf *buf = (BloodCanvasBuf *)data;
     if (!buf) return;
@@ -1482,6 +1928,7 @@ static void blood_canvas_buf_free(gpointer data) {
     free(buf);
 }
 
+BLOOD_COLD
 static void blood_cairo_round_rect(gpointer cr, double x, double y, double w, double h, double rad) {
     if (w <= 0.0 || h <= 0.0) return;
     double max_r = (w < h ? w : h) * 0.5;
@@ -1500,6 +1947,7 @@ static void blood_cairo_round_rect(gpointer cr, double x, double y, double w, do
     cairo_close_path(cr);
 }
 
+BLOOD_COLD
 static void on_blood_canvas_draw(gpointer area, gpointer cr, int width, int height, gpointer user_data) {
     (void)area;
     (void)width;
@@ -1546,19 +1994,24 @@ static void on_blood_canvas_draw(gpointer area, gpointer cr, int width, int heig
     }
 }
 
+BLOOD_COLD
 uint64_t blood_gtk_canvas_new(int32_t content_w, int32_t content_h) {
+    if (__builtin_expect(s_canvas_buf_quark == 0, 0)) {
+        s_canvas_buf_quark = g_quark_from_static_string("blood_canvas_buf");
+    }
     gpointer area = gtk_drawing_area_new();
     if (!area) return 0;
     if (content_w > 0) gtk_drawing_area_set_content_width(area, content_w);
     if (content_h > 0) gtk_drawing_area_set_content_height(area, content_h);
     BloodCanvasBuf *buf = (BloodCanvasBuf *)calloc(1, sizeof(BloodCanvasBuf));
     if (buf) {
-        g_object_set_data_full(area, "blood_canvas_buf", buf, NULL);
+        g_object_set_qdata_full(area, s_canvas_buf_quark, buf, NULL);
         gtk_drawing_area_set_draw_func(area, on_blood_canvas_draw, buf, blood_canvas_buf_free);
     }
     return (uint64_t)(uintptr_t)g_object_ref_sink(area);
 }
 
+BLOOD_COLD
 void blood_gtk_canvas_set_size(uint64_t canvas, int32_t content_w, int32_t content_h) {
     if (!canvas) return;
     gpointer area = (gpointer)(uintptr_t)canvas;
@@ -1566,10 +2019,11 @@ void blood_gtk_canvas_set_size(uint64_t canvas, int32_t content_w, int32_t conte
     if (content_h > 0) gtk_drawing_area_set_content_height(area, content_h);
 }
 
+BLOOD_COLD
 void blood_gtk_canvas_set_cmds(uint64_t canvas, const BloodCanvasCmd *cmds, size_t count) {
     if (!canvas) return;
     gpointer area = (gpointer)(uintptr_t)canvas;
-    BloodCanvasBuf *buf = (BloodCanvasBuf *)g_object_get_data(area, "blood_canvas_buf");
+    BloodCanvasBuf *buf = (BloodCanvasBuf *)g_object_get_qdata(area, s_canvas_buf_quark);
     if (!buf) return;
     if (count > buf->cap) {
         size_t new_cap = count < 32u ? 32u : count;
