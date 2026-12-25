@@ -1,0 +1,9 @@
+Package {
+    name: "bench_blood_direct"
+    entry: "bench_blood_direct.main"
+    deps: [
+        Dep { name: "gobject", allow_ffi: true },
+        Dep { name: "gtk", allow_ffi: true },
+        Dep { name: "adw", allow_ffi: true },
+    ]
+}

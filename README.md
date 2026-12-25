@@ -1,9 +1,13 @@
 # blood-gtk
 
-**Native GTK4 + Libadwaita desktop apps in [Blood](https://blood-lang.org)** — declarative Elm/TEA reconciliation, pure-Blood GIR codegen, compile-time leak-checked `linear` GObject ownership, **zero `std.Unsafe`**, **zero `allow_callbacks`**, and headless `blood test` support with no display server.
+**Native GTK4 + Libadwaita desktop apps in [Blood](https://blood-lang.org)** — declarative Elm/TEA reconciliation, pure-Blood GIR + GtkBuilder `.ui` codegen (404 direct GIR methods, 48 classes, 20 enums), compile-time leak-checked `linear` GObject ownership, **zero `std.Unsafe`**, **zero `allow_callbacks`**, and headless `blood test` support with no display server.
 
 <p align="center">
-  <img src="screenshots/showcase-overview-dark.png" alt="blood-gtk Showcase (Dark)" width="780" />
+  <img src="screenshots/showcase-overview-dark.png" alt="blood-gtk v2 Showcase (Dark)" width="780" />
+</p>
+<p align="center">
+  <img src="screenshots/showcase-sheet-dark.png" alt="AdwBottomSheet Inspector" width="500" />
+  <img src="screenshots/plain-gtk.png" alt="Plain GTK4 (Zero Libadwaita)" width="270" />
 </p>
 <p align="center">
   <img src="screenshots/counter-light.png" alt="Blood Counter (Light)" width="380" />
@@ -18,15 +22,14 @@
 
 ## Why `blood-gtk`?
 
-Blood's built-in `pkg/ui` shines for custom GPU-rendered UIs (especially macOS/Metal, terminals, and HUDs), while native Linux/GNOME desktop apps need **AT-SPI accessibility**, **Wayland IME**, **right/middle-click & horizontal scroll**, **system light/dark/accent theming**, **XDG Portals**, and **adaptive Libadwaita widgets** without bundling `wgpu-native`.
+Blood's built-in `pkg/ui` shines for custom GPU-rendered UIs (especially macOS/Metal, terminals, and HUDs), while native Linux/GNOME desktop apps need **AT-SPI accessibility**, **Wayland IME**, **right/middle-click & horizontal scroll**, **system light/dark/accent theming**, **XDG Portals / `GtkFileDialog`**, and **adaptive Libadwaita widgets** without bundling `wgpu-native`.
 
 | Capability | Blood `pkg/ui` (Linux) | `blood-gtk` (`adw.app` / `gtk`) |
 |---|---|---|
 | Primary focus | Custom cross-platform GPU UI | Native Linux / GNOME desktop apps |
 | AT-SPI screen readers & Wayland IME | Disabled / absent on Linux | Native via GTK4 |
-| Adaptive GNOME HIG widgets | Custom `ui.kit` | Native Libadwaita (`NavigationSplitView`, `Breakpoint`, `PreferencesGroup`, `ToastOverlay`, `AlertDialog`) |
+| Adaptive GNOME HIG widgets | Custom `ui.kit` | Native Libadwaita (`NavigationSplitView`, `Breakpoint`, `ComboRow`, `SpinRow`, `ExpanderRow`, `BottomSheet`, `ViewStack`, `ToastOverlay`, `AlertDialog`, `GtkFileDialog`) |
 | Linux build dependencies | Clang 19+, Vulkan, manual `wgpu-native v29` | System `libgtk-4` + `libadwaita-1` shared libs (**zero GTK C headers needed**) |
-| GPU / RAM baseline | `wgpu-native` default reserves 192 MiB | **~54 MiB** pre-driver / **63 MiB** (`GSK_RENDERER=cairo`); shares GTK4's system GSK renderer |
 | Headless unit tests | `ui.FakeShell` | `adw.app.TestBackend` + `TestRunner` (zero X11/Wayland) |
 
 ---
@@ -81,33 +84,41 @@ pub fn main() -> u8 {
 
 ---
 
+## Benchmarks: C23 vs Rust (`gtk4-rs` & `Relm4`) vs Blood
+
+Full methodology, flags, and raw data live in [**`bench/RESULTS.md`**](bench/RESULTS.md) (reproducible via `python3 bench/run_benchmarks.py`).
+Measured on **AMD Ryzen 7 5700X (AVX2/FMA) · NVIDIA RTX 3060 12G · Fedora 45 · Wayland · GTK 4.24.2 · Libadwaita 1.10.0** with maximum optimizations enabled for every toolchain:
+- **C23:** `clang -std=c23 -O3 -march=native -flto=full -ffunction-sections -fdata-sections -Wl,--gc-sections -s`
+- **Rust (`gtk4-rs`, `Relm4`):** `rustc 1.99.0`, `opt-level=3`, `lto="fat"`, `codegen-units=1`, `panic="abort"`, `strip=true`, `RUSTFLAGS="-C target-cpu=native"`, `memchr` AVX2, `#[tracker::track]`
+- **Blood (`direct`, `adw.app`):** `blood 0.0.22`, `--release --opt 3 --lto full`
+
+| Metric | C23 (direct) | Rust `gtk4-rs` | Rust `Relm4` | Blood `direct` | Blood `adw.app` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Stripped Binary** | **27.4 KB** | 364.5 KB | 466.9 KB | 591.7 KB | 739.8 KB |
+| **Clean Build (offline, full LTO)** | 2.99 s | 147.41 s | 81.21 s | **1.67 s** | 2.89 s |
+| **1-Line Code Incremental Rebuild** | **0.88 s** | 4.04 s | 5.57 s | 0.89 s | 1.14 s |
+| **Cold Startup — Cairo / Vulkan** | 139 / 371 ms | 149 / **370 ms** | **134** / 383 ms | 135 / 385 ms | 149 / 382 ms |
+| **RAM (Cairo RSS, 100K vlist)** | **89.8 MB** | 90.1 MB | 90.3 MB | 90.6 MB | 122.4 MB* |
+| **`update-single` (1/50 labels)** | 0.637 µs | 0.508 µs | 7.796 µs | **0.466 µs** | **2.705 µs** *(memo)* |
+| **`update-batch50` (50/50 labels)** | 27.54 µs | 25.90 µs | 31.78 µs | **24.28 µs** | 34.78 µs |
+| **100K Filter Compute (`vulkan`)** | 3.83 ms | **2.17 ms** | 2.25 ms | 5.13 ms | 5.07 ms |
+| **100K Filter + `GtkListView`** | 32.90 ms | **25.09 ms** | 27.47 ms | 30.75 ms | 31.15 ms |
+
+*\*`adw.app` currently retains a ~12.6 MB TSV prop string across `State`, `Decl.text_pool`, and `CommittedNode` (+32 MB vs `blood-direct`); see [`bench/RESULTS.md`](bench/RESULTS.md) for full breakdown.*
+
+---
+
 ## Architecture & Modularity (Plain GTK4 or Libadwaita)
 
 The workspace is split into independent packages so **Libadwaita is strictly opt-in**:
 
 | Package | Path | Links | Purpose |
 |---|---|---|---|
-| **`gobject`** | `pkg/gobject` | `gobject-2.0`, `gio-2.0`, `glib-2.0` | Compile-time leak-proof `linear struct Owned<T>`, scoped `Ref<T>`, `GError`, pull-mode GLib event ring buffer & cross-thread `idle_wake`. |
-| **`gtk`** | `pkg/gtk` | `gtk-4` (+ GLib/GObject/GIO) | **Plain GTK4 bindings (zero Libadwaita dependency)**, headerless C23 shim, GIR-generated enums & class hierarchy upcasts, `GtkBuilder` `.ui` loader, virtualized `GtkListView`, and GSK PNG capture. |
-| **`adw`** | `pkg/adw` | `adwaita-1` (+ GTK4) | Libadwaita 1.x bindings, adaptive `AdwBreakpoint`, `AdwStyleManager`, `AdwToastOverlay`, `AdwAlertDialog`, and GIR-generated enums & hierarchy upcasts. |
-| **`adw.app`** | `pkg/adw.app` | *(pure Blood over `gobject`/`gtk`/`adw`)* | Flagship declarative Elm/TEA engine with SoA slab diffing, O(1) `v.memo(key, rev)` subtree skipping, `Cmds<Msg>`, `LiveBackend`, and headless `TestBackend`. |
-| **`blood_gir`** | `tools/blood-gir` | *(pure Blood, zero C)* | Streaming `.gir` XML scanner & deterministic Blood code generator (`allowlist.txt` -> enums + zero-cost upcasts). |
-
-### Key Engineering Highlights
-- **Headerless C23 Shims (zero distro header fragility):** Blood clears `CPATH`/`C_INCLUDE_PATH` and does not run `pkg-config`. Each shim forward-declares the stable GLib/GTK4/Libadwaita C ABI symbols directly, compiling cleanly with `-std=c23 -Wall -Wextra -Wshadow -Werror` on Fedora, Debian/Ubuntu, Arch, and NixOS without needing `-I/usr/lib/.../glibconfig.h`.
-- **Zero `std.Unsafe` & Zero `allow_callbacks`:** All foreign pointers cross FFI as `@repr(transparent)` `u64` opaque handles wrapped in `linear struct Owned<T>`. GTK signals push into a C event ring buffer drained by Blood's pull loop—eliminating GTK signal echo loops (`begin_batch`/`end_batch`) and letting consumers depend on `blood-gtk` with only `allow_ffi: true`.
-- **SoA Diffing & `v.memo` Inspired by Blood's `pkg/ui`:** `adw.app` diffs declared widget trees in flat SoA arrays entirely in Blood before touching GTK, achieving **0 heap allocations** on warm unchanged memoized frames (`@budget` / `std.perf.heap_allocs()` verified).
-
----
-
-## Measured Numbers (`blood 0.0.22`, Fedora x86_64, `--release`)
-
-- **Release binary sizes:** `counter` = **617 KB** · `showcase` = **673 KB**
-- **100,000-row virtualized log scan:** **~2.9 ms** in pure Blood + recycled `GtkListView` (zero per-row `GObject` allocation)
-- **Warm memoized reconcile:** **0 heap allocations** across 100 consecutive frames; changing 1 of 30 labels emits `prop_mutations == 1`
-- **Process RSS:** **~54 MiB** (`showcase` pre-GPU-driver) / **63 MiB** peak (`counter` under `GSK_RENDERER=cairo`); default Vulkan GSK shares the system GTK4 Vulkan pipeline with no separate `wgpu-native` allocation
-- **Pure-Blood GIR parsing (`Gtk-4.0.gir` + `Adw-1.gir`, 10.7 MB XML):** **88.9 ms**, byte-for-byte deterministic across runs
-- **`std.Unsafe` usages across all packages:** **0**
+| **`gobject`** | `pkg/gobject` | `gobject-2.0`, `gio-2.0`, `glib-2.0` | Compile-time leak-proof `linear struct Owned<T>`, scoped `Ref<T>`, `GError`, `GMenu`/`GSimpleAction`, pull-mode GLib event ring buffer & cross-thread `idle_wake`. |
+| **`gtk`** | `pkg/gtk` | `gtk-4` (+ GLib/GObject/GIO) | **Plain GTK4 bindings (zero Libadwaita dependency)**, headerless C23 shim, 230 direct GIR methods + 12 enums + 23 class hierarchies, `GtkFileDialog`, `GtkMenuButton`, `GtkBuilder` `.ui` templates, virtualized `GtkListView`, and GSK PNG capture. |
+| **`adw`** | `pkg/adw` | `adwaita-1` (+ GTK4) | Libadwaita 1.x bindings, 174 direct GIR methods + 8 enums + 25 class hierarchies, adaptive `AdwBreakpoint`, `ComboRow`, `SpinRow`, `ExpanderRow`, `BottomSheet`, `ViewStack`/`ViewSwitcher`, `PreferencesDialog`, `ToastOverlay`, `AlertDialog`. |
+| **`adw.app`** | `pkg/adw.app` | *(pure Blood over `gobject`/`gtk`/`adw`)* | Flagship declarative Elm/TEA engine with SoA slab diffing, O(1) `v.memo(key, rev)` skipping, async `GtkFileDialog` commands, `MenuButton`/shortcuts, `on_wake` async task bridge, `LiveBackend`, and headless `TestBackend`. |
+| **`blood_gir`** | `tools/blood-gir` | *(pure Blood, zero C)* | Streaming `.gir` XML scanner & deterministic Blood codegen (enums, hierarchy upcasts, direct C-symbol methods) **plus** `blood_gir ui` for typed `.ui`/Blueprint templates. |
 
 ---
 
@@ -115,40 +126,34 @@ The workspace is split into independent packages so **Libadwaita is strictly opt
 
 ### Prerequisites (Linux)
 - [Blood `0.0.22`](https://blood-lang.org) + Clang 16+
-- Runtime libraries: `libgtk-4`, `libadwaita-1`, `libgobject-2.0`, `libgio-2.0`, `libglib-2.0` (standard on GNOME/Fedora/Ubuntu/Arch; `-devel` headers are **not** required to build)
+- Runtime libraries: `libgtk-4`, `libadwaita-1`, `libgobject-2.0`, `libgio-2.0`, `libglib-2.0` (`-devel` C headers are **not** required to build)
 
 ### Build, Test & Run Demos
 
 ```sh
-# Typecheck everything
+# Typecheck, lint (0 warnings), and run all 25 tests headlessly (zero X11/Wayland!)
 blood check
-
-# Run all 18 tests headlessly (zero Wayland/X11 display server needed!)
+blood lint
 blood test --release
 
-# Build and run the minimal counter app
+# Build demos
 blood build counter.main --release -o target/counter
-./target/counter
-
-# Build and run the multi-pane Libadwaita showcase (with 100K virtualized log viewer)
 blood build showcase.main --release -o target/showcase
+blood build plain_gtk.main --release -o target/plain-gtk   # zero libadwaita-1!
+
+# Verify plain-gtk has zero libadwaita linkage
+ldd target/plain-gtk | grep -iE 'gtk|adwaita'
+
+# Run interactive demos
+./target/counter
 ./target/showcase
+./target/plain-gtk
 
-# Capture a crisp PNG screenshot of any screen/viewport via GSK
-./target/showcase --page logs --dark --width 960 --height 640 --screenshot out.png
+# Generate typed Blood bindings from a GtkBuilder / compiled Blueprint .ui file
+blood run blood_gir.main -- ui --in examples/plain-gtk/window.ui --out /tmp/tpl.blood --namespace my_app --struct MyWindow
 ```
 
-### Regenerate GIR Bindings
-
-```sh
-blood run blood_gir.main -- --out-dir tools/blood-gir/out
-```
-
----
-
-## Using in Your Own Blood Project
-
-Add the packages you need via Git (`allow_ffi: true`; no `allow_callbacks` required):
+### Using in Your Own Blood Project
 
 ```blood
 Package {

@@ -1,0 +1,10 @@
+Package {
+    name: "bench_blood_adw_app"
+    entry: "bench_blood_adw_app.main"
+    deps: [
+        Dep { name: "gobject", allow_ffi: true },
+        Dep { name: "gtk", allow_ffi: true },
+        Dep { name: "adw", allow_ffi: true },
+        Dep { name: "adw.app", allow_ffi: true },
+    ]
+}

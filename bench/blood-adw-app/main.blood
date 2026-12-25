@@ -1,0 +1,532 @@
+namespace bench_blood_adw_app
+
+priv const CORPUS_ROWS: u64 = 100000u64
+priv const TICK_SLOT: u32 = 9001u32
+priv const TIMER_SLOT: u32 = 9002u32
+
+@derive(Eq, Show)
+pub enum Msg {
+    Noop
+    Tick { iter: u64 }
+    Batch50 { iter: u64 }
+    SetVList { rows_tsv: str }
+    ActivateRow { pos: u32 }
+}
+
+pub struct State {
+    include_vlist: bool = false
+    use_memo: bool = false
+    static_rev: u64 = 1u64
+    labels: Vec<str> = []
+    keys: Vec<str> = []
+    rows_tsv: str = ""
+    vlist_rev: u64 = 0u64
+}
+
+priv fn make_initial_state(include_vlist: bool, use_memo: bool) -> State {
+    let labels: Vec<str> = Vec.with_capacity<str>(50u64)
+    let keys: Vec<str> = Vec.with_capacity<str>(50u64)
+    let i: u64 = 0u64
+    while i < 50u64 {
+        labels.push("Row ${i}")
+        keys.push("lbl_${i}")
+        i += 1u64
+    }
+    State {
+        include_vlist
+        use_memo
+        static_rev: 1u64
+        labels
+        keys
+        rows_tsv: ""
+        vlist_rev: 0u64
+    }
+}
+
+priv fn write_stdout(s: str) needs { std.sys.Stdio } {
+    try {
+        std.sys.Stdio.write_out(s)?
+    } catch {
+        _ => {}
+    }
+}
+
+priv fn fmt_fixed4(numer: u64, denom: u64) -> str {
+    let scaled = (numer * 10000u64 + denom / 2u64) / denom
+    let whole = scaled / 10000u64
+    let frac = scaled % 10000u64
+    let b = std.bytes.Bytes.with_capacity(32u64)
+    b.push_u64(whole)
+    b.push_byte(46u8)
+    if frac < 1000u64 { b.push_byte(48u8) }
+    if frac < 100u64 { b.push_byte(48u8) }
+    if frac < 10u64 { b.push_byte(48u8) }
+    b.push_u64(frac)
+    try { b.to_str()? } catch { _ => "0.0000" }
+}
+
+priv fn synthetic_level(idx: u64) -> str {
+    let m = idx % 20u64
+    if m == 0u64 { "ERR" }
+    else if m == 3u64 || m == 11u64 { "WARN" }
+    else if m == 7u64 || m == 15u64 { "PERF" }
+    else { "INFO" }
+}
+
+priv fn synthetic_subsystem(idx: u64) -> str {
+    match idx % 6u64 {
+        0u64 => "blood.reconciler"
+        1u64 => "gtk.gsk.vulkan"
+        2u64 => "adw.breakpoint"
+        3u64 => "blood.gir"
+        4u64 => "glib.mainctx"
+        _ => "blood.vlist"
+    }
+}
+
+priv fn synthetic_message(idx: u64) -> str {
+    match idx % 5u64 {
+        0u64 => "Committed SoA slab diff with 0 heap allocations"
+        1u64 => "Presented Adwaita frame via GSK Vulkan pipeline"
+        2u64 => "Skipped memoized subtree in O(1) on unchanged rev"
+        3u64 => "Recycled visible GtkListItem row from flat arena"
+        _ => "Drained batched GLib event ring without re-entrancy"
+    }
+}
+
+priv fn filter_corpus(query: str, mut out: std.bytes.Bytes) -> u64 {
+    out.clear()
+    let has_query = !query.is_empty()
+    let matched: u64 = 0u64
+
+    let i: u64 = 0u64
+    while i < CORPUS_ROWS {
+        let lvl = synthetic_level(i)
+        let sub = synthetic_subsystem(i)
+        let msg = synthetic_message(i)
+        let q_ok = if !has_query {
+            true
+        } else {
+            sub.contains(query) || msg.contains(query) || lvl.contains(query)
+        }
+        if q_ok {
+            matched += 1u64
+            let us = 12u64 + ((i * 37u64) % 480u64)
+            out.push_str(lvl)
+            out.push_str("\t#")
+            out.push_u64(i)
+            out.push_str("  [")
+            out.push_str(sub)
+            out.push_str("]  ")
+            out.push_str(msg)
+            out.push_str("\tframe_latency=")
+            out.push_u64(us)
+            out.push_str("µs  ·  zero-unsafe SoA row\n")
+        }
+        i += 1u64
+    }
+    matched
+}
+
+pub fn draw(s: State, mut v: adw.app.View<Msg>) {
+    v.toolbar_view("tv", "Benchmark Blood adw.app", "GTK4 + Libadwaita") { mut v =>
+        if s.include_vlist {
+            v.vbox("outer", 0i32) { mut v =>
+                v.scroll("sc_top") { mut v =>
+                    v.vbox("lbl_box", 4i32) { mut v =>
+                        let i: u64 = 0u64
+                        while i < 50u64 {
+                            v.label(s.keys[i], s.labels[i])
+                            v.xalign(0.0f32)
+                            i += 1u64
+                        }
+                    }
+                }
+                v.expand(true, false)
+                v.size_request(-1i32, 180i32)
+
+                v.scroll("sc_vlist") { mut v =>
+                    v.vlist("logs_vlist", s.rows_tsv, s.vlist_rev, { pos => Msg.ActivateRow { pos } })
+                }
+                v.expand(true, true)
+            }
+            v.expand(true, true)
+        } else {
+            v.scroll("sc_main") { mut v =>
+                v.vbox("lbl_box", 4i32) { mut v =>
+                    if s.use_memo {
+                        v.memo("prefix_0_24", s.static_rev) { mut v =>
+                            let i: u64 = 0u64
+                            while i < 25u64 {
+                                v.label(s.keys[i], s.labels[i])
+                                v.xalign(0.0f32)
+                                i += 1u64
+                            }
+                        }
+                        v.label(s.keys[25u64], s.labels[25u64])
+                        v.xalign(0.0f32)
+                        v.memo("suffix_26_49", s.static_rev) { mut v =>
+                            let i: u64 = 26u64
+                            while i < 50u64 {
+                                v.label(s.keys[i], s.labels[i])
+                                v.xalign(0.0f32)
+                                i += 1u64
+                            }
+                        }
+                    } else {
+                        let i: u64 = 0u64
+                        while i < 50u64 {
+                            v.label(s.keys[i], s.labels[i])
+                            v.xalign(0.0f32)
+                            i += 1u64
+                        }
+                    }
+                }
+            }
+            v.expand(true, true)
+        }
+    }
+}
+
+pub fn on(mut s: State, move msg: Msg, mut _cmds: adw.app.Cmds<Msg>) {
+    match move msg {
+        .Noop => {}
+        .Tick { iter } => {
+            s.labels[25u64] = "Tick ${iter}"
+        }
+        .Batch50 { iter } => {
+            let j: u64 = 0u64
+            while j < 50u64 {
+                s.labels[j] = "Row ${j} iter ${iter}"
+                j += 1u64
+            }
+        }
+        .SetVList { rows_tsv } => {
+            s.rows_tsv = move rows_tsv
+            s.vlist_rev += 1u64
+        }
+        .ActivateRow { pos: _ } => {}
+    }
+}
+
+priv fn drain_main_context() needs { gobject.GObjectSys } {
+    while gobject.GObjectSys.main_pending() != 0i32 {
+        let _ = gobject.GObjectSys.main_iteration(0i32)
+    }
+}
+
+priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.GObjectSys, gtk.GtkSys } {
+    let tick_id = gtk.GtkSys.widget_add_tick(win, TICK_SLOT)
+    gtk.GtkSys.window_present(win)
+
+    let ev_buf: Vec<gobject.RawEvent> = Vec.with_capacity<gobject.RawEvent>(64u64)
+    for _ in 0..64u64 { ev_buf.push(gobject.RawEvent {}) }
+    let text_buf: Vec<u8> = Vec.with_capacity<u8>(1024u64)
+    for _ in 0..1024u64 { text_buf.push(0u8) }
+
+    let ticks: u64 = 0u64
+    let deadline = std.perf.now_ns() + 5000000000u64
+    while std.perf.now_ns() < deadline {
+        let text_written: u64 = 0u64
+        let n = gobject.GObjectSys.poll_events(0i32, mut ev_buf, mut text_buf, mut text_written)
+        let i: u64 = 0u64
+        while i < n {
+            if ev_buf[i].kind == gobject.EV_TICK && ev_buf[i].slot == TICK_SLOT {
+                ticks += 1u64
+            }
+            i += 1u64
+        }
+        if gtk.GtkSys.widget_get_width(win) > 0i32 && ticks >= target_frames {
+            break
+        }
+        let n2 = gobject.GObjectSys.poll_events(1i32, mut ev_buf, mut text_buf, mut text_written)
+        let j: u64 = 0u64
+        while j < n2 {
+            if ev_buf[j].kind == gobject.EV_TICK && ev_buf[j].slot == TICK_SLOT {
+                ticks += 1u64
+            }
+            j += 1u64
+        }
+        if gtk.GtkSys.widget_get_width(win) > 0i32 && ticks >= target_frames {
+            break
+        }
+    }
+
+    gtk.GtkSys.widget_remove_tick(win, tick_id)
+    ticks
+}
+
+priv struct AppSession {
+    app: u64
+    win: u64
+    overlay: u64
+    rec: adw.app.Reconciler
+    decl: adw.app.Decl<Msg>
+    cmds: adw.app.Cmds<Msg>
+    state: State
+}
+
+priv fn open_session(include_vlist: bool, use_memo: bool) -> AppSession needs { adw.app.Backend } fails { gobject.GError } {
+    let app = adw.app.Backend.init_app("org.bench.blood_adw_app")?
+    let (win, overlay) = adw.app.Backend.create_window(
+        app,
+        "Benchmark Blood adw.app",
+        800i32,
+        600i32,
+        false,
+        adw.app.WINDOW_CLOSE_SLOT,
+    )?
+    AppSession {
+        app,
+        win,
+        overlay,
+        rec: adw.app.Reconciler.new(),
+        decl: adw.app.Decl.new<Msg>(),
+        cmds: adw.app.Cmds.new<Msg>(),
+        state: make_initial_state(include_vlist, use_memo),
+    }
+}
+
+priv fn render_session(mut sess: AppSession) -> adw.app.ReconcileStats needs { adw.app.Backend } fails { gobject.GError } {
+    let decl = std.mem.replace(mut sess.decl, adw.app.Decl.empty<Msg>())
+    decl.clear_frame()
+    let view = adw.app.View.begin<Msg>(move decl)
+    draw(sess.state, mut view)
+    let populated = view.finish()
+    let stats = sess.rec.commit(mut populated, sess.win, sess.overlay)?
+    sess.decl = move populated
+    stats
+}
+
+priv fn step_session(mut sess: AppSession, move msg: Msg) -> adw.app.ReconcileStats needs { adw.app.Backend } fails { gobject.GError } {
+    sess.cmds.clear()
+    on(mut sess.state, move msg, mut sess.cmds)
+    render_session(mut sess)?
+}
+
+priv fn close_session(mut sess: AppSession) needs { gobject.GObjectSys, adw.app.Backend } {
+    sess.rec.close(sess.overlay)
+    sess.decl.clear_frame()
+    sess.decl.memo_prev.clear()
+    sess.decl.key_to_slot.clear()
+    sess.decl.slot_msgs.clear()
+    sess.decl.slot_free.clear()
+    adw.app.Backend.destroy_window(sess.win, sess.overlay)
+    drain_main_context()
+    adw.app.Backend.release_app(sess.app)
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
+    let t_entry = std.perf.now_ns()
+    let args = std.os.args()
+    let mode: str = "startup"
+    let q_err: str = "ERR"
+    let q_vulk: str = "vulkan"
+    let q_empty: str = ""
+
+    let ai: u64 = 0u64
+    while ai < args.len() {
+        if args[ai] == "--mode" && ai + 1u64 < args.len() {
+            mode = args[ai + 1u64].clone()
+            ai += 2u64
+        } else if args[ai] == "--q-err" && ai + 1u64 < args.len() {
+            q_err = args[ai + 1u64].clone()
+            ai += 2u64
+        } else if args[ai] == "--q-vulk" && ai + 1u64 < args.len() {
+            q_vulk = args[ai + 1u64].clone()
+            ai += 2u64
+        } else {
+            ai += 1u64
+        }
+    }
+
+    provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys, adw.app.LiveBackend } {
+        try {
+            if mode == "startup" {
+                let sess = open_session(false, false)?
+                defer close_session(mut sess)
+                let _ = render_session(mut sess)?
+                let frames = wait_for_frames(sess.win, 1u64)
+                let elapsed_ns = std.perf.now_ns() - t_entry
+                let w = gtk.GtkSys.widget_get_width(sess.win)
+                let h = gtk.GtkSys.widget_get_height(sess.win)
+                let ms = fmt_fixed4(elapsed_ns, 1000000u64)
+                write_stdout("BENCH_JSON:{\"impl\":\"blood-adw-app\",\"mode\":\"startup\",\"elapsed_ms\":${ms},\"width\":${w},\"height\":${h},\"frames\":${frames}}\n")
+                return 0u8
+            }
+
+            if mode == "rss-hold" {
+                let sess = open_session(true, false)?
+                defer close_session(mut sess)
+                let buf = std.bytes.Bytes.with_capacity(4194304u64)
+                let matched = filter_corpus(q_empty, mut buf)
+                let tsv = try { buf.to_str()? } catch { _ => "" }
+                let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move tsv })?
+
+                let frames = wait_for_frames(sess.win, 5u64)
+                let pid = std.os.current_pid()
+                write_stdout("PID:${pid} READY\n")
+
+                let ev_buf: Vec<gobject.RawEvent> = Vec.with_capacity<gobject.RawEvent>(32u64)
+                for _ in 0..32u64 { ev_buf.push(gobject.RawEvent {}) }
+                let text_buf: Vec<u8> = Vec.with_capacity<u8>(256u64)
+                for _ in 0..256u64 { text_buf.push(0u8) }
+
+                let hold_end = std.perf.now_ns() + 1500000000u64
+                let sid = gobject.GObjectSys.timeout_once(1500u32, TIMER_SLOT, 0i64)
+                while std.perf.now_ns() < hold_end {
+                    let tw: u64 = 0u64
+                    let _ = gobject.GObjectSys.poll_events(1i32, mut ev_buf, mut text_buf, mut tw)
+                }
+                let _ = gobject.GObjectSys.source_remove(sid)
+                write_stdout("BENCH_JSON:{\"impl\":\"blood-adw-app\",\"mode\":\"rss-hold\",\"pid\":${pid},\"rows\":${matched},\"frames\":${frames}}\n")
+                return 0u8
+            }
+
+            if mode == "update-single" || mode == "update-single-nomemo" {
+                let use_memo = mode == "update-single"
+                let sess = open_session(false, use_memo)?
+                defer close_session(mut sess)
+                let _ = render_session(mut sess)?
+                let _ = wait_for_frames(sess.win, 1u64)
+
+                let w: u64 = 0u64
+                while w < 50u64 {
+                    let _ = step_session(mut sess, Msg.Tick { iter: 10000u64 + w })?
+                    w += 1u64
+                }
+
+                let last_stats = adw.app.ReconcileStats {}
+                let t0 = std.perf.now_ns()
+                let it: u64 = 0u64
+                while it < 1000u64 {
+                    last_stats = step_session(mut sess, Msg.Tick { iter: it })?
+                    it += 1u64
+                }
+                let dt_ns = std.perf.now_ns() - t0
+                let final_txt = sess.state.labels[25u64].clone()
+                if final_txt != "Tick 999" || last_stats.prop_mutations != 1u64 {
+                    std.sys.Stdio.eprintln("Verification failed: txt=${final_txt} muts=${last_stats.prop_mutations}")
+                    return 2u8
+                }
+                let total_ms = fmt_fixed4(dt_ns, 1000000u64)
+                let mean_us = fmt_fixed4(dt_ns, 1000000u64)
+                write_stdout("BENCH_JSON:{\"impl\":\"blood-adw-app\",\"mode\":\"${mode}\",\"iters\":1000,\"total_ms\":${total_ms},\"mean_us\":${mean_us},\"prop_mutations\":${last_stats.prop_mutations},\"memo_skipped\":${last_stats.nodes_memo_skipped},\"final_text\":\"${final_txt}\"}\n")
+                return 0u8
+            }
+
+            if mode == "update-batch50" {
+                let sess = open_session(false, false)?
+                defer close_session(mut sess)
+                let _ = render_session(mut sess)?
+                let _ = wait_for_frames(sess.win, 1u64)
+
+                let w: u64 = 0u64
+                while w < 50u64 {
+                    let _ = step_session(mut sess, Msg.Batch50 { iter: 10000u64 + w })?
+                    w += 1u64
+                }
+
+                let last_stats = adw.app.ReconcileStats {}
+                let t0 = std.perf.now_ns()
+                let it: u64 = 0u64
+                while it < 1000u64 {
+                    last_stats = step_session(mut sess, Msg.Batch50 { iter: it })?
+                    it += 1u64
+                }
+                let dt_ns = std.perf.now_ns() - t0
+                let final_txt = sess.state.labels[49u64].clone()
+                if final_txt != "Row 49 iter 999" || last_stats.prop_mutations != 50u64 {
+                    std.sys.Stdio.eprintln("Verification failed: txt=${final_txt} muts=${last_stats.prop_mutations}")
+                    return 2u8
+                }
+                let total_ms = fmt_fixed4(dt_ns, 1000000u64)
+                let mean_us = fmt_fixed4(dt_ns, 1000000u64)
+                write_stdout("BENCH_JSON:{\"impl\":\"blood-adw-app\",\"mode\":\"update-batch50\",\"iters\":1000,\"total_ms\":${total_ms},\"mean_us\":${mean_us},\"prop_mutations\":${last_stats.prop_mutations},\"final_text\":\"${final_txt}\"}\n")
+                return 0u8
+            }
+
+            if mode == "vlist-100k" {
+                let sess = open_session(true, false)?
+                defer close_session(mut sess)
+                let _ = render_session(mut sess)?
+                let _ = wait_for_frames(sess.win, 1u64)
+
+                let buf = std.bytes.Bytes.with_capacity(2621440u64)
+                let m_err = filter_corpus(q_err, mut buf)
+                let bytes_err = buf.len()
+                let m_vulk = filter_corpus(q_vulk, mut buf)
+                let bytes_vulk = buf.len()
+                if m_err != 5000u64 || m_vulk != 16667u64 || bytes_err != 618403u64 || bytes_vulk != 2101728u64 {
+                    std.sys.Stdio.eprintln("Mismatch: err=${m_err}(${bytes_err}) vulk=${m_vulk}(${bytes_vulk})")
+                    return 3u8
+                }
+
+                // Timed pure compute (5 runs)
+                let err_compute_ns: u64 = 0u64
+                let vulk_compute_ns: u64 = 0u64
+                let r: u64 = 0u64
+                while r < 5u64 {
+                    let t0 = std.perf.now_ns()
+                    let c1 = filter_corpus(q_err, mut buf)
+                    err_compute_ns += std.perf.now_ns() - t0
+                    if c1 != 5000u64 { return 3u8 }
+
+                    let t1 = std.perf.now_ns()
+                    let c2 = filter_corpus(q_vulk, mut buf)
+                    vulk_compute_ns += std.perf.now_ns() - t1
+                    if c2 != 16667u64 { return 3u8 }
+                    r += 1u64
+                }
+
+                // Warmup full filter + adw.app reconcile + GtkListView refresh
+                let _ = filter_corpus(q_err, mut buf)
+                let tsv1 = try { std.text.from_utf8_slice(buf.view_of())? } catch { _ => "" }
+                let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move tsv1 })?
+                drain_main_context()
+                let _ = filter_corpus(q_vulk, mut buf)
+                let tsv2 = try { std.text.from_utf8_slice(buf.view_of())? } catch { _ => "" }
+                let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move tsv2 })?
+                drain_main_context()
+
+                // Timed full filter + adw.app reconcile + GtkListView refresh (5 runs)
+                let err_full_ns: u64 = 0u64
+                let vulk_full_ns: u64 = 0u64
+                r = 0u64
+                while r < 5u64 {
+                    let t0 = std.perf.now_ns()
+                    let c1 = filter_corpus(q_err, mut buf)
+                    let s1 = try { std.text.from_utf8_slice(buf.view_of())? } catch { _ => "" }
+                    let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move s1 })?
+                    drain_main_context()
+                    err_full_ns += std.perf.now_ns() - t0
+                    if c1 != 5000u64 { return 3u8 }
+
+                    let t1 = std.perf.now_ns()
+                    let c2 = filter_corpus(q_vulk, mut buf)
+                    let s2 = try { std.text.from_utf8_slice(buf.view_of())? } catch { _ => "" }
+                    let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move s2 })?
+                    drain_main_context()
+                    vulk_full_ns += std.perf.now_ns() - t1
+                    if c2 != 16667u64 { return 3u8 }
+                    r += 1u64
+                }
+
+                let ce = fmt_fixed4(err_compute_ns, 5000000u64)
+                let cv = fmt_fixed4(vulk_compute_ns, 5000000u64)
+                let fe = fmt_fixed4(err_full_ns, 5000000u64)
+                let fv = fmt_fixed4(vulk_full_ns, 5000000u64)
+                write_stdout("BENCH_JSON:{\"impl\":\"blood-adw-app\",\"mode\":\"vlist-100k\",\"matched_err\":${m_err},\"matched_vulkan\":${m_vulk},\"bytes_err\":${bytes_err},\"bytes_vulkan\":${bytes_vulk},\"compute_err_ms\":${ce},\"compute_vulkan_ms\":${cv},\"full_err_ms\":${fe},\"full_vulkan_ms\":${fv}}\n")
+                return 0u8
+            }
+
+            std.sys.Stdio.eprintln("Unknown mode: ${mode}")
+            1u8
+        } catch {
+            e => {
+                std.sys.Stdio.eprintln("bench error: $e")
+                1u8
+            }
+        }
+    }
+}

@@ -1,0 +1,12 @@
+# Compiled binaries & build artifacts
+c/bench_c
+c/bench_c_unstripped
+blood-direct/bench_blood_direct
+blood-direct/bench_blood_direct_stripped
+blood-adw-app/bench_blood_adw_app
+blood-adw-app/bench_blood_adw_app_stripped
+rust-gtk4/target/
+rust-relm4/target/
+*.o
+*.d
+__pycache__/

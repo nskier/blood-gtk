@@ -1,0 +1,442 @@
+{
+  "system": {
+    "os": "Linux-7.3.9-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "cpu": "AMD Ryzen 7 5700X 8-Core Processor",
+    "gpu": "NVIDIA GeForce RTX 3060, 620.85.02, 12288 MiB",
+    "gtk4": "4.24.2",
+    "libadwaita": "1.10.0",
+    "clang": "clang version 23.1.8 (Fedora 23.1.8-2.fc45)",
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "blood": "blood 0.0.22 (#22a8a91f, store vintage #97d9c993)",
+    "wayland_display": "wayland-1"
+  },
+  "implementations": {
+    "c23": {
+      "label": "C23 (direct GTK4 + Adw)",
+      "build": {
+        "binary": "/home/nick/Projects/blood-gtk/bench/c/bench_c",
+        "stripped_bytes": 28088,
+        "unstripped_bytes": 33728,
+        "ldd_count": 113,
+        "clean_build_s": 2.985,
+        "incr_build_s": 1.438,
+        "incr_code_build_s": 0.878
+      },
+      "startup_cairo": {
+        "samples_ms": [
+          180.676,
+          142.939,
+          139.343,
+          138.605,
+          138.227
+        ],
+        "median_ms": 139.343,
+        "mean_ms": 147.958,
+        "min_ms": 138.227,
+        "max_ms": 180.676
+      },
+      "startup_vulkan": {
+        "samples_ms": [
+          370.492,
+          373.686,
+          359.103,
+          370.794,
+          362.438
+        ],
+        "median_ms": 370.492,
+        "mean_ms": 367.303,
+        "min_ms": 359.103,
+        "max_ms": 373.686
+      },
+      "rss_cairo": {
+        "rss_mb": 89.79,
+        "pss_mb": 76.07,
+        "private_dirty_mb": 41.12,
+        "vmhwm_mb": 89.79,
+        "rows": 100000
+      },
+      "rss_vulkan": {
+        "rss_mb": 191.24,
+        "pss_mb": 177.15,
+        "private_dirty_mb": 64.38,
+        "vmhwm_mb": 206.07,
+        "rows": 100000
+      },
+      "update_single": {
+        "trials_us": [
+          0.5369,
+          0.9302,
+          0.6372
+        ],
+        "median_us": 0.6372,
+        "median_total_ms": 0.6372,
+        "iters": 1000
+      },
+      "update_batch50": {
+        "trials_us": [
+          27.5441,
+          27.5835,
+          27.4837
+        ],
+        "median_us": 27.5441,
+        "median_total_ms": 27.5441,
+        "iters": 1000
+      },
+      "vlist_100k": {
+        "matched_err": 5000,
+        "matched_vulkan": 16667,
+        "bytes_err": 618403,
+        "bytes_vulkan": 2101728,
+        "compute_err_ms": 7.253,
+        "compute_vulkan_ms": 3.829,
+        "full_err_ms": 31.393,
+        "full_vulkan_ms": 32.898
+      }
+    },
+    "rust-gtk4": {
+      "label": "Rust gtk4-rs (direct)",
+      "build": {
+        "binary": "/home/nick/Projects/blood-gtk/bench/rust-gtk4/target/release/rust-gtk4-bench",
+        "stripped_bytes": 373272,
+        "unstripped_bytes": 2148464,
+        "ldd_count": 113,
+        "clean_build_s": 147.414,
+        "incr_build_s": 6.574,
+        "incr_code_build_s": 4.037
+      },
+      "startup_cairo": {
+        "samples_ms": [
+          138.808,
+          152.021,
+          165.718,
+          148.468,
+          147.909
+        ],
+        "median_ms": 148.468,
+        "mean_ms": 150.585,
+        "min_ms": 138.808,
+        "max_ms": 165.718
+      },
+      "startup_vulkan": {
+        "samples_ms": [
+          375.587,
+          363.34,
+          372.761,
+          369.467,
+          357.125
+        ],
+        "median_ms": 369.467,
+        "mean_ms": 367.656,
+        "min_ms": 357.125,
+        "max_ms": 375.587
+      },
+      "rss_cairo": {
+        "rss_mb": 90.14,
+        "pss_mb": 70.74,
+        "private_dirty_mb": 41.34,
+        "vmhwm_mb": 92.37,
+        "rows": 100000
+      },
+      "rss_vulkan": {
+        "rss_mb": 204.85,
+        "pss_mb": 191.68,
+        "private_dirty_mb": 79.39,
+        "vmhwm_mb": 219.68,
+        "rows": 100000
+      },
+      "update_single": {
+        "trials_us": [
+          0.4913,
+          0.5081,
+          0.5293
+        ],
+        "median_us": 0.5081,
+        "median_total_ms": 0.5081,
+        "iters": 1000
+      },
+      "update_batch50": {
+        "trials_us": [
+          25.8957,
+          26.0123,
+          25.5166
+        ],
+        "median_us": 25.8957,
+        "median_total_ms": 25.8957,
+        "iters": 1000
+      },
+      "vlist_100k": {
+        "matched_err": 5000,
+        "matched_vulkan": 16667,
+        "bytes_err": 618403,
+        "bytes_vulkan": 2101728,
+        "compute_err_ms": 2.541,
+        "compute_vulkan_ms": 2.174,
+        "full_err_ms": 26.45,
+        "full_vulkan_ms": 25.086
+      }
+    },
+    "rust-relm4": {
+      "label": "Rust Relm4 (declarative)",
+      "build": {
+        "binary": "/home/nick/Projects/blood-gtk/bench/rust-relm4/target/release/bench-rust-relm4",
+        "stripped_bytes": 478096,
+        "unstripped_bytes": 2328160,
+        "ldd_count": 113,
+        "clean_build_s": 81.209,
+        "incr_build_s": 11.92,
+        "incr_code_build_s": 5.566
+      },
+      "startup_cairo": {
+        "samples_ms": [
+          142.028,
+          133.338,
+          134.011,
+          135.686,
+          132.43
+        ],
+        "median_ms": 134.011,
+        "mean_ms": 135.499,
+        "min_ms": 132.43,
+        "max_ms": 142.028
+      },
+      "startup_vulkan": {
+        "samples_ms": [
+          367.791,
+          390.358,
+          371.675,
+          383.367,
+          389.397
+        ],
+        "median_ms": 383.367,
+        "mean_ms": 380.518,
+        "min_ms": 367.791,
+        "max_ms": 390.358
+      },
+      "rss_cairo": {
+        "rss_mb": 90.32,
+        "pss_mb": 76.73,
+        "private_dirty_mb": 41.59,
+        "vmhwm_mb": 90.32,
+        "rows": 100000
+      },
+      "rss_vulkan": {
+        "rss_mb": 204.66,
+        "pss_mb": 191.41,
+        "private_dirty_mb": 79.65,
+        "vmhwm_mb": 219.49,
+        "rows": 100000
+      },
+      "update_single": {
+        "trials_us": [
+          7.3592,
+          12.7314,
+          7.7956
+        ],
+        "median_us": 7.7956,
+        "median_total_ms": 7.7956,
+        "iters": 1000
+      },
+      "update_batch50": {
+        "trials_us": [
+          73.0036,
+          31.0971,
+          31.7772
+        ],
+        "median_us": 31.7772,
+        "median_total_ms": 31.7772,
+        "iters": 1000
+      },
+      "vlist_100k": {
+        "matched_err": 5000,
+        "matched_vulkan": 16667,
+        "bytes_err": 618403,
+        "bytes_vulkan": 2101728,
+        "compute_err_ms": 2.642,
+        "compute_vulkan_ms": 2.252,
+        "full_err_ms": 27.207,
+        "full_vulkan_ms": 27.473
+      }
+    },
+    "blood-direct": {
+      "label": "Blood blood-gtk (direct)",
+      "build": {
+        "binary": "/home/nick/Projects/blood-gtk/bench/blood-direct/bench_blood_direct_stripped",
+        "unstripped_binary": "/home/nick/Projects/blood-gtk/bench/blood-direct/bench_blood_direct",
+        "stripped_bytes": 605920,
+        "unstripped_bytes": 606248,
+        "ldd_count": 113,
+        "clean_build_s": 1.672,
+        "incr_build_s": 0.061,
+        "incr_code_build_s": 0.893
+      },
+      "startup_cairo": {
+        "samples_ms": [
+          135.13,
+          135.142,
+          136.209,
+          140.014,
+          133.799
+        ],
+        "median_ms": 135.142,
+        "mean_ms": 136.059,
+        "min_ms": 133.799,
+        "max_ms": 140.014
+      },
+      "startup_vulkan": {
+        "samples_ms": [
+          392.481,
+          407.625,
+          375.338,
+          385.322,
+          366.798
+        ],
+        "median_ms": 385.322,
+        "mean_ms": 385.513,
+        "min_ms": 366.798,
+        "max_ms": 407.625
+      },
+      "rss_cairo": {
+        "rss_mb": 90.57,
+        "pss_mb": 76.85,
+        "private_dirty_mb": 41.16,
+        "vmhwm_mb": 90.57,
+        "rows": 100000
+      },
+      "rss_vulkan": {
+        "rss_mb": 205.44,
+        "pss_mb": 192.17,
+        "private_dirty_mb": 80.67,
+        "vmhwm_mb": 220.27,
+        "rows": 100000
+      },
+      "update_single": {
+        "trials_us": [
+          0.4658,
+          0.4653,
+          0.4758
+        ],
+        "median_us": 0.4658,
+        "median_total_ms": 0.4658,
+        "iters": 1000
+      },
+      "update_batch50": {
+        "trials_us": [
+          24.4849,
+          24.2803,
+          24.2461
+        ],
+        "median_us": 24.2803,
+        "median_total_ms": 24.2803,
+        "iters": 1000
+      },
+      "vlist_100k": {
+        "matched_err": 5000,
+        "matched_vulkan": 16667,
+        "bytes_err": 618403,
+        "bytes_vulkan": 2101728,
+        "compute_err_ms": 6.47,
+        "compute_vulkan_ms": 5.134,
+        "full_err_ms": 31.876,
+        "full_vulkan_ms": 30.754
+      }
+    },
+    "blood-adw-app": {
+      "label": "Blood adw.app (declarative)",
+      "build": {
+        "binary": "/home/nick/Projects/blood-gtk/bench/blood-adw-app/bench_blood_adw_app_stripped",
+        "unstripped_binary": "/home/nick/Projects/blood-gtk/bench/blood-adw-app/bench_blood_adw_app",
+        "stripped_bytes": 757552,
+        "unstripped_bytes": 757872,
+        "ldd_count": 113,
+        "clean_build_s": 2.887,
+        "incr_build_s": 0.074,
+        "incr_code_build_s": 1.141
+      },
+      "startup_cairo": {
+        "samples_ms": [
+          148.926,
+          143.519,
+          157.827,
+          148.015,
+          151.738
+        ],
+        "median_ms": 148.926,
+        "mean_ms": 150.005,
+        "min_ms": 143.519,
+        "max_ms": 157.827
+      },
+      "startup_vulkan": {
+        "samples_ms": [
+          382.124,
+          605.882,
+          378.138,
+          377.228,
+          407.052
+        ],
+        "median_ms": 382.124,
+        "mean_ms": 430.085,
+        "min_ms": 377.228,
+        "max_ms": 605.882
+      },
+      "rss_cairo": {
+        "rss_mb": 122.42,
+        "pss_mb": 93.65,
+        "private_dirty_mb": 72.64,
+        "vmhwm_mb": 122.42,
+        "rows": 100000
+      },
+      "rss_vulkan": {
+        "rss_mb": 230.55,
+        "pss_mb": 203.77,
+        "private_dirty_mb": 106.4,
+        "vmhwm_mb": 245.38,
+        "rows": 100000
+      },
+      "update_single": {
+        "trials_us": [
+          2.7113,
+          2.6643,
+          2.7052
+        ],
+        "median_us": 2.7052,
+        "median_total_ms": 2.7052,
+        "iters": 1000,
+        "prop_mutations": 1,
+        "memo_skipped": 2
+      },
+      "update_single_nomemo": {
+        "trials_us": [
+          5.973,
+          5.8538,
+          5.8741
+        ],
+        "median_us": 5.8741,
+        "median_total_ms": 5.8741,
+        "iters": 1000,
+        "prop_mutations": 1,
+        "memo_skipped": 0
+      },
+      "update_batch50": {
+        "trials_us": [
+          34.7784,
+          35.2939,
+          34.3716
+        ],
+        "median_us": 34.7784,
+        "median_total_ms": 34.7784,
+        "iters": 1000,
+        "prop_mutations": 50
+      },
+      "vlist_100k": {
+        "matched_err": 5000,
+        "matched_vulkan": 16667,
+        "bytes_err": 618403,
+        "bytes_vulkan": 2101728,
+        "compute_err_ms": 6.377,
+        "compute_vulkan_ms": 5.067,
+        "full_err_ms": 31.386,
+        "full_vulkan_ms": 31.151
+      }
+    }
+  }
+}
