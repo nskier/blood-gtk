@@ -1,6 +1,8 @@
 # Compiled binaries & build artifacts
 c/bench_c
 c/bench_c_unstripped
+c-ui/bench_c_ui
+c-ui/bench_c_ui_unstripped
 blood-direct/bench_blood_direct
 blood-direct/bench_blood_direct_stripped
 blood-adw-app/bench_blood_adw_app

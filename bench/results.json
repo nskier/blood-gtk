@@ -18,67 +18,110 @@
         "stripped_bytes": 28088,
         "unstripped_bytes": 33728,
         "ldd_count": 113,
-        "clean_build_s": 0.946,
-        "incr_build_s": 0.833
+        "clean_build_s": 0.883,
+        "incr_build_s": 0.719,
+        "incr_build_trials_s": [
+          0.72,
+          0.719,
+          0.713
+        ]
       },
       "startup_cairo": {
         "samples_ms": [
-          148.546,
-          157.291,
-          162.546,
-          172.421,
-          145.971
+          180.296,
+          132.211,
+          150.5,
+          136.607,
+          144.055,
+          133.722,
+          131.903,
+          135.03,
+          133.861,
+          131.79,
+          134.582,
+          133.239,
+          132.947,
+          133.884,
+          132.13,
+          133.742,
+          131.204,
+          135.718,
+          132.576,
+          132.907
         ],
-        "median_ms": 157.291,
-        "mean_ms": 157.355,
-        "min_ms": 145.971,
-        "max_ms": 172.421
+        "rounds": 20,
+        "median_ms": 133.732,
+        "trimmed_mean_ms": 134.32,
+        "mean_ms": 137.145,
+        "p10_ms": 131.892,
+        "p90_ms": 144.7,
+        "min_ms": 131.204,
+        "max_ms": 180.296
       },
       "startup_vulkan": {
         "samples_ms": [
-          478.515,
-          376.789,
-          378.1,
-          417.512,
-          395.965
+          367.903,
+          370.767,
+          364.965,
+          358.99,
+          351.233,
+          368.019,
+          349.876,
+          359.011,
+          364.59,
+          353.923,
+          368.372,
+          362.191,
+          354.802,
+          351.098,
+          352.537,
+          384.603,
+          360.181,
+          358.299,
+          364.166,
+          356.728
         ],
-        "median_ms": 395.965,
-        "mean_ms": 409.376,
-        "min_ms": 376.789,
-        "max_ms": 478.515
+        "rounds": 20,
+        "median_ms": 359.596,
+        "trimmed_mean_ms": 360.369,
+        "mean_ms": 361.113,
+        "p10_ms": 351.219,
+        "p90_ms": 368.612,
+        "min_ms": 349.876,
+        "max_ms": 384.603
       },
       "rss_cairo": {
-        "rss_mb": 90.0,
-        "pss_mb": 72.41,
-        "private_dirty_mb": 41.12,
-        "vmhwm_mb": 90.0,
+        "rss_mb": 89.89,
+        "pss_mb": 70.63,
+        "private_dirty_mb": 41.11,
+        "vmhwm_mb": 89.89,
         "rows": 100000
       },
       "rss_vulkan": {
-        "rss_mb": 191.49,
-        "pss_mb": 136.97,
-        "private_dirty_mb": 64.55,
-        "vmhwm_mb": 206.32,
+        "rss_mb": 190.99,
+        "pss_mb": 138.87,
+        "private_dirty_mb": 66.48,
+        "vmhwm_mb": 205.82,
         "rows": 100000
       },
       "update_single": {
         "trials_us": [
-          0.6198,
-          0.5175,
-          0.5186
+          0.5302,
+          0.9774,
+          0.5143
         ],
-        "median_us": 0.5186,
-        "median_total_ms": 0.5186,
+        "median_us": 0.5302,
+        "median_total_ms": 0.5302,
         "iters": 1000
       },
       "update_batch50": {
         "trials_us": [
-          27.7719,
-          28.8181,
-          40.5841
+          27.6008,
+          27.0256,
+          28.0876
         ],
-        "median_us": 28.8181,
-        "median_total_ms": 28.8181,
+        "median_us": 27.6008,
+        "median_total_ms": 27.6008,
         "iters": 1000
       },
       "vlist_100k": {
@@ -86,10 +129,134 @@
         "matched_vulkan": 16667,
         "bytes_err": 618403,
         "bytes_vulkan": 2101728,
-        "compute_err_ms": 5.099,
-        "compute_vulkan_ms": 3.18,
-        "full_err_ms": 33.225,
-        "full_vulkan_ms": 34.229
+        "compute_err_ms": 5.085,
+        "compute_vulkan_ms": 3.14,
+        "full_err_ms": 29.023,
+        "full_vulkan_ms": 30.678
+      }
+    },
+    "c23-ui": {
+      "label": "C23 + .ui (GtkBuilder)",
+      "build": {
+        "binary": "/home/nick/Projects/blood-gtk/bench/c-ui/bench_c_ui",
+        "stripped_bytes": 44400,
+        "unstripped_bytes": 49480,
+        "ldd_count": 113,
+        "clean_build_s": 0.745,
+        "incr_build_s": 0.748,
+        "incr_build_trials_s": [
+          0.756,
+          0.747,
+          0.748
+        ]
+      },
+      "startup_cairo": {
+        "samples_ms": [
+          134.27,
+          150.821,
+          139.483,
+          133.807,
+          136.249,
+          133.858,
+          134.008,
+          134.415,
+          142.332,
+          134.037,
+          134.464,
+          133.776,
+          133.808,
+          133.445,
+          135.503,
+          134.27,
+          133.543,
+          133.756,
+          134.084,
+          139.069
+        ],
+        "rounds": 20,
+        "median_ms": 134.177,
+        "trimmed_mean_ms": 134.929,
+        "mean_ms": 135.95,
+        "p10_ms": 133.735,
+        "p90_ms": 139.768,
+        "min_ms": 133.445,
+        "max_ms": 150.821
+      },
+      "startup_vulkan": {
+        "samples_ms": [
+          357.655,
+          357.606,
+          354.727,
+          363.424,
+          370.132,
+          358.149,
+          360.029,
+          366.849,
+          366.815,
+          365.199,
+          354.37,
+          358.094,
+          363.816,
+          368.602,
+          360.184,
+          353.068,
+          349.061,
+          364.191,
+          366.979,
+          349.396
+        ],
+        "rounds": 20,
+        "median_ms": 360.106,
+        "trimmed_mean_ms": 360.697,
+        "mean_ms": 360.417,
+        "p10_ms": 352.701,
+        "p90_ms": 367.141,
+        "min_ms": 349.061,
+        "max_ms": 370.132
+      },
+      "rss_cairo": {
+        "rss_mb": 89.78,
+        "pss_mb": 70.5,
+        "private_dirty_mb": 41.14,
+        "vmhwm_mb": 89.78,
+        "rows": 100000
+      },
+      "rss_vulkan": {
+        "rss_mb": 190.99,
+        "pss_mb": 138.67,
+        "private_dirty_mb": 65.81,
+        "vmhwm_mb": 205.82,
+        "rows": 100000
+      },
+      "update_single": {
+        "trials_us": [
+          0.5203,
+          0.5177,
+          0.5213
+        ],
+        "median_us": 0.5203,
+        "median_total_ms": 0.5203,
+        "iters": 1000
+      },
+      "update_batch50": {
+        "trials_us": [
+          28.2452,
+          28.4359,
+          28.67
+        ],
+        "median_us": 28.4359,
+        "median_total_ms": 28.4359,
+        "iters": 1000
+      },
+      "vlist_100k": {
+        "matched_err": 5000,
+        "matched_vulkan": 16667,
+        "bytes_err": 618403,
+        "bytes_vulkan": 2101728,
+        "compute_err_ms": 5.131,
+        "compute_vulkan_ms": 3.183,
+        "full_err_ms": 29.02,
+        "full_vulkan_ms": 27.203
       }
     },
     "rust-gtk4": {
@@ -99,67 +266,110 @@
         "stripped_bytes": 373272,
         "unstripped_bytes": 2148464,
         "ldd_count": 113,
-        "clean_build_s": 60.172,
-        "incr_build_s": 3.83
+        "clean_build_s": 52.49,
+        "incr_build_s": 3.942,
+        "incr_build_trials_s": [
+          3.879,
+          3.965,
+          3.942
+        ]
       },
       "startup_cairo": {
         "samples_ms": [
-          137.179,
-          135.1,
-          197.108,
-          138.014,
-          133.286
+          140.512,
+          131.483,
+          132.106,
+          132.87,
+          135.779,
+          131.592,
+          132.759,
+          132.509,
+          133.532,
+          131.343,
+          138.286,
+          132.669,
+          132.663,
+          133.63,
+          134.104,
+          131.927,
+          131.356,
+          133.05,
+          132.207,
+          132.944
         ],
-        "median_ms": 137.179,
-        "mean_ms": 148.137,
-        "min_ms": 133.286,
-        "max_ms": 197.108
+        "rounds": 20,
+        "median_ms": 132.714,
+        "trimmed_mean_ms": 132.864,
+        "mean_ms": 133.366,
+        "p10_ms": 131.47,
+        "p90_ms": 136.03,
+        "min_ms": 131.343,
+        "max_ms": 140.512
       },
       "startup_vulkan": {
         "samples_ms": [
-          501.443,
-          372.025,
-          346.465,
-          350.013,
-          392.835
+          363.377,
+          362.12,
+          372.044,
+          366.342,
+          351.01,
+          357.758,
+          359.407,
+          355.072,
+          354.633,
+          354.727,
+          367.274,
+          365.377,
+          350.725,
+          354.077,
+          359.048,
+          356.944,
+          365.155,
+          365.284,
+          346.241,
+          357.651
         ],
-        "median_ms": 372.025,
-        "mean_ms": 392.556,
-        "min_ms": 346.465,
-        "max_ms": 501.443
+        "rounds": 20,
+        "median_ms": 358.403,
+        "trimmed_mean_ms": 359.249,
+        "mean_ms": 359.213,
+        "p10_ms": 350.981,
+        "p90_ms": 366.435,
+        "min_ms": 346.241,
+        "max_ms": 372.044
       },
       "rss_cairo": {
-        "rss_mb": 90.54,
-        "pss_mb": 72.76,
-        "private_dirty_mb": 41.32,
-        "vmhwm_mb": 92.62,
+        "rss_mb": 90.37,
+        "pss_mb": 71.25,
+        "private_dirty_mb": 41.33,
+        "vmhwm_mb": 92.34,
         "rows": 100000
       },
       "rss_vulkan": {
-        "rss_mb": 192.05,
-        "pss_mb": 140.85,
-        "private_dirty_mb": 65.16,
-        "vmhwm_mb": 206.88,
+        "rss_mb": 191.53,
+        "pss_mb": 139.43,
+        "private_dirty_mb": 65.51,
+        "vmhwm_mb": 206.36,
         "rows": 100000
       },
       "update_single": {
         "trials_us": [
-          0.5423,
-          0.4957,
-          0.567
+          0.4843,
+          0.4973,
+          0.4843
         ],
-        "median_us": 0.5423,
-        "median_total_ms": 0.5423,
+        "median_us": 0.4843,
+        "median_total_ms": 0.4843,
         "iters": 1000
       },
       "update_batch50": {
         "trials_us": [
-          26.1,
-          26.2908,
-          26.459
+          26.0523,
+          25.2138,
+          25.6641
         ],
-        "median_us": 26.2908,
-        "median_total_ms": 26.2908,
+        "median_us": 25.6641,
+        "median_total_ms": 25.6641,
         "iters": 1000
       },
       "vlist_100k": {
@@ -167,10 +377,10 @@
         "matched_vulkan": 16667,
         "bytes_err": 618403,
         "bytes_vulkan": 2101728,
-        "compute_err_ms": 2.541,
-        "compute_vulkan_ms": 2.168,
-        "full_err_ms": 29.967,
-        "full_vulkan_ms": 26.196
+        "compute_err_ms": 2.54,
+        "compute_vulkan_ms": 2.169,
+        "full_err_ms": 25.528,
+        "full_vulkan_ms": 25.283
       }
     },
     "rust-relm4": {
@@ -180,67 +390,110 @@
         "stripped_bytes": 478096,
         "unstripped_bytes": 2328160,
         "ldd_count": 113,
-        "clean_build_s": 56.99,
-        "incr_build_s": 4.923
+        "clean_build_s": 56.436,
+        "incr_build_s": 4.872,
+        "incr_build_trials_s": [
+          4.883,
+          4.845,
+          4.872
+        ]
       },
       "startup_cairo": {
         "samples_ms": [
-          148.568,
-          136.527,
-          132.904,
-          134.275,
-          134.139
+          135.648,
+          131.848,
+          131.89,
+          132.514,
+          131.94,
+          132.321,
+          131.674,
+          132.197,
+          143.994,
+          133.354,
+          131.46,
+          132.782,
+          135.654,
+          132.471,
+          132.787,
+          132.446,
+          131.617,
+          132.007,
+          132.218,
+          131.807
         ],
-        "median_ms": 134.275,
-        "mean_ms": 137.283,
-        "min_ms": 132.904,
-        "max_ms": 148.568
+        "rounds": 20,
+        "median_ms": 132.269,
+        "trimmed_mean_ms": 132.494,
+        "mean_ms": 133.131,
+        "p10_ms": 131.668,
+        "p90_ms": 135.649,
+        "min_ms": 131.46,
+        "max_ms": 143.994
       },
       "startup_vulkan": {
         "samples_ms": [
-          397.034,
-          347.563,
-          363.947,
-          357.741,
-          355.898
+          362.317,
+          350.689,
+          361.701,
+          381.723,
+          362.664,
+          354.076,
+          347.834,
+          351.968,
+          355.183,
+          352.932,
+          361.323,
+          359.634,
+          353.559,
+          360.253,
+          357.997,
+          350.971,
+          350.802,
+          353.351,
+          360.814,
+          350.186
         ],
-        "median_ms": 357.741,
-        "mean_ms": 364.437,
-        "min_ms": 347.563,
-        "max_ms": 397.034
+        "rounds": 20,
+        "median_ms": 354.63,
+        "trimmed_mean_ms": 356.098,
+        "mean_ms": 356.999,
+        "p10_ms": 350.639,
+        "p90_ms": 362.352,
+        "min_ms": 347.834,
+        "max_ms": 381.723
       },
       "rss_cairo": {
-        "rss_mb": 91.67,
-        "pss_mb": 63.9,
-        "private_dirty_mb": 42.53,
-        "vmhwm_mb": 91.67,
+        "rss_mb": 90.38,
+        "pss_mb": 71.21,
+        "private_dirty_mb": 41.32,
+        "vmhwm_mb": 90.38,
         "rows": 100000
       },
       "rss_vulkan": {
-        "rss_mb": 191.89,
-        "pss_mb": 140.61,
-        "private_dirty_mb": 65.37,
-        "vmhwm_mb": 206.71,
+        "rss_mb": 191.3,
+        "pss_mb": 139.26,
+        "private_dirty_mb": 66.39,
+        "vmhwm_mb": 206.13,
         "rows": 100000
       },
       "update_single": {
         "trials_us": [
-          7.2595,
-          7.3037,
-          7.3424
+          7.2528,
+          7.2778,
+          7.3025
         ],
-        "median_us": 7.3037,
-        "median_total_ms": 7.3037,
+        "median_us": 7.2778,
+        "median_total_ms": 7.2778,
         "iters": 1000
       },
       "update_batch50": {
         "trials_us": [
-          31.3354,
-          32.5188,
-          31.1191
+          30.6793,
+          30.5828,
+          31.1331
         ],
-        "median_us": 31.3354,
-        "median_total_ms": 31.3354,
+        "median_us": 30.6793,
+        "median_total_ms": 30.6793,
         "iters": 1000
       },
       "vlist_100k": {
@@ -248,10 +501,10 @@
         "matched_vulkan": 16667,
         "bytes_err": 618403,
         "bytes_vulkan": 2101728,
-        "compute_err_ms": 2.654,
-        "compute_vulkan_ms": 2.245,
-        "full_err_ms": 27.319,
-        "full_vulkan_ms": 27.162
+        "compute_err_ms": 2.636,
+        "compute_vulkan_ms": 2.244,
+        "full_err_ms": 26.337,
+        "full_vulkan_ms": 26.137
       }
     },
     "blood-direct": {
@@ -259,70 +512,113 @@
       "build": {
         "binary": "/home/nick/Projects/blood-gtk/bench/blood-direct/bench_blood_direct_stripped",
         "unstripped_binary": "/home/nick/Projects/blood-gtk/bench/blood-direct/bench_blood_direct",
-        "stripped_bytes": 278240,
-        "unstripped_bytes": 278568,
+        "stripped_bytes": 253664,
+        "unstripped_bytes": 254064,
         "ldd_count": 113,
-        "clean_build_s": 1.476,
-        "incr_build_s": 0.468
+        "clean_build_s": 1.436,
+        "incr_build_s": 0.805,
+        "incr_build_trials_s": [
+          0.468,
+          0.819,
+          0.805
+        ]
       },
       "startup_cairo": {
         "samples_ms": [
-          134.564,
-          143.886,
-          135.717,
-          136.067,
-          141.041
+          135.319,
+          133.006,
+          138.689,
+          133.683,
+          136.947,
+          131.891,
+          134.342,
+          132.097,
+          132.158,
+          134.637,
+          133.752,
+          133.388,
+          133.306,
+          135.648,
+          133.354,
+          134.544,
+          133.344,
+          132.935,
+          133.666,
+          132.563
         ],
-        "median_ms": 136.067,
-        "mean_ms": 138.255,
-        "min_ms": 134.564,
-        "max_ms": 143.886
+        "rounds": 20,
+        "median_ms": 133.527,
+        "trimmed_mean_ms": 133.728,
+        "mean_ms": 133.963,
+        "p10_ms": 132.152,
+        "p90_ms": 135.778,
+        "min_ms": 131.891,
+        "max_ms": 138.689
       },
       "startup_vulkan": {
         "samples_ms": [
-          408.795,
-          367.415,
-          393.447,
-          386.8,
-          387.188
+          366.633,
+          366.67,
+          349.753,
+          370.608,
+          360.953,
+          359.787,
+          366.848,
+          355.857,
+          348.426,
+          355.895,
+          372.299,
+          368.481,
+          360.815,
+          364.836,
+          358.648,
+          359.357,
+          349.102,
+          363.125,
+          365.562,
+          355.202
         ],
-        "median_ms": 387.188,
-        "mean_ms": 388.729,
-        "min_ms": 367.415,
-        "max_ms": 408.795
+        "rounds": 20,
+        "median_ms": 360.884,
+        "trimmed_mean_ms": 361.151,
+        "mean_ms": 360.943,
+        "p10_ms": 349.688,
+        "p90_ms": 368.693,
+        "min_ms": 348.426,
+        "max_ms": 372.299
       },
       "rss_cairo": {
-        "rss_mb": 79.87,
-        "pss_mb": 58.79,
-        "private_dirty_mb": 31.18,
-        "vmhwm_mb": 79.87,
+        "rss_mb": 79.72,
+        "pss_mb": 60.47,
+        "private_dirty_mb": 30.78,
+        "vmhwm_mb": 79.72,
         "rows": 100000
       },
       "rss_vulkan": {
-        "rss_mb": 181.51,
-        "pss_mb": 130.56,
-        "private_dirty_mb": 55.65,
-        "vmhwm_mb": 196.34,
+        "rss_mb": 180.53,
+        "pss_mb": 128.56,
+        "private_dirty_mb": 59.52,
+        "vmhwm_mb": 195.36,
         "rows": 100000
       },
       "update_single": {
         "trials_us": [
-          0.4757,
-          0.4657,
-          0.4664
+          0.4441,
+          0.4379,
+          0.4543
         ],
-        "median_us": 0.4664,
-        "median_total_ms": 0.4664,
+        "median_us": 0.4441,
+        "median_total_ms": 0.4441,
         "iters": 1000
       },
       "update_batch50": {
         "trials_us": [
-          24.7352,
-          30.4497,
-          24.0734
+          22.4527,
+          22.2724,
+          22.401
         ],
-        "median_us": 24.7352,
-        "median_total_ms": 24.7352,
+        "median_us": 22.401,
+        "median_total_ms": 22.401,
         "iters": 1000
       },
       "vlist_100k": {
@@ -330,10 +626,10 @@
         "matched_vulkan": 16667,
         "bytes_err": 618403,
         "bytes_vulkan": 2101728,
-        "compute_err_ms": 1.495,
-        "compute_vulkan_ms": 1.681,
-        "full_err_ms": 1.973,
-        "full_vulkan_ms": 2.261
+        "compute_err_ms": 0.859,
+        "compute_vulkan_ms": 0.959,
+        "full_err_ms": 1.288,
+        "full_vulkan_ms": 1.458
       }
     },
     "blood-adw-app": {
@@ -341,84 +637,127 @@
       "build": {
         "binary": "/home/nick/Projects/blood-gtk/bench/blood-adw-app/bench_blood_adw_app_stripped",
         "unstripped_binary": "/home/nick/Projects/blood-gtk/bench/blood-adw-app/bench_blood_adw_app",
-        "stripped_bytes": 446176,
-        "unstripped_bytes": 446504,
+        "stripped_bytes": 397024,
+        "unstripped_bytes": 397424,
         "ldd_count": 113,
-        "clean_build_s": 1.653,
-        "incr_build_s": 0.533
+        "clean_build_s": 1.767,
+        "incr_build_s": 1.008,
+        "incr_build_trials_s": [
+          0.545,
+          1.025,
+          1.008
+        ]
       },
       "startup_cairo": {
         "samples_ms": [
-          133.098,
-          135.385,
-          172.222,
-          136.181,
-          136.22
+          133.277,
+          141.597,
+          137.025,
+          139.579,
+          132.928,
+          139.209,
+          138.372,
+          132.464,
+          133.284,
+          132.36,
+          133.86,
+          133.484,
+          133.601,
+          131.813,
+          134.485,
+          131.778,
+          133.114,
+          133.615,
+          145.686,
+          132.251
         ],
-        "median_ms": 136.181,
-        "mean_ms": 142.621,
-        "min_ms": 133.098,
-        "max_ms": 172.222
+        "rounds": 20,
+        "median_ms": 133.543,
+        "trimmed_mean_ms": 134.557,
+        "mean_ms": 135.189,
+        "p10_ms": 132.207,
+        "p90_ms": 139.78,
+        "min_ms": 131.778,
+        "max_ms": 145.686
       },
       "startup_vulkan": {
         "samples_ms": [
-          415.76,
-          360.446,
-          382.68,
-          386.939,
-          371.775
+          365.301,
+          352.788,
+          355.991,
+          384.839,
+          352.385,
+          359.394,
+          359.303,
+          353.795,
+          368.727,
+          360.421,
+          365.346,
+          354.038,
+          362.57,
+          366.241,
+          356.329,
+          360.957,
+          351.103,
+          370.042,
+          362.076,
+          362.45
         ],
-        "median_ms": 382.68,
-        "mean_ms": 383.52,
-        "min_ms": 360.446,
-        "max_ms": 415.76
+        "rounds": 20,
+        "median_ms": 360.689,
+        "trimmed_mean_ms": 360.358,
+        "mean_ms": 361.205,
+        "p10_ms": 352.748,
+        "p90_ms": 368.859,
+        "min_ms": 351.103,
+        "max_ms": 384.839
       },
       "rss_cairo": {
-        "rss_mb": 80.79,
-        "pss_mb": 63.07,
-        "private_dirty_mb": 31.27,
-        "vmhwm_mb": 80.79,
+        "rss_mb": 80.47,
+        "pss_mb": 61.09,
+        "private_dirty_mb": 30.88,
+        "vmhwm_mb": 80.47,
         "rows": 100000
       },
       "rss_vulkan": {
-        "rss_mb": 181.78,
-        "pss_mb": 121.72,
-        "private_dirty_mb": 56.07,
-        "vmhwm_mb": 196.61,
+        "rss_mb": 181.01,
+        "pss_mb": 129.04,
+        "private_dirty_mb": 57.09,
+        "vmhwm_mb": 195.84,
         "rows": 100000
       },
       "update_single": {
         "trials_us": [
-          1.658,
-          1.6763,
-          1.6845
+          0.7327,
+          0.75,
+          0.7513
         ],
-        "median_us": 1.6763,
-        "median_total_ms": 1.6763,
+        "median_us": 0.75,
+        "median_total_ms": 0.75,
         "iters": 1000,
         "prop_mutations": 1,
         "memo_skipped": 2
       },
       "update_single_nomemo": {
         "trials_us": [
-          3.5452,
-          3.4091,
-          3.3861
+          1.4438,
+          1.4056,
+          1.4011
         ],
-        "median_us": 3.4091,
-        "median_total_ms": 3.4091,
+        "median_us": 1.4056,
+        "median_total_ms": 1.4056,
         "iters": 1000,
         "prop_mutations": 1,
         "memo_skipped": 0
       },
       "update_batch50": {
         "trials_us": [
-          28.5927,
-          28.5995,
-          28.3953
+          23.8503,
+          23.9518,
+          23.8341
         ],
-        "median_us": 28.5927,
-        "median_total_ms": 28.5927,
+        "median_us": 23.8503,
+        "median_total_ms": 23.8503,
         "iters": 1000,
         "prop_mutations": 50
       },
@@ -427,10 +766,10 @@
         "matched_vulkan": 16667,
         "bytes_err": 618403,
         "bytes_vulkan": 2101728,
-        "compute_err_ms": 1.513,
-        "compute_vulkan_ms": 1.684,
-        "full_err_ms": 2.002,
-        "full_vulkan_ms": 2.349
+        "compute_err_ms": 0.87,
+        "compute_vulkan_ms": 0.962,
+        "full_err_ms": 1.303,
+        "full_vulkan_ms": 1.733
       }
     }
   }

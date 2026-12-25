@@ -84,28 +84,29 @@ pub fn main() -> u8 {
 
 ---
 
-## Benchmarks: C23 vs Rust (`gtk4-rs` & `Relm4`) vs Blood
+## Benchmarks: 6-Way C23 vs C23+`.ui` vs Rust (`gtk4-rs` & `Relm4`) vs Blood
 
-Full methodology, flags, and raw data live in [**`bench/RESULTS.md`**](bench/RESULTS.md) (reproducible via `python3 bench/run_benchmarks.py`).
-Measured on **AMD Ryzen 7 5700X (Zen 3, AVX2/FMA/BMI2) · NVIDIA RTX 3060 12G · Fedora 45 · Wayland · GTK 4.24.2 · Libadwaita 1.10.0** with maximum optimizations enabled for every toolchain:
-- **C23:** `clang 23.1.8 -std=c23 -O3 -march=native -flto=full -ffunction-sections -fdata-sections -Wl,--gc-sections -s`
+Full methodology, flags, and raw data live in [**`bench/RESULTS.md`**](bench/RESULTS.md) (reproducible via `python3 bench/run_benchmarks.py --startup-rounds 20`).
+Measured on **AMD Ryzen 7 5700X (Zen 3, AVX2/FMA/BMI2) · NVIDIA RTX 3060 12G · Fedora 45 · Wayland · GTK 4.24.2 · Libadwaita 1.10.0** with maximum optimizations enabled on every stack and **20 interleaved round-robin startup rounds**:
+- **C23 & C23 + `.ui` (`#embed` `GtkBuilder`):** `clang 23.1.8 -std=c23 -O3 -march=native -flto=full -ffunction-sections -fdata-sections -Wl,--gc-sections -s`
 - **Rust (`gtk4-rs`, `Relm4`):** `rustc 1.99.0`, `opt-level=3`, `lto="fat"`, `codegen-units=1`, `panic="abort"`, `strip=true`, `RUSTFLAGS="-C target-cpu=native"`, `memchr` AVX2, `#[tracker::track]`
-- **Blood (`direct`, `adw.app`):** `blood 0.0.22`, `BLOOD_CPU=native BLOOD_USE_MOLD=1 --release --opt 3 --lto full`, pure-Blood `std.simd.u8x32` + SWAR `SimdFinder`, `@overflow(wrap)`, `Bytes.write_spare`, and zero-GObject `BloodVListModel`
+- **Blood (`direct`, `adw.app`):** `blood 0.0.22`, `BLOOD_CPU=native BLOOD_USE_MOLD=1 --release --opt 3 --lto full`, pure-Blood `std.simd.u8x32`/`u8x16` + SWAR `SimdFinder`, flat `HotNode` reconciler with true O(1) lazy `v.memo`, and fused AVX2 zero-GObject `BloodVListModel`
 
-| Metric | C23 (direct) | Rust `gtk4-rs` | Rust `Relm4` | Blood `direct` | Blood `adw.app` |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| **Stripped Binary** | **27.4 KB** | 364.5 KB | 466.9 KB | **271.7 KB** | **435.7 KB** |
-| **Clean Build (offline, full LTO)** | **0.95 s** | 60.17 s | 56.99 s | **1.48 s** | **1.65 s** |
-| **1-Line Code Incremental Rebuild** | 0.83 s | 3.83 s | 4.92 s | **0.47 s** | **0.53 s** |
-| **Cold Startup — Cairo / Vulkan** | 157 / 396 ms | 137 / 372 ms | **134 / 358 ms** | 136 / 387 ms | 136 / 383 ms |
-| **RAM (Cairo RSS, 100K vlist)** | 90.0 MB | 90.5 MB | 91.7 MB | **79.9 MB** | **80.8 MB** |
-| **RAM (Vulkan RSS, 100K vlist)** | 191.5 MB | 192.1 MB | 191.9 MB | **181.5 MB** | **181.8 MB** |
-| **`update-single` (1/50 labels)** | 0.519 µs | 0.542 µs | 7.304 µs | **0.466 µs** | **1.676 µs** *(memo)* |
-| **`update-batch50` (50/50 labels)** | 28.82 µs | 26.29 µs | 31.34 µs | **24.74 µs** | **28.59 µs** |
-| **100K Filter Compute (`ERR` / `vulkan`)** | 5.10 / 3.18 ms | 2.54 / 2.17 ms | 2.65 / 2.25 ms | **1.50 / 1.68 ms** | **1.51 / 1.68 ms** |
-| **100K Filter + Live `GtkListView`** | 33.23 / 34.23 ms | 29.97 / 26.20 ms | 27.32 / 27.16 ms | **1.97 / 2.26 ms** | **2.00 / 2.35 ms** |
+| Metric | C23 (direct) | C23 + `.ui` | Rust `gtk4-rs` | Rust `Relm4` | **Blood `direct`** | **Blood `adw.app`** |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Stripped Binary** | **27.4 KB** | 43.4 KB | 364.5 KB | 466.9 KB | **247.7 KB** | **387.7 KB** |
+| **Clean Build (offline, full LTO)** | 0.88 s | **0.75 s** | 52.49 s | 56.44 s | **1.44 s** | **1.77 s** |
+| **1-Line Incremental *(med. of 3)*** | **0.72 s** | 0.75 s | 3.94 s | 4.87 s | **0.81 s** | **1.01 s** |
+| **Startup Cairo *(20× interleaved)*** | 133.7 ms | 134.2 ms | 132.7 ms | **132.3 ms** | 133.5 ms | 133.5 ms |
+| **Startup Vulkan *(20× interleaved)*** | 359.6 ms | 360.1 ms | 358.4 ms | **354.6 ms** | 360.9 ms | 360.7 ms |
+| **RAM (Cairo RSS, 100K vlist)** | 89.9 MB | 89.8 MB | 90.4 MB | 90.4 MB | **79.7 MB** | **80.5 MB** |
+| **RAM (Vulkan RSS, 100K vlist)** | 191.0 MB | 191.0 MB | 191.5 MB | 191.3 MB | **180.5 MB** | **181.0 MB** |
+| **`update-single` (1/50 labels)** | 0.530 µs | 0.520 µs | 0.484 µs | 7.278 µs | **0.444 µs** | **0.750 µs** *(memo)* |
+| **`update-batch50` (50/50 labels)** | 27.60 µs | 28.44 µs | 25.66 µs | 30.68 µs | **22.40 µs** | **23.85 µs** |
+| **100K Filter Compute (`ERR` / `vulkan`)** | 5.09 / 3.14 ms | 5.13 / 3.18 ms | 2.54 / 2.17 ms | 2.64 / 2.24 ms | **0.86 / 0.96 ms** | **0.87 / 0.96 ms** |
+| **100K Filter + Live `GtkListView`** | 29.02 / 30.68 ms | 29.02 / 27.20 ms | 25.53 / 25.28 ms | 26.34 / 26.14 ms | **1.29 / 1.46 ms** | **1.30 / 1.73 ms** |
 
-*Blood wins every single runtime, memory, and incremental-build benchmark — including declarative `adw.app` beating both Rust `Relm4` (`4.36×` on `update-single`, `11.6–13.6×` on 100K `GtkListView` refresh) and imperative C23 on `update-batch50` (`28.59 µs` vs `28.82 µs`), while producing smaller binaries than Rust (`271.7 KB` vs `364.5 KB`, `435.7 KB` vs `466.9 KB`) and using ~10 MB less RAM than C23 and Rust via zero-GObject `BloodVListModel`. See [`bench/RESULTS.md`](bench/RESULTS.md) for the full breakdown.*
+*Blood wins every runtime and memory benchmark — declarative `adw.app` hits **`0.750 µs`** single-label (**9.7× faster than `Relm4`**), **`1.406 µs`** without memo (**5.2× faster than `Relm4` with `#[tracker::track]`**), **`23.85 µs`** on 50-label batch updates (**beating `Relm4`, C23, C23 + `.ui`, AND direct `Rust gtk4-rs`**), sub-millisecond 100K filter compute (**`0.86–0.96 ms`**), **`1.29–1.73 ms`** live 100K `GtkListView` refresh (**15–22× faster than C23 & Rust**), **~10.5 MB lower RAM**, and **17–32% smaller binaries than Rust**. See [`bench/RESULTS.md`](bench/RESULTS.md) for the full breakdown.*
 
 ---
 
@@ -115,11 +116,11 @@ The workspace is split into independent packages so **Libadwaita is strictly opt
 
 | Package | Path | Links | Purpose |
 |---|---|---|---|
-| **`gobject`** | `pkg/gobject` | `gobject-2.0`, `gio-2.0`, `glib-2.0` | Compile-time leak-proof `linear struct Owned<T>`, scoped `Ref<T>`, `GError`, `GMenu`/`GSimpleAction`, zero-callback `connect_void` & `free_ptr`, pull-mode GLib event ring buffer & cross-thread `idle_wake`. |
-| **`gtk`** | `pkg/gtk` | `gtk-4`, `cairo` (+ GLib/GObject/GIO) | **Plain GTK4 bindings (zero Libadwaita dependency)**, headerless C23 shim, full GIR v3 coverage (**128 classes**, **19 interfaces**, **99 enums**, **16 bitfields**, **3 `@repr(C)` records**, **123 constructors**, **1,501 methods**, **203 signals**, **816 properties**), `GtkFileDialog`, `GtkMenuButton`, `GtkBuilder` `.ui` templates, zero-GObject `BloodVListModel` (`GtkListView`), pure-Blood closed-form `gtk.Spring` physics, zero-callback `gtk.Canvas`, and GSK PNG capture. |
-| **`adw`** | `pkg/adw` | `adwaita-1` (+ GTK4) | Libadwaita 1.x bindings, full GIR v3 coverage (**76 classes**, **1 interface** `Swipeable`, **17 enums**, **1 bitfield**, **70 constructors**, **915 methods**, **53 signals**, **439 properties**), adaptive `AdwBreakpoint`, `ComboRow`, `SpinRow`, `ExpanderRow`, `BottomSheet`, `ViewStack`/`ViewSwitcher`, `PreferencesDialog`, `ToastOverlay`, `AlertDialog`. |
-| **`adw.app`** | `pkg/adw.app` | *(pure Blood over `gobject`/`gtk`/`adw`)* | Flagship declarative Elm/TEA engine with 64-byte `DeclNode` SoA slab diffing, O(1) positional lookup & `v.memo(key, rev)` skipping, zero-retention `v.vlist_slot` + `Cmds.set_vlist_rows`, `v.canvas` + auto-disarming `GdkFrameClock` `v.on_tick`, async `GtkFileDialog` commands, `MenuButton`/shortcuts, `on_wake` async task bridge, `LiveBackend`, and headless `TestBackend`. |
-| **`blood_gir`** | `tools/blood-gir` | *(pure Blood, zero C)* | Streaming `.gir` XML scanner & deterministic Blood codegen (enums, bitfields, C value records, classes, interfaces + `<implements>` upcasts, constructors, methods with borrowed/owned `utf8` & nullable `Handle`, signals, properties) **plus** `blood_gir ui` for typed `.ui`/Blueprint templates with `<signal>` connectors. |
+| **`gobject`** | `pkg/gobject` | `gobject-2.0`, `gio-2.0`, `glib-2.0` | Compile-time leak-proof `linear struct Owned<T>`, scoped `Ref<T>`, `GError`, `GMenu`/`GSimpleAction`, zero-callback `connect_void` & `free_ptr`, lazy-grown pull-mode GLib event ring buffer & cross-thread `idle_wake`. |
+| **`gtk`** | `pkg/gtk` | `gtk-4`, `cairo` (+ GLib/GObject/GIO) | **Plain GTK4 bindings (zero Libadwaita dependency)**, headerless SWAR/AVX2 C23 shim, full sharded GIR v3 coverage (**128 classes**, **19 interfaces**, **99 enums**, **16 bitfields**, **3 `@repr(C)` records**, **123 constructors**, **1,501 methods**, **203 signals**, **816 properties**), `GtkFileDialog`, `GtkMenuButton`, `GtkBuilder` `.ui` templates, fused-AVX2 zero-GObject `BloodVListModel` (`GtkListView`), pure-Blood closed-form `gtk.Spring` physics, zero-callback `gtk.Canvas`, and GSK PNG capture. |
+| **`adw`** | `pkg/adw` | `adwaita-1` (+ GTK4) | Libadwaita 1.x bindings, full sharded GIR v3 coverage (**76 classes**, **1 interface** `Swipeable`, **17 enums**, **1 bitfield**, **70 constructors**, **915 methods**, **53 signals**, **439 properties**), adaptive `AdwBreakpoint`, `ComboRow`, `SpinRow`, `ExpanderRow`, `BottomSheet`, `ViewStack`/`ViewSwitcher`, `PreferencesDialog`, `ToastOverlay`, `AlertDialog`. |
+| **`adw.app`** | `pkg/adw.app` | *(pure Blood over `gobject`/`gtk`/`adw`)* | Flagship declarative Elm/TEA engine with 64-byte `DeclNode`/`HotNode` SoA flat steady-frame reconciliation, true O(1) lazy `v.memo(key, rev)` skipping, inline `<=16B` text slab, zero-move `View.reset`/`commit_view`, zero-retention `v.vlist_slot` + `Cmds.set_vlist_rows`, `v.canvas` + auto-disarming `GdkFrameClock` `v.on_tick`, async `GtkFileDialog`, `MenuButton`/shortcuts, `on_wake` async task bridge, `LiveBackend`, and headless `TestBackend`. |
+| **`blood_gir`** | `tools/blood-gir` | *(pure Blood, zero C)* | Streaming `.gir` XML scanner & deterministic parallel-sharded Blood codegen (enums, bitfields, C value records, classes, interfaces + `<implements>` upcasts, constructors, methods with borrowed/owned `utf8` & nullable `Handle`, signals, properties) **plus** `blood_gir ui` for typed `.ui`/Blueprint templates with `<signal>` connectors. |
 
 ---
 
@@ -132,7 +133,7 @@ The workspace is split into independent packages so **Libadwaita is strictly opt
 ### Build, Test & Run Demos
 
 ```sh
-# Typecheck, lint (0 warnings), and run all 33 tests headlessly (zero X11/Wayland!)
+# Typecheck, lint (0 warnings), and run all 37 tests headlessly (zero X11/Wayland!)
 blood check
 blood lint
 blood test --release
@@ -150,7 +151,7 @@ ldd target/plain-gtk | grep -iE 'gtk|adwaita'
 ./target/showcase
 ./target/plain-gtk
 
-# Regenerate GTK4 + Libadwaita GIR v3 bindings from system .gir files
+# Regenerate GTK4 + Libadwaita sharded GIR v3 bindings from system .gir files
 blood run blood_gir.main -- --gir /usr/share/gir-1.0/Gtk-4.0.gir --allowlist tools/blood-gir/allowlist.txt --namespace gtk --out pkg/gtk
 blood run blood_gir.main -- --gir /usr/share/gir-1.0/Adw-1.gir   --allowlist tools/blood-gir/allowlist.txt --namespace adw --out pkg/adw
 

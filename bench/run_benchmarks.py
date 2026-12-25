@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-Rigorous, reproducible GTK4 + Libadwaita benchmark harness comparing:
+Rigorous, reproducible GTK4 + Libadwaita 6-way benchmark harness comparing:
   1. C23 (direct GTK4 + Libadwaita)
-  2. Rust gtk4-rs + libadwaita (direct)
-  3. Rust Relm4 (declarative Elm/TEA over GTK4 + Libadwaita)
-  4. Blood blood-gtk (direct gobject + gtk + adw)
-  5. Blood blood-gtk (declarative adw.app)
+  2. C23 + .ui (GtkBuilder via C23 #embed)
+  3. Rust gtk4-rs + libadwaita (direct)
+  4. Rust Relm4 (declarative Elm/TEA over GTK4 + Libadwaita)
+  5. Blood blood-gtk (direct gobject + gtk + adw)
+  6. Blood blood-gtk (declarative adw.app)
 
 Usage:
-  python3 run_benchmarks.py [--skip-builds]
+  python3 run_benchmarks.py [--skip-builds] [--startup-rounds 20] [--only KEY,...] [--startup-only] [--output PATH]
 """
 
 from __future__ import annotations
@@ -98,17 +99,22 @@ def build_c() -> dict[str, Any]:
     if rc != 0:
         raise RuntimeError(f"C unstripped build failed:\n{err}")
 
-    # 1-line real code-edit incremental rebuild
+    # 1-line real code-edit incremental rebuild (median of 3 distinct edits)
     src = c_dir / "main.c"
-    orig = toggle_code_edit(src, '"Benchmark C23"', '"Benchmark C23 v2"')
+    orig = src.read_text(encoding="utf-8")
+    incr_trials: list[float] = []
     try:
-        rc, _, err, incr_s = run_cmd(["make", "bench_c"], cwd=c_dir)
-        if rc != 0:
-            raise RuntimeError(f"C incremental build failed:\n{err}")
+        for tag in ("v2", "v3", "v4"):
+            time.sleep(0.02)
+            src.write_text(orig.replace('"Benchmark C23"', f'"Benchmark C23 {tag}"', 1), encoding="utf-8")
+            rc, _, err, dt = run_cmd(["make", "bench_c"], cwd=c_dir)
+            if rc != 0:
+                raise RuntimeError(f"C incremental build failed:\n{err}")
+            incr_trials.append(dt)
     finally:
         src.write_text(orig, encoding="utf-8")
     # Rebuild final clean stripped binary
-    run_cmd(["make", "bench_c"], cwd=c_dir)
+    run_cmd(["make", "-B", "bench_c"], cwd=c_dir)
 
     return {
         "binary": str(bin_stripped),
@@ -116,7 +122,57 @@ def build_c() -> dict[str, Any]:
         "unstripped_bytes": bin_unstripped.stat().st_size,
         "ldd_count": count_ldd_libs(bin_stripped),
         "clean_build_s": round(clean_s, 3),
-        "incr_build_s": round(incr_s, 3),
+        "incr_build_s": round(statistics.median(incr_trials), 3),
+        "incr_build_trials_s": [round(x, 3) for x in incr_trials],
+    }
+
+
+def build_c_ui() -> dict[str, Any]:
+    print("[build] C23 + .ui (clang -std=c23 -O3 -march=native -flto=full, #embed window.ui)...", flush=True)
+    c_dir = BENCH_DIR / "c-ui"
+    bin_stripped = c_dir / "bench_c_ui"
+    bin_unstripped = c_dir / "bench_c_ui_unstripped"
+    for p in (bin_stripped, bin_unstripped):
+        if p.exists():
+            p.unlink()
+
+    rc, _, err, clean_s = run_cmd(["make", "bench_c_ui"], cwd=c_dir)
+    if rc != 0:
+        raise RuntimeError(f"C + .ui clean build failed:\n{err}")
+
+    rc, _, err, _ = run_cmd(["make", "bench_c_ui_unstripped"], cwd=c_dir)
+    if rc != 0:
+        raise RuntimeError(f"C + .ui unstripped build failed:\n{err}")
+
+    # 1-line real .ui edit incremental rebuild (median of 3 distinct edits)
+    ui_src = c_dir / "window.ui"
+    orig = ui_src.read_text(encoding="utf-8")
+    incr_trials: list[float] = []
+    try:
+        for tag in ("v2", "v3", "v4"):
+            time.sleep(0.02)
+            ui_src.write_text(orig.replace(">Benchmark C23 + .ui<", f">Benchmark C23 + .ui {tag}<", 1), encoding="utf-8")
+            rc, out, err, dt = run_cmd(["make", "bench_c_ui"], cwd=c_dir)
+            if rc != 0:
+                raise RuntimeError(f"C + .ui incremental build failed:\n{err}")
+            if "up to date" in out:
+                raise RuntimeError(f"C + .ui incremental build was a no-op:\n{out}")
+            incr_trials.append(dt)
+    finally:
+        ui_src.write_text(orig, encoding="utf-8")
+    # Rebuild final clean stripped binary
+    rc, _, err, _ = run_cmd(["make", "-B", "bench_c_ui"], cwd=c_dir)
+    if rc != 0:
+        raise RuntimeError(f"C + .ui restore build failed:\n{err}")
+
+    return {
+        "binary": str(bin_stripped),
+        "stripped_bytes": bin_stripped.stat().st_size,
+        "unstripped_bytes": bin_unstripped.stat().st_size,
+        "ldd_count": count_ldd_libs(bin_stripped),
+        "clean_build_s": round(clean_s, 3),
+        "incr_build_s": round(statistics.median(incr_trials), 3),
+        "incr_build_trials_s": [round(x, 3) for x in incr_trials],
     }
 
 
@@ -139,14 +195,19 @@ def build_rust(name: str, subdir: str, bin_name: str) -> dict[str, Any]:
     bin_path = r_dir / "target" / "release" / bin_name
     stripped_bytes = bin_path.stat().st_size
 
-    # 1-line real code-edit incremental rebuild (stripped)
+    # 1-line real code-edit incremental rebuild (median of 3 distinct edits)
     src = r_dir / "src" / "main.rs"
     old_lit = '"Benchmark Rust gtk4-rs"' if subdir == "rust-gtk4" else '"Benchmark Relm4"'
-    orig = toggle_code_edit(src, old_lit, old_lit[:-1] + ' v2"')
+    orig = src.read_text(encoding="utf-8")
+    incr_trials: list[float] = []
     try:
-        rc, _, err, incr_s = run_cmd(["cargo", "build", "--release", "--offline"], cwd=r_dir, env=rust_env, timeout=900)
-        if rc != 0:
-            raise RuntimeError(f"Rust {name} incremental build failed:\n{err}")
+        for tag in ("v2", "v3", "v4"):
+            time.sleep(0.02)
+            src.write_text(orig.replace(old_lit, old_lit[:-1] + f' {tag}"', 1), encoding="utf-8")
+            rc, _, err, dt = run_cmd(["cargo", "build", "--release", "--offline"], cwd=r_dir, env=rust_env, timeout=900)
+            if rc != 0:
+                raise RuntimeError(f"Rust {name} incremental build failed:\n{err}")
+            incr_trials.append(dt)
     finally:
         src.write_text(orig, encoding="utf-8")
 
@@ -169,7 +230,8 @@ def build_rust(name: str, subdir: str, bin_name: str) -> dict[str, Any]:
         "unstripped_bytes": unstripped_bytes,
         "ldd_count": count_ldd_libs(bin_path),
         "clean_build_s": round(clean_s, 3),
-        "incr_build_s": round(incr_s, 3),
+        "incr_build_s": round(statistics.median(incr_trials), 3),
+        "incr_build_trials_s": [round(x, 3) for x in incr_trials],
     }
 
 
@@ -233,14 +295,19 @@ def build_blood(name: str, subdir: str, entry: str, bin_name: str, include_adw_a
         raise RuntimeError(f"strip failed for Blood {name}:\n{err}")
     stripped_bytes = bin_stripped.stat().st_size
 
-    # 1-line real code-edit incremental rebuild (warm --db)
+    # 1-line real code-edit incremental rebuild (warm --db, median of 3 distinct edits)
     staged_src = ws_dir / subdir / "main.blood"
     old_lit = '"Benchmark Blood Direct"' if subdir == "blood-direct" else '"Benchmark Blood adw.app"'
-    orig = toggle_code_edit(staged_src, old_lit, old_lit[:-1] + ' v2"')
+    orig = staged_src.read_text(encoding="utf-8")
+    incr_trials: list[float] = []
     try:
-        rc, out, err, incr_s = run_cmd(build_cmd, cwd=ws_dir, env=blood_env, timeout=600)
-        if rc != 0:
-            raise RuntimeError(f"Blood {name} incremental build failed:\n{out}\n{err}")
+        for tag in ("v2", "v3", "v4"):
+            time.sleep(0.02)
+            staged_src.write_text(orig.replace(old_lit, old_lit[:-1] + f' {tag}"', 1), encoding="utf-8")
+            rc, out, err, dt = run_cmd(build_cmd, cwd=ws_dir, env=blood_env, timeout=600)
+            if rc != 0:
+                raise RuntimeError(f"Blood {name} incremental build failed:\n{out}\n{err}")
+            incr_trials.append(dt)
     finally:
         staged_src.write_text(orig, encoding="utf-8")
 
@@ -256,34 +323,86 @@ def build_blood(name: str, subdir: str, entry: str, bin_name: str, include_adw_a
         "unstripped_bytes": unstripped_bytes,
         "ldd_count": count_ldd_libs(bin_stripped),
         "clean_build_s": round(clean_s, 3),
-        "incr_build_s": round(incr_s, 3),
+        "incr_build_s": round(statistics.median(incr_trials), 3),
+        "incr_build_trials_s": [round(x, 3) for x in incr_trials],
     }
 
 
-def bench_startup(binary: Path, renderer: str, runs: int = 5) -> dict[str, Any]:
+def percentile(sorted_vals: list[float], p: float) -> float:
+    """Linear-interpolated percentile (p in [0, 100]) on a non-empty sorted list."""
+    n = len(sorted_vals)
+    if n == 1:
+        return sorted_vals[0]
+    idx = (p / 100.0) * (n - 1)
+    lo = int(idx)
+    hi = min(lo + 1, n - 1)
+    frac = idx - lo
+    return sorted_vals[lo] + frac * (sorted_vals[hi] - sorted_vals[lo])
+
+
+def bench_startup_interleaved(
+    binaries_by_key: dict[str, Path],
+    renderer: str,
+    rounds: int = 20,
+) -> dict[str, dict[str, Any]]:
     env = BASE_ENV.copy()
     if renderer == "cairo":
         env["GSK_RENDERER"] = "cairo"
     else:
         env.pop("GSK_RENDERER", None)
 
-    samples: list[float] = []
-    for _ in range(runs):
-        rc, out, err, _ = run_cmd([str(binary), "--mode", "startup"], env=env, timeout=30)
-        if rc != 0:
-            raise RuntimeError(f"startup ({renderer}) failed for {binary}:\n{out}\n{err}")
-        data = parse_bench_json(out)
-        assert data["width"] == 800 and data["height"] == 600 and data["frames"] >= 1, f"Bad startup: {data}"
-        samples.append(float(data["elapsed_ms"]))
-        time.sleep(0.15)
+    keys = list(binaries_by_key.keys())
+    if not keys:
+        return {}
 
-    return {
-        "samples_ms": [round(x, 3) for x in samples],
-        "median_ms": round(statistics.median(samples), 3),
-        "mean_ms": round(statistics.mean(samples), 3),
-        "min_ms": round(min(samples), 3),
-        "max_ms": round(max(samples), 3),
-    }
+    # Warm up GPU Vulkan P-state before Vulkan rounds (3 warmup launches across binaries)
+    if renderer == "vulkan":
+        print("  [warmup] Vulkan GPU P-state (3 launches across binaries)...", flush=True)
+        for w in range(3):
+            wk = keys[w % len(keys)]
+            binary = binaries_by_key[wk]
+            rc, out, err, _ = run_cmd([str(binary), "--mode", "startup"], env=env, timeout=30)
+            if rc != 0:
+                raise RuntimeError(f"startup warmup ({renderer}) failed for {binary}:\n{out}\n{err}")
+            data = parse_bench_json(out)
+            assert data["width"] == 800 and data["height"] == 600 and data["frames"] >= 1, f"Bad warmup startup: {data}"
+            time.sleep(0.12)
+        time.sleep(0.4)
+
+    samples_by_key: dict[str, list[float]] = {k: [] for k in keys}
+    for r in range(rounds):
+        order = keys[r % len(keys):] + keys[:r % len(keys)]
+        round_vals: list[str] = []
+        for k in order:
+            binary = binaries_by_key[k]
+            rc, out, err, _ = run_cmd([str(binary), "--mode", "startup"], env=env, timeout=30)
+            if rc != 0:
+                raise RuntimeError(f"startup ({renderer}, round {r + 1}/{rounds}) failed for {binary}:\n{out}\n{err}")
+            data = parse_bench_json(out)
+            assert data["width"] == 800 and data["height"] == 600 and data["frames"] >= 1, f"Bad startup: {data}"
+            elapsed = float(data["elapsed_ms"])
+            samples_by_key[k].append(elapsed)
+            round_vals.append(f"{k}={elapsed:.1f}")
+            time.sleep(0.12)
+        print(f"  [startup/{renderer} {r + 1:2d}/{rounds}] " + "  ".join(round_vals), flush=True)
+
+    stats_by_key: dict[str, dict[str, Any]] = {}
+    for k in keys:
+        samples = samples_by_key[k]
+        sorted_s = sorted(samples)
+        trimmed = sorted_s[2:-2] if len(sorted_s) >= 10 else sorted_s
+        stats_by_key[k] = {
+            "samples_ms": [round(x, 3) for x in samples],
+            "rounds": len(samples),
+            "median_ms": round(statistics.median(samples), 3),
+            "trimmed_mean_ms": round(statistics.mean(trimmed), 3),
+            "mean_ms": round(statistics.mean(samples), 3),
+            "p10_ms": round(percentile(sorted_s, 10.0), 3),
+            "p90_ms": round(percentile(sorted_s, 90.0), 3),
+            "min_ms": round(sorted_s[0], 3),
+            "max_ms": round(sorted_s[-1], 3),
+        }
+    return stats_by_key
 
 
 def read_proc_mem(pid: int) -> dict[str, float]:
@@ -438,7 +557,28 @@ def collect_sys_info() -> dict[str, str]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-builds", action="store_true", help="Reuse existing binaries and skip compile-time checks")
+    parser.add_argument("--startup-rounds", type=int, default=20, help="Interleaved round-robin startup rounds (default: 20)")
+    parser.add_argument(
+        "--only",
+        type=str,
+        default="",
+        help="Comma-separated subset of impl keys to run (e.g. c23,c23-ui)",
+    )
+    parser.add_argument(
+        "--startup-only",
+        action="store_true",
+        help="Run only interleaved Cairo & Vulkan startup benchmarks",
+    )
+    parser.add_argument(
+        "--output",
+        type=str,
+        default=str(BENCH_DIR / "results.json"),
+        help="Output JSON path (default: bench/results.json)",
+    )
     args = parser.parse_args()
+
+    if args.startup_rounds < 1:
+        parser.error("--startup-rounds must be >= 1")
 
     CLEAN_CFG.mkdir(parents=True, exist_ok=True)
     results: dict[str, Any] = {
@@ -448,88 +588,116 @@ def main() -> None:
 
     impl_specs = [
         ("c23", "C23 (direct GTK4 + Adw)"),
+        ("c23-ui", "C23 + .ui (GtkBuilder)"),
         ("rust-gtk4", "Rust gtk4-rs (direct)"),
         ("rust-relm4", "Rust Relm4 (declarative)"),
         ("blood-direct", "Blood blood-gtk (direct)"),
         ("blood-adw-app", "Blood adw.app (declarative)"),
     ]
 
-    if not args.skip_builds:
-        builds = {
-            "c23": build_c(),
-            "rust-gtk4": build_rust("gtk4-rs", "rust-gtk4", "rust-gtk4-bench"),
-            "rust-relm4": build_rust("Relm4", "rust-relm4", "bench-rust-relm4"),
-            "blood-direct": build_blood("direct", "blood-direct", "bench_blood_direct.main", "bench_blood_direct", False),
-            "blood-adw-app": build_blood("adw.app", "blood-adw-app", "bench_blood_adw_app.main", "bench_blood_adw_app", True),
-        }
+    valid_keys = {k for k, _ in impl_specs}
+    if args.only:
+        requested = [k.strip() for k in args.only.split(",") if k.strip()]
+        unknown = [k for k in requested if k not in valid_keys]
+        if unknown:
+            parser.error(f"Unknown --only key(s): {', '.join(unknown)}. Valid: {', '.join(k for k, _ in impl_specs)}")
+        requested_set = set(requested)
+        active_specs = [(k, lbl) for k, lbl in impl_specs if k in requested_set]
     else:
-        builds = {
-            "c23": {"binary": str(BENCH_DIR / "c" / "bench_c")},
-            "rust-gtk4": {"binary": str(BENCH_DIR / "rust-gtk4" / "target" / "release" / "rust-gtk4-bench")},
-            "rust-relm4": {"binary": str(BENCH_DIR / "rust-relm4" / "target" / "release" / "bench-rust-relm4")},
-            "blood-direct": {"binary": str(BENCH_DIR / "blood-direct" / "bench_blood_direct_stripped")},
-            "blood-adw-app": {"binary": str(BENCH_DIR / "blood-adw-app" / "bench_blood_adw_app_stripped")},
-        }
+        active_specs = impl_specs
 
-    # Warm up GPU Vulkan P-state before timing startup_vulkan so the first binary is not penalized
-    v_warm_env = BASE_ENV.copy()
-    v_warm_env.pop("GSK_RENDERER", None)
-    for _ in range(2):
-        run_cmd([builds["c23"]["binary"], "--mode", "startup"], env=v_warm_env, timeout=30)
-        time.sleep(0.15)
-    time.sleep(0.5)
+    builders = {
+        "c23": build_c,
+        "c23-ui": build_c_ui,
+        "rust-gtk4": lambda: build_rust("gtk4-rs", "rust-gtk4", "rust-gtk4-bench"),
+        "rust-relm4": lambda: build_rust("Relm4", "rust-relm4", "bench-rust-relm4"),
+        "blood-direct": lambda: build_blood("direct", "blood-direct", "bench_blood_direct.main", "bench_blood_direct", False),
+        "blood-adw-app": lambda: build_blood("adw.app", "blood-adw-app", "bench_blood_adw_app.main", "bench_blood_adw_app", True),
+    }
 
-    for key, label in impl_specs:
-        print(f"\n=== Benchmarking {label} ===", flush=True)
-        binfo = builds[key]
-        binary = Path(binfo["binary"])
-        entry: dict[str, Any] = {"label": label, "build": binfo}
+    default_binaries = {
+        "c23": str(BENCH_DIR / "c" / "bench_c"),
+        "c23-ui": str(BENCH_DIR / "c-ui" / "bench_c_ui"),
+        "rust-gtk4": str(BENCH_DIR / "rust-gtk4" / "target" / "release" / "rust-gtk4-bench"),
+        "rust-relm4": str(BENCH_DIR / "rust-relm4" / "target" / "release" / "bench-rust-relm4"),
+        "blood-direct": str(BENCH_DIR / "blood-direct" / "bench_blood_direct_stripped"),
+        "blood-adw-app": str(BENCH_DIR / "blood-adw-app" / "bench_blood_adw_app_stripped"),
+    }
 
-        print("  -> startup (cairo, 5 runs)...", flush=True)
-        entry["startup_cairo"] = bench_startup(binary, "cairo", runs=5)
-        print(f"     median={entry['startup_cairo']['median_ms']} ms", flush=True)
+    if not args.skip_builds:
+        builds = {key: builders[key]() for key, _ in active_specs}
+    else:
+        builds = {key: {"binary": default_binaries[key]} for key, _ in active_specs}
 
-        print("  -> startup (vulkan, 5 runs)...", flush=True)
-        entry["startup_vulkan"] = bench_startup(binary, "vulkan", runs=5)
-        print(f"     median={entry['startup_vulkan']['median_ms']} ms", flush=True)
+    for key, label in active_specs:
+        results["implementations"][key] = {"label": label, "build": builds[key]}
 
-        print("  -> rss-hold (cairo, 100K vlist + 50 labels)...", flush=True)
-        entry["rss_cairo"] = bench_rss(binary, "cairo")
-        print(f"     RSS={entry['rss_cairo'].get('rss_mb')} MB, PSS={entry['rss_cairo'].get('pss_mb')} MB", flush=True)
+    binaries_by_key = {key: Path(builds[key]["binary"]) for key, _ in active_specs}
 
-        print("  -> rss-hold (vulkan, 100K vlist + 50 labels)...", flush=True)
-        entry["rss_vulkan"] = bench_rss(binary, "vulkan")
+    # Interleaved round-robin startup benchmarks (Cairo, then Vulkan)
+    print(f"\n=== Interleaved Startup (Cairo, {args.startup_rounds} rounds x {len(active_specs)} impls) ===", flush=True)
+    cairo_startups = bench_startup_interleaved(binaries_by_key, "cairo", rounds=args.startup_rounds)
+    for key, label in active_specs:
+        st = cairo_startups[key]
+        results["implementations"][key]["startup_cairo"] = st
         print(
-            f"     RSS={entry['rss_vulkan'].get('rss_mb')} MB, PSS={entry['rss_vulkan'].get('pss_mb')} MB",
+            f"  {label:30s} median={st['median_ms']:7.3f} ms  trimmed={st['trimmed_mean_ms']:7.3f} ms  "
+            f"p10={st['p10_ms']:7.3f}  p90={st['p90_ms']:7.3f}",
             flush=True,
         )
 
-        print("  -> update-single (1000 iters x 3 trials)...", flush=True)
-        entry["update_single"] = bench_updates(binary, "update-single", trials=3)
-        print(f"     median={entry['update_single']['median_us']} us/iter", flush=True)
-
-        if key == "blood-adw-app":
-            print("  -> update-single-nomemo (1000 iters x 3 trials)...", flush=True)
-            entry["update_single_nomemo"] = bench_updates(binary, "update-single-nomemo", trials=3)
-            print(f"     median={entry['update_single_nomemo']['median_us']} us/iter", flush=True)
-
-        print("  -> update-batch50 (1000 iters x 3 trials)...", flush=True)
-        entry["update_batch50"] = bench_updates(binary, "update-batch50", trials=3)
-        print(f"     median={entry['update_batch50']['median_us']} us/iter", flush=True)
-
-        print("  -> vlist-100k (5 runs x 3 trials)...", flush=True)
-        entry["vlist_100k"] = bench_vlist(binary, trials=3)
+    print(f"\n=== Interleaved Startup (Vulkan, {args.startup_rounds} rounds x {len(active_specs)} impls) ===", flush=True)
+    vulkan_startups = bench_startup_interleaved(binaries_by_key, "vulkan", rounds=args.startup_rounds)
+    for key, label in active_specs:
+        st = vulkan_startups[key]
+        results["implementations"][key]["startup_vulkan"] = st
         print(
-            f"     compute ERR={entry['vlist_100k']['compute_err_ms']}ms, "
-            f"vulkan={entry['vlist_100k']['compute_vulkan_ms']}ms | "
-            f"full ERR={entry['vlist_100k']['full_err_ms']}ms, "
-            f"vulkan={entry['vlist_100k']['full_vulkan_ms']}ms",
+            f"  {label:30s} median={st['median_ms']:7.3f} ms  trimmed={st['trimmed_mean_ms']:7.3f} ms  "
+            f"p10={st['p10_ms']:7.3f}  p90={st['p90_ms']:7.3f}",
             flush=True,
         )
 
-        results["implementations"][key] = entry
+    if not args.startup_only:
+        for key, label in active_specs:
+            print(f"\n=== Benchmarking {label} ===", flush=True)
+            binary = binaries_by_key[key]
+            entry = results["implementations"][key]
 
-    out_path = BENCH_DIR / "results.json"
+            print("  -> rss-hold (cairo, 100K vlist + 50 labels)...", flush=True)
+            entry["rss_cairo"] = bench_rss(binary, "cairo")
+            print(f"     RSS={entry['rss_cairo'].get('rss_mb')} MB, PSS={entry['rss_cairo'].get('pss_mb')} MB", flush=True)
+
+            print("  -> rss-hold (vulkan, 100K vlist + 50 labels)...", flush=True)
+            entry["rss_vulkan"] = bench_rss(binary, "vulkan")
+            print(
+                f"     RSS={entry['rss_vulkan'].get('rss_mb')} MB, PSS={entry['rss_vulkan'].get('pss_mb')} MB",
+                flush=True,
+            )
+
+            print("  -> update-single (1000 iters x 3 trials)...", flush=True)
+            entry["update_single"] = bench_updates(binary, "update-single", trials=3)
+            print(f"     median={entry['update_single']['median_us']} us/iter", flush=True)
+
+            if key == "blood-adw-app":
+                print("  -> update-single-nomemo (1000 iters x 3 trials)...", flush=True)
+                entry["update_single_nomemo"] = bench_updates(binary, "update-single-nomemo", trials=3)
+                print(f"     median={entry['update_single_nomemo']['median_us']} us/iter", flush=True)
+
+            print("  -> update-batch50 (1000 iters x 3 trials)...", flush=True)
+            entry["update_batch50"] = bench_updates(binary, "update-batch50", trials=3)
+            print(f"     median={entry['update_batch50']['median_us']} us/iter", flush=True)
+
+            print("  -> vlist-100k (5 runs x 3 trials)...", flush=True)
+            entry["vlist_100k"] = bench_vlist(binary, trials=3)
+            print(
+                f"     compute ERR={entry['vlist_100k']['compute_err_ms']}ms, "
+                f"vulkan={entry['vlist_100k']['compute_vulkan_ms']}ms | "
+                f"full ERR={entry['vlist_100k']['full_err_ms']}ms, "
+                f"vulkan={entry['vlist_100k']['full_vulkan_ms']}ms",
+                flush=True,
+            )
+
+    out_path = Path(args.output)
     out_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     print(f"\nSaved raw results to {out_path}", flush=True)
 
