@@ -1,0 +1,471 @@
+/// Streaming zero-copy XML byte scanner for GObject Introspection (`.gir`) files.
+/// Scans `[u8]` by byte offsets without allocating per-tag attribute vectors or copying
+/// document text, keeping multi-megabyte `.gir` parsing fast and low-memory.
+namespace blood_gir
+
+/// Half-open byte range `[start, end)` into an XML `[u8]` buffer.
+@derive(Copy, Eq, Hash, Show)
+pub struct Span {
+    start: u64
+    end: u64
+}
+
+pub fn Span.empty() -> Span {
+    Span { start: 0u64, end: 0u64 }
+}
+
+pub fn Span.len(s: Span) -> u64 {
+    if s.end >= s.start { s.end - s.start } else { 0u64 }
+}
+
+pub fn Span.is_empty(s: Span) -> bool {
+    s.end <= s.start
+}
+
+/// Parsed XML attribute referencing byte ranges inside the source `[u8]` buffer.
+@derive(Copy, Eq, Show)
+pub struct XmlAttr {
+    name: Span
+    value: Span
+}
+
+/// Streaming XML token event emitted by `XmlScanner.next`.
+@derive(Copy, Eq, Show)
+pub enum XmlEvent {
+    Start { name: Span, attrs: Span }
+    Empty { name: Span, attrs: Span }
+    End { name: Span }
+    Eof
+}
+
+/// Byte-offset streaming XML scanner over a borrowed `[u8]` buffer.
+@derive(Copy, Eq, Show)
+pub struct XmlScanner {
+    pos: u64
+    len: u64
+}
+
+pub fn XmlScanner.new(data: [u8]) -> XmlScanner {
+    XmlScanner { pos: 0u64, len: data.len() }
+}
+
+priv fn is_xml_ws(b: u8) -> bool {
+    b == 32u8 || b == 9u8 || b == 10u8 || b == 13u8
+}
+
+priv fn is_name_delim(b: u8) -> bool {
+    is_xml_ws(b) || b == 62u8 || b == 47u8 || b == 61u8
+}
+
+/// Skip forward until the byte sequence `a`, `b`, `c` (e.g. `-->` or `]]>`) is passed.
+priv fn skip_until_3(data: [u8], start: u64, n: u64, a: u8, b: u8, c: u8) -> u64 {
+    let i = start
+    while i + 2u64 < n {
+        if data[i] == a && data[i + 1u64] == b && data[i + 2u64] == c {
+            return i + 3u64
+        }
+        i = i + 1u64
+    }
+    n
+}
+
+/// Skip forward until `?>`.
+priv fn skip_until_pi_end(data: [u8], start: u64, n: u64) -> u64 {
+    let i = start
+    while i + 1u64 < n {
+        if data[i] == 63u8 && data[i + 1u64] == 62u8 {
+            return i + 2u64
+        }
+        i = i + 1u64
+    }
+    n
+}
+
+/// Skip a `<!...>` declaration (DOCTYPE, ENTITY, etc.), handling nested `[...]` and quotes.
+priv fn skip_bang_decl(data: [u8], start: u64, n: u64) -> u64 {
+    let i = start
+    let bracket_depth: u64 = 0u64
+    let quote: u8 = 0u8
+    while i < n {
+        let ch = data[i]
+        if quote != 0u8 {
+            if ch == quote {
+                quote = 0u8
+            }
+        } else if ch == 34u8 || ch == 39u8 {
+            quote = ch
+        } else if ch == 91u8 {
+            bracket_depth = bracket_depth + 1u64
+        } else if ch == 93u8 {
+            if bracket_depth > 0u64 {
+                bracket_depth = bracket_depth - 1u64
+            }
+        } else if ch == 62u8 && bracket_depth == 0u64 {
+            return i + 1u64
+        }
+        i = i + 1u64
+    }
+    n
+}
+
+/// Advance to the next XML start, empty, or end tag event.
+pub fn XmlScanner.next(mut s: XmlScanner, data: [u8]) -> XmlEvent {
+    let n = s.len
+    while s.pos < n {
+        // Fast-skip text content until the next '<' (60).
+        let p = s.pos
+        while p < n && data[p] != 60u8 {
+            p = p + 1u64
+        }
+        if p >= n {
+            s.pos = n
+            return .Eof
+        }
+
+        // Advance past '<'.
+        p = p + 1u64
+        if p >= n {
+            s.pos = n
+            return .Eof
+        }
+
+        let first = data[p]
+
+        // Processing instruction: <? ... ?>
+        if first == 63u8 {
+            s.pos = skip_until_pi_end(data, p + 1u64, n)
+            continue
+        }
+
+        // Comment, CDATA, or DOCTYPE: <! ... >
+        if first == 33u8 {
+            // Comment: <!-- ... -->
+            if p + 2u64 < n && data[p + 1u64] == 45u8 && data[p + 2u64] == 45u8 {
+                s.pos = skip_until_3(data, p + 3u64, n, 45u8, 45u8, 62u8)
+                continue
+            }
+            // CDATA: <![CDATA[ ... ]]>
+            if p + 7u64 < n
+                && data[p + 1u64] == 91u8
+                && data[p + 2u64] == 67u8
+                && data[p + 3u64] == 68u8
+                && data[p + 4u64] == 65u8
+                && data[p + 5u64] == 84u8
+                && data[p + 6u64] == 65u8
+                && data[p + 7u64] == 91u8
+            {
+                s.pos = skip_until_3(data, p + 8u64, n, 93u8, 93u8, 62u8)
+                continue
+            }
+            s.pos = skip_bang_decl(data, p + 1u64, n)
+            continue
+        }
+
+        // End tag: </name>
+        if first == 47u8 {
+            p = p + 1u64
+            while p < n && is_xml_ws(data[p]) {
+                p = p + 1u64
+            }
+            let name_start = p
+            while p < n && !is_name_delim(data[p]) {
+                p = p + 1u64
+            }
+            let name_end = p
+            while p < n && data[p] != 62u8 {
+                p = p + 1u64
+            }
+            if p < n {
+                p = p + 1u64
+            }
+            s.pos = p
+            return .End { name: Span { start: name_start, end: name_end } }
+        }
+
+        // Start or empty tag: <name attrs... > or <name attrs... />
+        while p < n && is_xml_ws(data[p]) {
+            p = p + 1u64
+        }
+        let name_start = p
+        while p < n && !is_name_delim(data[p]) {
+            p = p + 1u64
+        }
+        let name_end = p
+        let attrs_start = p
+
+        // Scan to the closing '>' while respecting single and double quoted attribute values.
+        let quote: u8 = 0u8
+        let close_pos = n
+        while p < n {
+            let ch = data[p]
+            if quote != 0u8 {
+                if ch == quote {
+                    quote = 0u8
+                }
+            } else if ch == 34u8 || ch == 39u8 {
+                quote = ch
+            } else if ch == 62u8 {
+                close_pos = p
+                break
+            }
+            p = p + 1u64
+        }
+
+        if close_pos >= n {
+            s.pos = n
+            return .Eof
+        }
+
+        s.pos = close_pos + 1u64
+
+        // Determine if self-closing: trailing '/' before '>'.
+        let is_empty = false
+        let attrs_end = close_pos
+        if close_pos > attrs_start && data[close_pos - 1u64] == 47u8 {
+            is_empty = true
+            attrs_end = close_pos - 1u64
+        }
+
+        let name_span = Span { start: name_start, end: name_end }
+        let attrs_span = Span { start: attrs_start, end: attrs_end }
+        if is_empty {
+            return .Empty { name: name_span, attrs: attrs_span }
+        }
+        return .Start { name: name_span, attrs: attrs_span }
+    }
+    .Eof
+}
+
+/// Zero-allocation equality check between a `Span` in `data` and a string literal.
+pub fn span_eq(data: [u8], span: Span, lit: str) -> bool {
+    let slen = span.len()
+    if slen != lit.len() {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < slen {
+        if data[span.start + i] != lit.byte(i) {
+            return false
+        }
+        i = i + 1u64
+    }
+    true
+}
+
+/// Decode a `Span` into a `str`, unescaping XML character/predefined entities if present.
+pub fn span_str(data: [u8], span: Span) -> str {
+    if span.is_empty() || span.end > data.len() {
+        return ""
+    }
+    // Fast path: check whether '&' (38) appears at all.
+    let has_amp = false
+    let i = span.start
+    while i < span.end {
+        if data[i] == 38u8 {
+            has_amp = true
+            break
+        }
+        i = i + 1u64
+    }
+    if !has_amp {
+        return try { std.text.from_utf8_slice(data[span.start..span.end])? } catch { std.Malformed { .. } => std.text.from_utf8_lossy(data[span.start..span.end]) }
+    }
+
+    let out = std.bytes.Bytes.with_capacity(span.len())
+    let p = span.start
+    while p < span.end {
+        if data[p] == 38u8 {
+            // Find matching ';'.
+            let semi = p + 1u64
+            while semi < span.end && data[semi] != 59u8 && (semi - p) < 12u64 {
+                semi = semi + 1u64
+            }
+            if semi < span.end && data[semi] == 59u8 {
+                let ent = Span { start: p + 1u64, end: semi }
+                if span_eq(data, ent, "amp") {
+                    out.push_byte(38u8)
+                    p = semi + 1u64
+                    continue
+                } else if span_eq(data, ent, "lt") {
+                    out.push_byte(60u8)
+                    p = semi + 1u64
+                    continue
+                } else if span_eq(data, ent, "gt") {
+                    out.push_byte(62u8)
+                    p = semi + 1u64
+                    continue
+                } else if span_eq(data, ent, "quot") {
+                    out.push_byte(34u8)
+                    p = semi + 1u64
+                    continue
+                } else if span_eq(data, ent, "apos") {
+                    out.push_byte(39u8)
+                    p = semi + 1u64
+                    continue
+                } else if ent.len() >= 2u64 && data[ent.start] == 35u8 {
+                    // Numeric entity &#...; or &#x...;
+                    let code = parse_numeric_entity(data, ent)
+                    if code is .Some(cp) {
+                        let _ = out.push_scalar(cp)
+                        p = semi + 1u64
+                        continue
+                    }
+                }
+            }
+        }
+        out.push_byte(data[p])
+        p = p + 1u64
+    }
+    try { out.to_str()? } catch { std.Malformed { .. } => std.text.from_utf8_lossy(out.view_of()) }
+}
+
+priv fn parse_numeric_entity(data: [u8], ent: Span) -> Option<u32> {
+    if ent.len() < 2u64 || data[ent.start] != 35u8 {
+        return .None
+    }
+    let idx = ent.start + 1u64
+    let hex = false
+    if idx < ent.end && (data[idx] == 120u8 || data[idx] == 88u8) {
+        hex = true
+        idx = idx + 1u64
+    }
+    if idx >= ent.end {
+        return .None
+    }
+    let acc: u64 = 0u64
+    while idx < ent.end {
+        let ch = data[idx]
+        let digit: u64 = if ch >= 48u8 && ch <= 57u8 {
+            (ch - 48u8).to_u64()
+        } else if hex && ch >= 97u8 && ch <= 102u8 {
+            (ch - 97u8 + 10u8).to_u64()
+        } else if hex && ch >= 65u8 && ch <= 70u8 {
+            (ch - 65u8 + 10u8).to_u64()
+        } else {
+            return .None
+        }
+        let base: u64 = if hex { 16u64 } else { 10u64 }
+        acc = acc * base + digit
+        if acc >= 1114112u64 {
+            return .None
+        }
+        idx = idx + 1u64
+    }
+    .Some(acc.to_u32())
+}
+
+/// Parse all attributes inside an `attrs` span into a `Vec<XmlAttr>`.
+pub fn parse_attrs(data: [u8], attrs: Span) -> Vec<XmlAttr> {
+    let res: Vec<XmlAttr> = []
+    let p = attrs.start
+    let end = attrs.end
+    while p < end {
+        while p < end && is_xml_ws(data[p]) {
+            p = p + 1u64
+        }
+        if p >= end {
+            break
+        }
+        let k_start = p
+        while p < end && !is_name_delim(data[p]) {
+            p = p + 1u64
+        }
+        let k_end = p
+        while p < end && is_xml_ws(data[p]) {
+            p = p + 1u64
+        }
+        if p >= end || data[p] != 61u8 {
+            // Skip stray token if malformed.
+            if p == k_start {
+                p = p + 1u64
+            }
+            continue
+        }
+        p = p + 1u64
+        while p < end && is_xml_ws(data[p]) {
+            p = p + 1u64
+        }
+        if p >= end {
+            break
+        }
+        let q = data[p]
+        if q != 34u8 && q != 39u8 {
+            continue
+        }
+        p = p + 1u64
+        let v_start = p
+        while p < end && data[p] != q {
+            p = p + 1u64
+        }
+        let v_end = p
+        if p < end {
+            p = p + 1u64
+        }
+        res.push(XmlAttr {
+            name: Span { start: k_start, end: k_end },
+            value: Span { start: v_start, end: v_end },
+        })
+    }
+    res
+}
+
+/// Zero-allocation attribute lookup inside a tag's `attrs` span.
+pub fn find_attr(data: [u8], attrs: Span, key: str) -> Option<Span> {
+    let p = attrs.start
+    let end = attrs.end
+    while p < end {
+        while p < end && is_xml_ws(data[p]) {
+            p = p + 1u64
+        }
+        if p >= end {
+            break
+        }
+        let k_start = p
+        while p < end && !is_name_delim(data[p]) {
+            p = p + 1u64
+        }
+        let k_end = p
+        while p < end && is_xml_ws(data[p]) {
+            p = p + 1u64
+        }
+        if p >= end || data[p] != 61u8 {
+            if p == k_start {
+                p = p + 1u64
+            }
+            continue
+        }
+        p = p + 1u64
+        while p < end && is_xml_ws(data[p]) {
+            p = p + 1u64
+        }
+        if p >= end {
+            break
+        }
+        let q = data[p]
+        if q != 34u8 && q != 39u8 {
+            continue
+        }
+        p = p + 1u64
+        let v_start = p
+        while p < end && data[p] != q {
+            p = p + 1u64
+        }
+        let v_end = p
+        if p < end {
+            p = p + 1u64
+        }
+        if span_eq(data, Span { start: k_start, end: k_end }, key) {
+            return .Some(Span { start: v_start, end: v_end })
+        }
+    }
+    .None
+}
+
+/// Look up an attribute value as a decoded `str`, returning `""` if missing.
+pub fn find_attr_str(data: [u8], attrs: Span, key: str) -> str {
+    if find_attr(data, attrs, key) is .Some(v) {
+        span_str(data, v)
+    } else {
+        ""
+    }
+}

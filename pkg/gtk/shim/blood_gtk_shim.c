@@ -1,0 +1,1047 @@
+// Headerless C23 shim for GTK4 widgets, signals, CSS, GtkBuilder, virtualized GtkListView,
+// GdkFrameClock ticks, and GSK PNG screenshot capture.
+// Zero GTK/GLib headers needed: works identically across Fedora, Debian/Ubuntu, Arch, and NixOS.
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+// ---- Cross-shim exports from pkg/gobject/shim/blood_gobj_shim.c ----
+extern int32_t blood_gobj_is_suppressed(void);
+extern void blood_gobj_push_event(
+    uint32_t kind,
+    uint32_t slot,
+    int64_t a,
+    int64_t b,
+    const char *text_ptr,
+    size_t text_len
+);
+extern void blood_gobj_push_event_cstr(
+    uint32_t kind,
+    uint32_t slot,
+    int64_t a,
+    int64_t b,
+    const char *cstr
+);
+
+// ---- Stack-allocated NUL-terminated string helper (zero heap alloc for <= 511 bytes) ----
+#define BLOOD_CSTR_ENTER(ptr, len, name)                                     \
+    char name##_stack[512];                                                  \
+    char *name##_heap = NULL;                                                \
+    const char *name = "";                                                   \
+    do {                                                                     \
+        if ((ptr) != NULL && (len) > 0) {                                    \
+            char *dst = name##_stack;                                        \
+            if ((len) >= sizeof(name##_stack)) {                             \
+                name##_heap = (char *)malloc((len) + 1);                     \
+                dst = name##_heap != NULL ? name##_heap : name##_stack;      \
+            }                                                                \
+            size_t n = (name##_heap == NULL && (len) >= sizeof(name##_stack)) \
+                ? (sizeof(name##_stack) - 1)                                 \
+                : (len);                                                     \
+            memcpy(dst, (ptr), n);                                           \
+            for (size_t name##_idx = 0; name##_idx < n; ++name##_idx) {      \
+                if (dst[name##_idx] == '\0') dst[name##_idx] = ' ';          \
+            }                                                                \
+            dst[n] = '\0';                                                   \
+            name = dst;                                                      \
+        }                                                                    \
+    } while (0)
+
+#define BLOOD_CSTR_EXIT(name) \
+    do {                      \
+        free(name##_heap);    \
+    } while (0)
+
+// ---- Forward declarations of stable GLib / GObject / GTK4 / GDK4 / GSK4 C ABI ----
+typedef int gboolean;
+typedef int gint;
+typedef unsigned int guint;
+typedef long gssize;
+typedef void *gpointer;
+typedef void (*GCallback)(void);
+typedef void (*GClosureNotify)(gpointer data, void *closure);
+typedef void (*GDestroyNotify)(gpointer data);
+typedef gboolean (*GtkTickCallback)(gpointer widget, gpointer frame_clock, gpointer user_data);
+
+extern gpointer g_object_ref(gpointer obj);
+extern gpointer g_object_ref_sink(gpointer obj);
+extern void g_object_unref(gpointer obj);
+extern void g_object_set_data_full(gpointer obj, const char *key, gpointer data, GDestroyNotify destroy);
+extern gpointer g_object_get_data(gpointer obj, const char *key);
+extern unsigned long g_signal_connect_data(
+    gpointer instance,
+    const char *detailed_signal,
+    GCallback c_handler,
+    gpointer data,
+    GClosureNotify destroy_data,
+    int connect_flags
+);
+extern gboolean g_main_context_iteration(gpointer context, gboolean may_block);
+extern gboolean g_main_context_pending(gpointer context);
+extern void g_usleep(unsigned long microseconds);
+
+// GTK4 init & display
+extern void gtk_init(void);
+extern gpointer gdk_display_get_default(void);
+extern int64_t gdk_frame_clock_get_frame_time(gpointer clock);
+
+// GtkWidget
+extern void gtk_widget_set_visible(gpointer w, gboolean visible);
+extern gboolean gtk_widget_get_visible(gpointer w);
+extern void gtk_widget_set_sensitive(gpointer w, gboolean sensitive);
+extern void gtk_widget_add_css_class(gpointer w, const char *cls);
+extern void gtk_widget_remove_css_class(gpointer w, const char *cls);
+extern void gtk_widget_set_margin_top(gpointer w, gint margin);
+extern void gtk_widget_set_margin_bottom(gpointer w, gint margin);
+extern void gtk_widget_set_margin_start(gpointer w, gint margin);
+extern void gtk_widget_set_margin_end(gpointer w, gint margin);
+extern void gtk_widget_set_hexpand(gpointer w, gboolean expand);
+extern void gtk_widget_set_vexpand(gpointer w, gboolean expand);
+extern void gtk_widget_set_halign(gpointer w, gint align);
+extern void gtk_widget_set_valign(gpointer w, gint align);
+extern void gtk_widget_set_size_request(gpointer w, gint width, gint height);
+extern void gtk_widget_set_tooltip_text(gpointer w, const char *text);
+extern gint gtk_widget_get_width(gpointer w);
+extern gint gtk_widget_get_height(gpointer w);
+extern gboolean gtk_widget_get_mapped(gpointer w);
+extern gpointer gtk_widget_get_first_child(gpointer w);
+extern gpointer gtk_widget_get_next_sibling(gpointer w);
+extern void gtk_widget_unparent(gpointer w);
+extern void gtk_widget_queue_draw(gpointer w);
+extern gpointer gtk_widget_get_native(gpointer w);
+extern guint gtk_widget_add_tick_callback(gpointer w, GtkTickCallback cb, gpointer user_data, GDestroyNotify notify);
+extern void gtk_widget_remove_tick_callback(gpointer w, guint id);
+
+// GtkWindow
+extern gpointer gtk_window_new(void);
+extern void gtk_window_set_title(gpointer win, const char *title);
+extern void gtk_window_set_default_size(gpointer win, gint width, gint height);
+extern void gtk_window_set_resizable(gpointer win, gboolean resizable);
+extern void gtk_window_set_child(gpointer win, gpointer child);
+extern void gtk_window_present(gpointer win);
+extern void gtk_window_close(gpointer win);
+
+// GtkBox
+extern gpointer gtk_box_new(gint orientation, gint spacing);
+extern void gtk_box_append(gpointer box, gpointer child);
+extern void gtk_box_remove(gpointer box, gpointer child);
+extern void gtk_box_set_spacing(gpointer box, gint spacing);
+extern void gtk_box_set_homogeneous(gpointer box, gboolean homogeneous);
+
+// GtkLabel
+extern gpointer gtk_label_new(const char *str);
+extern void gtk_label_set_text(gpointer label, const char *str);
+extern void gtk_label_set_xalign(gpointer label, float xalign);
+extern void gtk_label_set_wrap(gpointer label, gboolean wrap);
+extern void gtk_label_set_selectable(gpointer label, gboolean setting);
+extern void gtk_label_set_ellipsize(gpointer label, gint mode);
+
+// GtkButton / GtkToggleButton / GtkSwitch / GtkCheckButton
+extern gpointer gtk_button_new(void);
+extern gpointer gtk_button_new_with_label(const char *label);
+extern void gtk_button_set_label(gpointer btn, const char *label);
+extern void gtk_button_set_icon_name(gpointer btn, const char *icon_name);
+extern void gtk_button_set_child(gpointer btn, gpointer child);
+extern gpointer gtk_toggle_button_new_with_label(const char *label);
+extern void gtk_toggle_button_set_active(gpointer btn, gboolean is_active);
+extern gboolean gtk_toggle_button_get_active(gpointer btn);
+extern gpointer gtk_switch_new(void);
+extern void gtk_switch_set_active(gpointer sw, gboolean is_active);
+extern gboolean gtk_switch_get_active(gpointer sw);
+extern gpointer gtk_check_button_new_with_label(const char *label);
+extern void gtk_check_button_set_active(gpointer btn, gboolean setting);
+extern gboolean gtk_check_button_get_active(gpointer btn);
+
+// GtkEntry / GtkSearchEntry / GtkEditable
+extern gpointer gtk_entry_new(void);
+extern void gtk_entry_set_placeholder_text(gpointer entry, const char *text);
+extern gpointer gtk_search_entry_new(void);
+extern void gtk_search_entry_set_placeholder_text(gpointer entry, const char *text);
+extern const char *gtk_editable_get_text(gpointer editable);
+extern void gtk_editable_set_text(gpointer editable, const char *text);
+
+// GtkScale / GtkRange / GtkProgressBar / GtkImage / GtkSeparator / GtkScrolledWindow / GtkStack / GtkListBox
+extern gpointer gtk_scale_new_with_range(gint orientation, double min, double max, double step);
+extern void gtk_scale_set_draw_value(gpointer scale, gboolean draw_value);
+extern void gtk_range_set_value(gpointer range, double value);
+extern double gtk_range_get_value(gpointer range);
+extern gpointer gtk_progress_bar_new(void);
+extern void gtk_progress_bar_set_fraction(gpointer pbar, double fraction);
+extern void gtk_progress_bar_set_show_text(gpointer pbar, gboolean show_text);
+extern void gtk_progress_bar_set_text(gpointer pbar, const char *text);
+extern gpointer gtk_image_new_from_icon_name(const char *icon_name);
+extern void gtk_image_set_from_icon_name(gpointer img, const char *icon_name);
+extern void gtk_image_set_pixel_size(gpointer img, gint size);
+extern gpointer gtk_separator_new(gint orientation);
+extern gpointer gtk_scrolled_window_new(void);
+extern void gtk_scrolled_window_set_child(gpointer sw, gpointer child);
+extern void gtk_scrolled_window_set_policy(gpointer sw, gint hpolicy, gint vpolicy);
+extern void gtk_scrolled_window_set_min_content_height(gpointer sw, gint height);
+extern gpointer gtk_stack_new(void);
+extern void gtk_stack_add_named(gpointer stack, gpointer child, const char *name);
+extern void gtk_stack_set_visible_child_name(gpointer stack, const char *name);
+extern void gtk_stack_set_transition_type(gpointer stack, gint transition);
+extern gpointer gtk_list_box_new(void);
+extern void gtk_list_box_append(gpointer lb, gpointer child);
+extern void gtk_list_box_remove(gpointer lb, gpointer child);
+extern void gtk_list_box_set_selection_mode(gpointer lb, gint mode);
+extern void gtk_list_box_select_row(gpointer lb, gpointer row);
+extern gpointer gtk_list_box_get_row_at_index(gpointer lb, gint index);
+extern gint gtk_list_box_row_get_index(gpointer row);
+
+// CSS & Builder
+extern gpointer gtk_css_provider_new(void);
+extern void gtk_css_provider_load_from_string(gpointer provider, const char *css);
+extern void gtk_style_context_add_provider_for_display(gpointer display, gpointer provider, guint priority);
+extern gpointer gtk_builder_new_from_string(const char *str, gssize length);
+extern gpointer gtk_builder_get_object(gpointer builder, const char *name);
+
+// Virtualized GtkListView + GtkStringList + GtkSignalListItemFactory
+extern gpointer gtk_string_list_new(const char *const *strings);
+extern void gtk_string_list_splice(gpointer self, guint position, guint n_removals, const char *const *additions);
+extern gpointer gtk_single_selection_new(gpointer model);
+extern guint gtk_single_selection_get_selected(gpointer self);
+extern void gtk_single_selection_set_selected(gpointer self, guint position);
+extern gpointer gtk_signal_list_item_factory_new(void);
+extern void gtk_list_item_set_child(gpointer item, gpointer child);
+extern gpointer gtk_list_item_get_child(gpointer item);
+extern guint gtk_list_item_get_position(gpointer item);
+extern gpointer gtk_list_view_new(gpointer model, gpointer factory);
+extern void gtk_list_view_set_single_click_activate(gpointer lv, gboolean single_click);
+
+// Offscreen / live GSK screenshot capture
+extern gpointer gtk_native_get_renderer(gpointer native);
+extern gpointer gtk_widget_paintable_new(gpointer widget);
+extern gpointer gtk_snapshot_new(void);
+extern void gdk_paintable_snapshot(gpointer paintable, gpointer snapshot, double width, double height);
+extern gpointer gtk_snapshot_free_to_node(gpointer snapshot);
+extern gpointer gsk_renderer_render_texture(gpointer renderer, gpointer root, const void *viewport);
+extern gpointer gsk_cairo_renderer_new(void);
+extern gboolean gsk_renderer_realize_for_display(gpointer renderer, gpointer display, void **error);
+extern void gsk_renderer_unrealize(gpointer renderer);
+extern void gsk_render_node_unref(gpointer node);
+extern gboolean gdk_texture_save_to_png(gpointer texture, const char *filename);
+
+// ---- Signal trampolines (push into blood_gobj event queue) ----
+static void on_clicked(gpointer widget, gpointer user_data) {
+    (void)widget;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    blood_gobj_push_event(1u, slot, 0, 0, NULL, 0);
+}
+
+static void on_switch_active(gpointer sw, gpointer pspec, gpointer user_data) {
+    (void)pspec;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    int64_t active = gtk_switch_get_active(sw) ? 1 : 0;
+    blood_gobj_push_event(2u, slot, active, 0, NULL, 0);
+}
+
+static void on_toggle_toggled(gpointer btn, gpointer user_data) {
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    int64_t active = gtk_toggle_button_get_active(btn) ? 1 : 0;
+    blood_gobj_push_event(2u, slot, active, 0, NULL, 0);
+}
+
+static void on_check_toggled(gpointer btn, gpointer user_data) {
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    int64_t active = gtk_check_button_get_active(btn) ? 1 : 0;
+    blood_gobj_push_event(2u, slot, active, 0, NULL, 0);
+}
+
+static void on_editable_changed(gpointer editable, gpointer user_data) {
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    const char *txt = gtk_editable_get_text(editable);
+    blood_gobj_push_event_cstr(3u, slot, 0, 0, txt != NULL ? txt : "");
+}
+
+static void on_range_value_changed(gpointer range, gpointer user_data) {
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    double val = gtk_range_get_value(range);
+    int64_t bits = 0;
+    memcpy(&bits, &val, sizeof(double));
+    blood_gobj_push_event(4u, slot, bits, 0, NULL, 0);
+}
+
+static void on_listbox_row_selected(gpointer lb, gpointer row, gpointer user_data) {
+    (void)lb;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    int64_t idx = row != NULL ? (int64_t)gtk_list_box_row_get_index(row) : -1;
+    blood_gobj_push_event(5u, slot, idx, 0, NULL, 0);
+}
+
+static gboolean on_close_request(gpointer win, gpointer user_data) {
+    (void)win;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    blood_gobj_push_event(7u, slot, 0, 0, NULL, 0);
+    return 0; // allow window close
+}
+
+static gboolean on_frame_tick(gpointer widget, gpointer clock, gpointer user_data) {
+    (void)widget;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    int64_t us = gdk_frame_clock_get_frame_time(clock);
+    blood_gobj_push_event(10u, slot, us, 0, NULL, 0);
+    return 1; // G_SOURCE_CONTINUE
+}
+
+// ---- Public Blood FFI functions ----
+void blood_gtk_init(void) {
+    gtk_init();
+}
+
+// Widget common ops
+void blood_gtk_widget_set_visible(uint64_t w, int32_t vis) {
+    if (w) gtk_widget_set_visible((gpointer)(uintptr_t)w, vis ? 1 : 0);
+}
+
+int32_t blood_gtk_widget_get_visible(uint64_t w) {
+    return w ? (gtk_widget_get_visible((gpointer)(uintptr_t)w) ? 1 : 0) : 0;
+}
+
+void blood_gtk_widget_set_sensitive(uint64_t w, int32_t sens) {
+    if (w) gtk_widget_set_sensitive((gpointer)(uintptr_t)w, sens ? 1 : 0);
+}
+
+void blood_gtk_widget_add_css_class(uint64_t w, const uint8_t *ptr, size_t len) {
+    if (!w || len == 0) return;
+    BLOOD_CSTR_ENTER(ptr, len, cls);
+    gtk_widget_add_css_class((gpointer)(uintptr_t)w, cls);
+    BLOOD_CSTR_EXIT(cls);
+}
+
+void blood_gtk_widget_remove_css_class(uint64_t w, const uint8_t *ptr, size_t len) {
+    if (!w || len == 0) return;
+    BLOOD_CSTR_ENTER(ptr, len, cls);
+    gtk_widget_remove_css_class((gpointer)(uintptr_t)w, cls);
+    BLOOD_CSTR_EXIT(cls);
+}
+
+void blood_gtk_widget_set_margins(uint64_t w, int32_t top, int32_t bottom, int32_t start, int32_t end) {
+    if (!w) return;
+    gpointer p = (gpointer)(uintptr_t)w;
+    gtk_widget_set_margin_top(p, top);
+    gtk_widget_set_margin_bottom(p, bottom);
+    gtk_widget_set_margin_start(p, start);
+    gtk_widget_set_margin_end(p, end);
+}
+
+void blood_gtk_widget_set_expand(uint64_t w, int32_t hexpand, int32_t vexpand) {
+    if (!w) return;
+    gpointer p = (gpointer)(uintptr_t)w;
+    gtk_widget_set_hexpand(p, hexpand ? 1 : 0);
+    gtk_widget_set_vexpand(p, vexpand ? 1 : 0);
+}
+
+void blood_gtk_widget_set_align(uint64_t w, int32_t halign, int32_t valign) {
+    if (!w) return;
+    gpointer p = (gpointer)(uintptr_t)w;
+    gtk_widget_set_halign(p, halign);
+    gtk_widget_set_valign(p, valign);
+}
+
+void blood_gtk_widget_set_size_request(uint64_t w, int32_t width, int32_t height) {
+    if (w) gtk_widget_set_size_request((gpointer)(uintptr_t)w, width, height);
+}
+
+void blood_gtk_widget_set_tooltip(uint64_t w, const uint8_t *ptr, size_t len) {
+    if (!w) return;
+    if (len == 0) {
+        gtk_widget_set_tooltip_text((gpointer)(uintptr_t)w, NULL);
+        return;
+    }
+    BLOOD_CSTR_ENTER(ptr, len, tip);
+    gtk_widget_set_tooltip_text((gpointer)(uintptr_t)w, tip);
+    BLOOD_CSTR_EXIT(tip);
+}
+
+int32_t blood_gtk_widget_get_width(uint64_t w) {
+    return w ? gtk_widget_get_width((gpointer)(uintptr_t)w) : 0;
+}
+
+int32_t blood_gtk_widget_get_height(uint64_t w) {
+    return w ? gtk_widget_get_height((gpointer)(uintptr_t)w) : 0;
+}
+
+void blood_gtk_widget_unparent(uint64_t w) {
+    if (w) gtk_widget_unparent((gpointer)(uintptr_t)w);
+}
+
+uint32_t blood_gtk_widget_add_tick(uint64_t w, uint32_t slot) {
+    if (!w) return 0;
+    return (uint32_t)gtk_widget_add_tick_callback(
+        (gpointer)(uintptr_t)w, on_frame_tick, (gpointer)(uintptr_t)slot, NULL
+    );
+}
+
+void blood_gtk_widget_remove_tick(uint64_t w, uint32_t tick_id) {
+    if (w && tick_id) gtk_widget_remove_tick_callback((gpointer)(uintptr_t)w, tick_id);
+}
+
+// Window
+uint64_t blood_gtk_window_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_window_new());
+}
+
+void blood_gtk_window_set_title(uint64_t win, const uint8_t *ptr, size_t len) {
+    if (!win) return;
+    BLOOD_CSTR_ENTER(ptr, len, title);
+    gtk_window_set_title((gpointer)(uintptr_t)win, title);
+    BLOOD_CSTR_EXIT(title);
+}
+
+void blood_gtk_window_set_default_size(uint64_t win, int32_t w, int32_t h) {
+    if (win) gtk_window_set_default_size((gpointer)(uintptr_t)win, w, h);
+}
+
+void blood_gtk_window_set_resizable(uint64_t win, int32_t resizable) {
+    if (win) gtk_window_set_resizable((gpointer)(uintptr_t)win, resizable ? 1 : 0);
+}
+
+void blood_gtk_window_set_child(uint64_t win, uint64_t child) {
+    if (win) gtk_window_set_child((gpointer)(uintptr_t)win, (gpointer)(uintptr_t)child);
+}
+
+void blood_gtk_window_present(uint64_t win) {
+    if (win) gtk_window_present((gpointer)(uintptr_t)win);
+}
+
+void blood_gtk_window_close(uint64_t win) {
+    if (win) gtk_window_close((gpointer)(uintptr_t)win);
+}
+
+uint64_t blood_gtk_window_connect_close(uint64_t win, uint32_t slot) {
+    if (!win) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)win, "close-request",
+        (GCallback)on_close_request, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+// Box
+uint64_t blood_gtk_box_new(int32_t orientation, int32_t spacing) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_box_new(orientation, spacing));
+}
+
+void blood_gtk_box_append(uint64_t box, uint64_t child) {
+    if (box && child) gtk_box_append((gpointer)(uintptr_t)box, (gpointer)(uintptr_t)child);
+}
+
+void blood_gtk_box_remove(uint64_t box, uint64_t child) {
+    if (box && child) gtk_box_remove((gpointer)(uintptr_t)box, (gpointer)(uintptr_t)child);
+}
+
+void blood_gtk_box_set_spacing(uint64_t box, int32_t spacing) {
+    if (box) gtk_box_set_spacing((gpointer)(uintptr_t)box, spacing);
+}
+
+void blood_gtk_box_set_homogeneous(uint64_t box, int32_t homo) {
+    if (box) gtk_box_set_homogeneous((gpointer)(uintptr_t)box, homo ? 1 : 0);
+}
+
+void blood_gtk_box_clear(uint64_t box) {
+    if (!box) return;
+    gpointer b = (gpointer)(uintptr_t)box;
+    gpointer child = gtk_widget_get_first_child(b);
+    while (child != NULL) {
+        gpointer next = gtk_widget_get_next_sibling(child);
+        gtk_box_remove(b, child);
+        child = next;
+    }
+}
+
+// Label
+uint64_t blood_gtk_label_new(const uint8_t *ptr, size_t len) {
+    BLOOD_CSTR_ENTER(ptr, len, text);
+    gpointer w = gtk_label_new(text);
+    BLOOD_CSTR_EXIT(text);
+    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+}
+
+void blood_gtk_label_set_text(uint64_t lbl, const uint8_t *ptr, size_t len) {
+    if (!lbl) return;
+    BLOOD_CSTR_ENTER(ptr, len, text);
+    gtk_label_set_text((gpointer)(uintptr_t)lbl, text);
+    BLOOD_CSTR_EXIT(text);
+}
+
+void blood_gtk_label_set_xalign(uint64_t lbl, float xalign) {
+    if (lbl) gtk_label_set_xalign((gpointer)(uintptr_t)lbl, xalign);
+}
+
+void blood_gtk_label_set_wrap(uint64_t lbl, int32_t wrap) {
+    if (lbl) gtk_label_set_wrap((gpointer)(uintptr_t)lbl, wrap ? 1 : 0);
+}
+
+void blood_gtk_label_set_selectable(uint64_t lbl, int32_t sel) {
+    if (lbl) gtk_label_set_selectable((gpointer)(uintptr_t)lbl, sel ? 1 : 0);
+}
+
+void blood_gtk_label_set_ellipsize(uint64_t lbl, int32_t mode) {
+    if (lbl) gtk_label_set_ellipsize((gpointer)(uintptr_t)lbl, mode);
+}
+
+// Button
+uint64_t blood_gtk_button_new(const uint8_t *ptr, size_t len) {
+    gpointer w = NULL;
+    if (len == 0) {
+        w = gtk_button_new();
+    } else {
+        BLOOD_CSTR_ENTER(ptr, len, text);
+        w = gtk_button_new_with_label(text);
+        BLOOD_CSTR_EXIT(text);
+    }
+    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+}
+
+void blood_gtk_button_set_label(uint64_t btn, const uint8_t *ptr, size_t len) {
+    if (!btn) return;
+    BLOOD_CSTR_ENTER(ptr, len, text);
+    gtk_button_set_label((gpointer)(uintptr_t)btn, text);
+    BLOOD_CSTR_EXIT(text);
+}
+
+void blood_gtk_button_set_icon_name(uint64_t btn, const uint8_t *ptr, size_t len) {
+    if (!btn) return;
+    BLOOD_CSTR_ENTER(ptr, len, icon);
+    gtk_button_set_icon_name((gpointer)(uintptr_t)btn, icon);
+    BLOOD_CSTR_EXIT(icon);
+}
+
+void blood_gtk_button_set_child(uint64_t btn, uint64_t child) {
+    if (btn) gtk_button_set_child((gpointer)(uintptr_t)btn, (gpointer)(uintptr_t)child);
+}
+
+uint64_t blood_gtk_button_connect_clicked(uint64_t btn, uint32_t slot) {
+    if (!btn) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)btn, "clicked",
+        (GCallback)on_clicked, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+// ToggleButton
+uint64_t blood_gtk_toggle_button_new(const uint8_t *ptr, size_t len) {
+    BLOOD_CSTR_ENTER(ptr, len, text);
+    gpointer w = gtk_toggle_button_new_with_label(text);
+    BLOOD_CSTR_EXIT(text);
+    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+}
+
+void blood_gtk_toggle_button_set_active(uint64_t btn, int32_t active) {
+    if (btn) gtk_toggle_button_set_active((gpointer)(uintptr_t)btn, active ? 1 : 0);
+}
+
+uint64_t blood_gtk_toggle_button_connect_toggled(uint64_t btn, uint32_t slot) {
+    if (!btn) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)btn, "toggled",
+        (GCallback)on_toggle_toggled, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+// Switch
+uint64_t blood_gtk_switch_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_switch_new());
+}
+
+void blood_gtk_switch_set_active(uint64_t sw, int32_t active) {
+    if (sw) gtk_switch_set_active((gpointer)(uintptr_t)sw, active ? 1 : 0);
+}
+
+uint64_t blood_gtk_switch_connect_active(uint64_t sw, uint32_t slot) {
+    if (!sw) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)sw, "notify::active",
+        (GCallback)on_switch_active, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+// CheckButton
+uint64_t blood_gtk_check_button_new(const uint8_t *ptr, size_t len) {
+    BLOOD_CSTR_ENTER(ptr, len, text);
+    gpointer w = gtk_check_button_new_with_label(text);
+    BLOOD_CSTR_EXIT(text);
+    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+}
+
+void blood_gtk_check_button_set_active(uint64_t btn, int32_t active) {
+    if (btn) gtk_check_button_set_active((gpointer)(uintptr_t)btn, active ? 1 : 0);
+}
+
+uint64_t blood_gtk_check_button_connect_toggled(uint64_t btn, uint32_t slot) {
+    if (!btn) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)btn, "toggled",
+        (GCallback)on_check_toggled, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+// Entry & SearchEntry
+uint64_t blood_gtk_entry_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_entry_new());
+}
+
+void blood_gtk_entry_set_placeholder(uint64_t entry, const uint8_t *ptr, size_t len) {
+    if (!entry) return;
+    BLOOD_CSTR_ENTER(ptr, len, text);
+    gtk_entry_set_placeholder_text((gpointer)(uintptr_t)entry, text);
+    BLOOD_CSTR_EXIT(text);
+}
+
+uint64_t blood_gtk_search_entry_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_search_entry_new());
+}
+
+void blood_gtk_search_entry_set_placeholder(uint64_t entry, const uint8_t *ptr, size_t len) {
+    if (!entry) return;
+    BLOOD_CSTR_ENTER(ptr, len, text);
+    gtk_search_entry_set_placeholder_text((gpointer)(uintptr_t)entry, text);
+    BLOOD_CSTR_EXIT(text);
+}
+
+void blood_gtk_editable_set_text(uint64_t ed, const uint8_t *ptr, size_t len) {
+    if (!ed) return;
+    BLOOD_CSTR_ENTER(ptr, len, text);
+    const char *cur = gtk_editable_get_text((gpointer)(uintptr_t)ed);
+    if (cur == NULL || strcmp(cur, text) != 0) {
+        gtk_editable_set_text((gpointer)(uintptr_t)ed, text);
+    }
+    BLOOD_CSTR_EXIT(text);
+}
+
+uint64_t blood_gtk_editable_connect_changed(uint64_t ed, uint32_t slot) {
+    if (!ed) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)ed, "changed",
+        (GCallback)on_editable_changed, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+uint64_t blood_gtk_search_entry_connect_changed(uint64_t ed, uint32_t slot) {
+    if (!ed) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)ed, "search-changed",
+        (GCallback)on_editable_changed, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+// Scale, ProgressBar, Image, Separator, ScrolledWindow, Stack, ListBox
+uint64_t blood_gtk_scale_new(int32_t orientation, double min, double max, double step) {
+    gpointer w = gtk_scale_new_with_range(orientation, min, max, step);
+    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+}
+
+void blood_gtk_scale_set_value(uint64_t scale, double val) {
+    if (scale) gtk_range_set_value((gpointer)(uintptr_t)scale, val);
+}
+
+void blood_gtk_scale_set_draw_value(uint64_t scale, int32_t draw) {
+    if (scale) gtk_scale_set_draw_value((gpointer)(uintptr_t)scale, draw ? 1 : 0);
+}
+
+uint64_t blood_gtk_scale_connect_changed(uint64_t scale, uint32_t slot) {
+    if (!scale) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)scale, "value-changed",
+        (GCallback)on_range_value_changed, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+uint64_t blood_gtk_progress_bar_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_progress_bar_new());
+}
+
+void blood_gtk_progress_bar_set_fraction(uint64_t pbar, double frac) {
+    if (pbar) gtk_progress_bar_set_fraction((gpointer)(uintptr_t)pbar, frac);
+}
+
+void blood_gtk_progress_bar_set_text(uint64_t pbar, const uint8_t *ptr, size_t len) {
+    if (!pbar) return;
+    if (len == 0) {
+        gtk_progress_bar_set_show_text((gpointer)(uintptr_t)pbar, 0);
+        return;
+    }
+    BLOOD_CSTR_ENTER(ptr, len, text);
+    gtk_progress_bar_set_show_text((gpointer)(uintptr_t)pbar, 1);
+    gtk_progress_bar_set_text((gpointer)(uintptr_t)pbar, text);
+    BLOOD_CSTR_EXIT(text);
+}
+
+uint64_t blood_gtk_image_new_icon(const uint8_t *ptr, size_t len, int32_t pixel_size) {
+    BLOOD_CSTR_ENTER(ptr, len, icon);
+    gpointer w = gtk_image_new_from_icon_name(icon);
+    BLOOD_CSTR_EXIT(icon);
+    if (pixel_size > 0) gtk_image_set_pixel_size(w, pixel_size);
+    return (uint64_t)(uintptr_t)g_object_ref_sink(w);
+}
+
+void blood_gtk_image_set_icon(uint64_t img, const uint8_t *ptr, size_t len, int32_t pixel_size) {
+    if (!img) return;
+    BLOOD_CSTR_ENTER(ptr, len, icon);
+    gtk_image_set_from_icon_name((gpointer)(uintptr_t)img, icon);
+    BLOOD_CSTR_EXIT(icon);
+    if (pixel_size > 0) gtk_image_set_pixel_size((gpointer)(uintptr_t)img, pixel_size);
+}
+
+uint64_t blood_gtk_separator_new(int32_t orientation) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_separator_new(orientation));
+}
+
+uint64_t blood_gtk_scrolled_window_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_scrolled_window_new());
+}
+
+void blood_gtk_scrolled_window_set_child(uint64_t sw, uint64_t child) {
+    if (sw) gtk_scrolled_window_set_child((gpointer)(uintptr_t)sw, (gpointer)(uintptr_t)child);
+}
+
+void blood_gtk_scrolled_window_set_policy(uint64_t sw, int32_t hp, int32_t vp) {
+    if (sw) gtk_scrolled_window_set_policy((gpointer)(uintptr_t)sw, hp, vp);
+}
+
+void blood_gtk_scrolled_window_set_min_height(uint64_t sw, int32_t h) {
+    if (sw) gtk_scrolled_window_set_min_content_height((gpointer)(uintptr_t)sw, h);
+}
+
+uint64_t blood_gtk_stack_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_stack_new());
+}
+
+void blood_gtk_stack_add_named(uint64_t stack, uint64_t child, const uint8_t *ptr, size_t len) {
+    if (!stack || !child) return;
+    BLOOD_CSTR_ENTER(ptr, len, name);
+    gtk_stack_add_named((gpointer)(uintptr_t)stack, (gpointer)(uintptr_t)child, name);
+    BLOOD_CSTR_EXIT(name);
+}
+
+void blood_gtk_stack_set_visible(uint64_t stack, const uint8_t *ptr, size_t len) {
+    if (!stack) return;
+    BLOOD_CSTR_ENTER(ptr, len, name);
+    gtk_stack_set_visible_child_name((gpointer)(uintptr_t)stack, name);
+    BLOOD_CSTR_EXIT(name);
+}
+
+void blood_gtk_stack_set_transition(uint64_t stack, int32_t transition_type) {
+    if (stack) gtk_stack_set_transition_type((gpointer)(uintptr_t)stack, transition_type);
+}
+
+uint64_t blood_gtk_listbox_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_list_box_new());
+}
+
+void blood_gtk_listbox_append(uint64_t lb, uint64_t child) {
+    if (lb && child) gtk_list_box_append((gpointer)(uintptr_t)lb, (gpointer)(uintptr_t)child);
+}
+
+void blood_gtk_listbox_clear(uint64_t lb) {
+    if (!lb) return;
+    gpointer p = (gpointer)(uintptr_t)lb;
+    gpointer child = gtk_widget_get_first_child(p);
+    while (child != NULL) {
+        gpointer next = gtk_widget_get_next_sibling(child);
+        gtk_list_box_remove(p, child);
+        child = next;
+    }
+}
+
+void blood_gtk_listbox_set_selection_mode(uint64_t lb, int32_t mode) {
+    if (lb) gtk_list_box_set_selection_mode((gpointer)(uintptr_t)lb, mode);
+}
+
+void blood_gtk_listbox_select_index(uint64_t lb, int32_t idx) {
+    if (!lb) return;
+    gpointer row = gtk_list_box_get_row_at_index((gpointer)(uintptr_t)lb, idx);
+    if (row) gtk_list_box_select_row((gpointer)(uintptr_t)lb, row);
+}
+
+uint64_t blood_gtk_listbox_connect_selected(uint64_t lb, uint32_t slot) {
+    if (!lb) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)lb, "row-selected",
+        (GCallback)on_listbox_row_selected, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+// CSS & Builder
+void blood_gtk_apply_css(const uint8_t *ptr, size_t len) {
+    if (len == 0) return;
+    gpointer display = gdk_display_get_default();
+    if (!display) return;
+    BLOOD_CSTR_ENTER(ptr, len, css);
+    gpointer prov = gtk_css_provider_new();
+    gtk_css_provider_load_from_string(prov, css);
+    gtk_style_context_add_provider_for_display(display, prov, 600u);
+    g_object_unref(prov);
+    BLOOD_CSTR_EXIT(css);
+}
+
+uint64_t blood_gtk_builder_from_string(const uint8_t *ptr, size_t len) {
+    if (len == 0) return 0;
+    gpointer b = gtk_builder_new_from_string((const char *)ptr, (gssize)len);
+    return b ? (uint64_t)(uintptr_t)b : 0;
+}
+
+uint64_t blood_gtk_builder_get_object(uint64_t builder, const uint8_t *ptr, size_t len) {
+    if (!builder || len == 0) return 0;
+    BLOOD_CSTR_ENTER(ptr, len, name);
+    gpointer obj = gtk_builder_get_object((gpointer)(uintptr_t)builder, name);
+    BLOOD_CSTR_EXIT(name);
+    if (!obj) return 0;
+    return (uint64_t)(uintptr_t)g_object_ref(obj);
+}
+
+// ---- High-Speed Virtualized GtkListView (flat C row arena + recycled widgets) ----
+// Each row in the flat arena is a NUL-terminated UTF-8 string "title\tmeta\tbadge"
+// indexed by `offsets[i]`. Only the ~20-30 visible GtkListItem widgets exist in GTK!
+typedef struct {
+    gpointer string_list;
+    gpointer selection;
+    uint32_t row_count;
+    uint32_t *offsets;
+    uint32_t *lengths;
+    char *arena;
+    size_t arena_len;
+    uint32_t slot;
+} BloodVListState;
+
+static void vlist_state_free(gpointer data) {
+    BloodVListState *st = (BloodVListState *)data;
+    if (!st) return;
+    free(st->offsets);
+    free(st->lengths);
+    free(st->arena);
+    free(st);
+}
+
+static void on_vlist_setup(gpointer factory, gpointer item, gpointer user_data) {
+    (void)factory;
+    (void)user_data;
+    gpointer row = gtk_box_new(0, 12); // HORIZONTAL
+    gtk_widget_set_margin_top(row, 6);
+    gtk_widget_set_margin_bottom(row, 6);
+    gtk_widget_set_margin_start(row, 12);
+    gtk_widget_set_margin_end(row, 12);
+
+    gpointer badge = gtk_label_new("");
+    gtk_widget_add_css_class(badge, "blood-badge");
+    gtk_widget_set_valign(badge, 3); // CENTER
+    gtk_box_append(row, badge);
+
+    gpointer text_col = gtk_box_new(1, 2); // VERTICAL
+    gtk_widget_set_hexpand(text_col, 1);
+    gpointer title = gtk_label_new("");
+    gtk_label_set_xalign(title, 0.0f);
+    gtk_label_set_ellipsize(title, 3); // PANGO_ELLIPSIZE_END
+    gtk_widget_add_css_class(title, "heading");
+    gpointer sub = gtk_label_new("");
+    gtk_label_set_xalign(sub, 0.0f);
+    gtk_label_set_ellipsize(sub, 3);
+    gtk_widget_add_css_class(sub, "dim-label");
+    gtk_widget_add_css_class(sub, "caption");
+    gtk_box_append(text_col, title);
+    gtk_box_append(text_col, sub);
+    gtk_box_append(row, text_col);
+
+    g_object_set_data_full(row, "b_badge", badge, NULL);
+    g_object_set_data_full(row, "b_title", title, NULL);
+    g_object_set_data_full(row, "b_sub", sub, NULL);
+
+    gtk_list_item_set_child(item, row);
+}
+
+static void on_vlist_bind(gpointer factory, gpointer item, gpointer user_data) {
+    (void)factory;
+    BloodVListState *st = (BloodVListState *)user_data;
+    gpointer row = gtk_list_item_get_child(item);
+    if (!st || !row) return;
+    guint pos = gtk_list_item_get_position(item);
+    if (pos >= st->row_count) return;
+
+    const char *base = st->arena + st->offsets[pos];
+    uint32_t total = st->lengths[pos];
+    // Split "badge\t title \t subtitle" without heap allocation
+    char tmp[512];
+    size_t n = total < sizeof(tmp) - 1 ? (size_t)total : sizeof(tmp) - 1;
+    memcpy(tmp, base, n);
+    tmp[n] = '\0';
+
+    char *p1 = strchr(tmp, '\t');
+    const char *s_badge = "";
+    const char *s_title = tmp;
+    const char *s_sub = "";
+    if (p1 != NULL) {
+        *p1 = '\0';
+        s_badge = tmp;
+        s_title = p1 + 1;
+        char *p2 = strchr((char *)s_title, '\t');
+        if (p2 != NULL) {
+            *p2 = '\0';
+            s_sub = p2 + 1;
+        }
+    }
+
+    gpointer badge = g_object_get_data(row, "b_badge");
+    gpointer title = g_object_get_data(row, "b_title");
+    gpointer sub = g_object_get_data(row, "b_sub");
+    if (badge) {
+        gtk_label_set_text(badge, s_badge);
+        gtk_widget_set_visible(badge, s_badge[0] != '\0');
+    }
+    if (title) gtk_label_set_text(title, s_title);
+    if (sub) {
+        gtk_label_set_text(sub, s_sub);
+        gtk_widget_set_visible(sub, s_sub[0] != '\0');
+    }
+}
+
+static void on_vlist_activate(gpointer lv, guint pos, gpointer user_data) {
+    (void)lv;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    blood_gobj_push_event(11u, slot, (int64_t)pos, 0, NULL, 0);
+}
+
+uint64_t blood_gtk_vlist_new(uint32_t slot) {
+    gpointer sl = gtk_string_list_new(NULL);
+    gpointer sel = gtk_single_selection_new(sl);
+    gpointer fac = gtk_signal_list_item_factory_new();
+    BloodVListState *st = (BloodVListState *)calloc(1, sizeof(BloodVListState));
+    st->string_list = sl;
+    st->selection = sel;
+    st->slot = slot;
+
+    g_signal_connect_data(fac, "setup", (GCallback)on_vlist_setup, st, NULL, 0);
+    g_signal_connect_data(fac, "bind", (GCallback)on_vlist_bind, st, NULL, 0);
+
+    gpointer lv = gtk_list_view_new(sel, fac);
+    gtk_list_view_set_single_click_activate(lv, 1);
+    g_object_set_data_full(lv, "blood_vlist_state", st, vlist_state_free);
+    g_signal_connect_data(lv, "activate", (GCallback)on_vlist_activate, (gpointer)(uintptr_t)slot, NULL, 0);
+    return (uint64_t)(uintptr_t)g_object_ref_sink(lv);
+}
+
+// Replace all virtualized rows from a single newline-delimited UTF-8 buffer in Blood.
+// Each line is "BADGE\tTITLE\tSUBTITLE".
+void blood_gtk_vlist_set_rows(uint64_t lv_u64, const uint8_t *bytes, size_t bytes_len) {
+    if (!lv_u64) return;
+    gpointer lv = (gpointer)(uintptr_t)lv_u64;
+    BloodVListState *st = (BloodVListState *)g_object_get_data(lv, "blood_vlist_state");
+    if (!st) return;
+
+    uint32_t old_count = st->row_count;
+    // Count lines
+    uint32_t count = 0;
+    if (bytes != NULL && bytes_len > 0) {
+        count = 1;
+        for (size_t i = 0; i < bytes_len; ++i) {
+            if (bytes[i] == '\n') count++;
+        }
+        if (bytes[bytes_len - 1] == '\n') count--;
+    }
+
+    free(st->offsets);
+    free(st->lengths);
+    free(st->arena);
+    st->offsets = NULL;
+    st->lengths = NULL;
+    st->arena = NULL;
+    st->arena_len = 0;
+    st->row_count = count;
+
+    if (count > 0) {
+        st->offsets = (uint32_t *)malloc((size_t)count * sizeof(uint32_t));
+        st->lengths = (uint32_t *)malloc((size_t)count * sizeof(uint32_t));
+        st->arena = (char *)malloc(bytes_len + 1);
+        memcpy(st->arena, bytes, bytes_len);
+        st->arena[bytes_len] = '\0';
+        st->arena_len = bytes_len;
+
+        uint32_t row = 0;
+        size_t start = 0;
+        for (size_t i = 0; i <= bytes_len && row < count; ++i) {
+            if (i == bytes_len || bytes[i] == '\n') {
+                st->offsets[row] = (uint32_t)start;
+                st->lengths[row] = (uint32_t)(i - start);
+                row++;
+                start = i + 1;
+            }
+        }
+    }
+
+    // Splice GtkStringList to match `count` so GtkListView knows exact item count & recycles rows.
+    const char **ptrs = (const char **)malloc(((size_t)count + 1) * sizeof(const char *));
+    for (uint32_t i = 0; i < count; ++i) {
+        ptrs[i] = "";
+    }
+    ptrs[count] = NULL;
+    gtk_string_list_splice(st->string_list, 0, old_count, ptrs);
+    free(ptrs);
+}
+
+// ---- Real GSK Widget Screenshot Capture ----
+// Renders a live realized GTK4/Adwaita window or widget into a crisp PNG file.
+int32_t blood_gtk_screenshot_widget(uint64_t widget_u64, const uint8_t *path_ptr, size_t path_len) {
+    if (!widget_u64 || path_len == 0) return -1;
+    gpointer widget = (gpointer)(uintptr_t)widget_u64;
+
+    // Pump GLib/GTK main context until mapped and allocated (up to ~1.5s).
+    for (int i = 0; i < 150; ++i) {
+        while (g_main_context_pending(NULL)) {
+            g_main_context_iteration(NULL, 0);
+        }
+        if (gtk_widget_get_mapped(widget) && gtk_widget_get_width(widget) > 0 && gtk_widget_get_height(widget) > 0) {
+            if (i >= 15) break; // let animations/CSS/fonts settle for a few frames
+        }
+        g_usleep(10000UL); // 10ms
+    }
+
+    int w = gtk_widget_get_width(widget);
+    int h = gtk_widget_get_height(widget);
+    if (w <= 0 || h <= 0) return -2;
+
+    gpointer paintable = gtk_widget_paintable_new(widget);
+    if (!paintable) return -3;
+
+    gpointer snapshot = gtk_snapshot_new();
+    gdk_paintable_snapshot(paintable, snapshot, (double)w, (double)h);
+    gpointer node = gtk_snapshot_free_to_node(snapshot);
+    g_object_unref(paintable);
+    if (!node) return -4;
+
+    gpointer native = gtk_widget_get_native(widget);
+    gpointer renderer = native ? gtk_native_get_renderer(native) : NULL;
+    gpointer temp_renderer = NULL;
+    if (!renderer) {
+        temp_renderer = gsk_cairo_renderer_new();
+        gpointer disp = gdk_display_get_default();
+        if (!temp_renderer || !gsk_renderer_realize_for_display(temp_renderer, disp, NULL)) {
+            if (temp_renderer) g_object_unref(temp_renderer);
+            gsk_render_node_unref(node);
+            return -5;
+        }
+        renderer = temp_renderer;
+    }
+
+    gpointer tex = gsk_renderer_render_texture(renderer, node, NULL);
+    gsk_render_node_unref(node);
+    if (temp_renderer) {
+        gsk_renderer_unrealize(temp_renderer);
+        g_object_unref(temp_renderer);
+    }
+    if (!tex) return -6;
+
+    BLOOD_CSTR_ENTER(path_ptr, path_len, path_cstr);
+    gboolean ok = gdk_texture_save_to_png(tex, path_cstr);
+    BLOOD_CSTR_EXIT(path_cstr);
+    g_object_unref(tex);
+    return ok ? 0 : -7;
+}

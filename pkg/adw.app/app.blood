@@ -1,0 +1,342 @@
+/// Top-level Elm/TEA application runtime (`RunConfig`, `adw.app.run`, and headless `TestRunner`).
+namespace adw.app
+
+/// Window and runtime configuration for `adw.app.run` and `adw.app.TestRunner.open`.
+pub struct RunConfig {
+    app_id: str = "org.bloodlang.App"
+    title: str = "Blood App"
+    width: i32 = 800i32
+    height: i32 = 600i32
+    resizable: bool = true
+    color_scheme: adw.ColorScheme = .Default
+    css: str = ""
+    screenshot_path: Option<str> = .None
+}
+
+priv struct PendingTimer<Msg> {
+    source_id: u32
+    msg: Msg
+}
+
+/// Interactive or headless TEA session driving `Reconciler`, `Decl<Msg>`, `Cmds<Msg>`, timers, and alerts.
+/// Shared by both `adw.app.run` (live GTK4/Libadwaita) and headless `blood test` suites.
+pub struct TestRunner<S, Msg: Discard> {
+    state: S
+    running: bool = true
+    priv closed: bool = false
+    priv app_handle: u64 = 0u64
+    priv win_handle: u64 = 0u64
+    priv toast_overlay: u64 = 0u64
+    priv reconciler: Reconciler
+    priv decl: Decl<Msg>
+    priv cmds: Cmds<Msg>
+    priv ev_buf: Vec<gobject.RawEvent>
+    priv text_buf: Vec<u8>
+    priv next_timer_slot: u32 = TIMER_SLOT_BASE
+    priv next_alert_slot: u32 = ALERT_SLOT_BASE
+    priv pending_timers: Map<u32, PendingTimer<Msg>> = Map.new<u32, PendingTimer<Msg>>()
+    priv pending_alerts: Map<u32, Msg> = Map.new<u32, Msg>()
+}
+
+/// Open a new application session against the active `Backend` (`LiveBackend` or `TestBackend`).
+pub fn TestRunner.open<S, Msg: std.Storable + std.Clone>(
+    config: RunConfig,
+    move state: S,
+) -> TestRunner<S, Msg> needs { Backend } fails { gobject.GError } {
+    let app_handle = Backend.init_app(config.app_id)?
+    Backend.set_color_scheme(config.color_scheme)
+    if !config.css.is_empty() {
+        Backend.apply_css(config.css)
+    }
+    let (win_handle, toast_overlay) = Backend.create_window(
+        app_handle,
+        config.title,
+        config.width,
+        config.height,
+        config.resizable,
+        WINDOW_CLOSE_SLOT,
+    )?
+
+    let ev_buf: Vec<gobject.RawEvent> = Vec.with_capacity<gobject.RawEvent>(256u64)
+    for _ in 0..256u64 {
+        ev_buf.push(gobject.RawEvent {})
+    }
+    let text_buf: Vec<u8> = Vec.with_capacity<u8>(16384u64)
+    for _ in 0..16384u64 {
+        text_buf.push(0u8)
+    }
+
+    TestRunner<S, Msg> {
+        state,
+        running: true,
+        closed: false,
+        app_handle,
+        win_handle,
+        toast_overlay,
+        reconciler: Reconciler.new(),
+        decl: Decl.new<Msg>(),
+        cmds: Cmds.new<Msg>(),
+        ev_buf,
+        text_buf,
+    }
+}
+
+/// Returns true while the session window is still open and running.
+pub fn TestRunner.is_running<S, Msg>(r: TestRunner<S, Msg>) -> bool {
+    r.running
+}
+
+/// Execute `draw(state, mut view)` and commit minimal widget diffs to `Backend`.
+pub fn TestRunner.render<S, Msg: std.Storable>(
+    mut r: TestRunner<S, Msg>,
+    draw: (S, mut View<Msg>) -> (),
+) -> ReconcileStats needs { Backend } fails { gobject.GError } {
+    let decl = std.mem.replace(mut r.decl, Decl.empty<Msg>())
+    decl.clear_frame()
+    let view = View.begin<Msg>(move decl)
+    draw(r.state, mut view)
+    let populated = view.finish()
+    let stats = r.reconciler.commit(mut populated, r.win_handle, r.toast_overlay)?
+    r.decl = move populated
+    stats
+}
+
+/// Dispatch one `Msg` through `on` and execute all resulting `Cmds<Msg>` (including chained `send`).
+pub fn TestRunner.dispatch<S, Msg: std.Storable>(
+    mut r: TestRunner<S, Msg>,
+    move msg: Msg,
+    on: (mut S, move Msg, mut Cmds<Msg>) -> (),
+) needs { Backend } {
+    let queue: Vec<Msg> = []
+    queue.push(move msg)
+
+    let guard: u64 = 0u64
+    while !queue.is_empty() && guard < 1024u64 {
+        guard += 1u64
+        let batch: Vec<Msg> = []
+        std.mem.swap(mut batch, mut queue)
+
+        for cur in move batch {
+            r.cmds.clear()
+            on(mut r.state, move cur, mut r.cmds)
+
+            let emitted = r.cmds.take_all()
+            for cmd in move emitted {
+                match move cmd {
+                    .Send { msg: next_msg } => {
+                        queue.push(move next_msg)
+                    }
+                    .After { delay_ms, msg: delayed_msg } => {
+                        let slot = r.next_timer_slot
+                        r.next_timer_slot += 1u32
+                        let src_id = Backend.timeout_once(delay_ms, slot, 0i64)
+                        r.pending_timers.insert(slot, PendingTimer<Msg> {
+                            source_id: src_id,
+                            msg: delayed_msg,
+                        })
+                    }
+                    .Toast { title, timeout_sec } => {
+                        Backend.show_toast(r.toast_overlay, title, timeout_sec)
+                    }
+                    .Alert { heading, body, cancel_label, confirm_label, appearance, on_confirm } => {
+                        let slot = r.next_alert_slot
+                        r.next_alert_slot += 1u32
+                        r.pending_alerts.insert(slot, move on_confirm)
+                        Backend.present_alert(
+                            r.win_handle,
+                            heading,
+                            body,
+                            cancel_label,
+                            confirm_label,
+                            appearance,
+                            slot,
+                        )
+                    }
+                    .SetColorScheme { scheme } => {
+                        Backend.set_color_scheme(scheme)
+                    }
+                    .Quit => {
+                        r.running = false
+                        Backend.window_close(r.win_handle)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Probe `draw` inline to resolve payload events (`Toggle`, `Text`, `Value`, `Activate`, `Select`).
+priv fn TestRunner.probe_payload_event<S, Msg: std.Storable>(
+    mut r: TestRunner<S, Msg>,
+    ev: gobject.RawEvent,
+    text: str,
+    draw: (S, mut View<Msg>) -> (),
+) -> Option<Msg> {
+    let decl = std.mem.replace(mut r.decl, Decl.empty<Msg>())
+    decl.begin_probe(ev, text)
+    let view = View.begin<Msg>(move decl)
+    draw(r.state, mut view)
+    let finished = view.finish()
+    let resolved = finished.end_probe()
+    r.decl = move finished
+    resolved
+}
+
+/// Poll `Backend` for events (`may_block` for live loop, `false` for headless `pump`) and dispatch them.
+priv fn TestRunner.poll_and_process<S, Msg: std.Storable + std.Clone>(
+    mut r: TestRunner<S, Msg>,
+    may_block: bool,
+    draw: (S, mut View<Msg>) -> (),
+    on: (mut S, move Msg, mut Cmds<Msg>) -> (),
+) -> u64 needs { Backend } {
+    let text_written: u64 = 0u64
+    let count = Backend.poll_events(may_block, mut r.ev_buf, mut r.text_buf, mut text_written)
+    if count == 0u64 {
+        return 0u64
+    }
+
+    let handled: u64 = 0u64
+    let i: u64 = 0u64
+    while i < count {
+        let ev = r.ev_buf[i]
+        i += 1u64
+
+        if ev.kind == gobject.EV_CLOSE_REQUEST && ev.slot == WINDOW_CLOSE_SLOT {
+            r.running = false
+            handled += 1u64
+            continue
+        }
+
+        if ev.kind == gobject.EV_TIMEOUT && ev.slot >= TIMER_SLOT_BASE && ev.slot < ALERT_SLOT_BASE {
+            if r.pending_timers.remove(ev.slot) is .Some(pt) {
+                let PendingTimer { source_id: _, msg } = pt
+                r.dispatch(move msg, on)
+                handled += 1u64
+            }
+            continue
+        }
+
+        if ev.kind == gobject.EV_RESPONSE && ev.slot >= ALERT_SLOT_BASE {
+            if r.pending_alerts.remove(ev.slot) is .Some(confirm_msg) {
+                let text_slice = r.text_buf.view_of()[0u64..text_written]
+                let resp = gobject.event_text(ev, text_slice)
+                if resp == "confirm" {
+                    r.dispatch(move confirm_msg, on)
+                    handled += 1u64
+                }
+            }
+            continue
+        }
+
+        if ev.kind == gobject.EV_CLICKED || ev.kind == gobject.EV_BANNER_CLICKED {
+            if resolve_click_event<Msg>(r.decl, ev) is .Some(msg) {
+                r.dispatch(move msg, on)
+                handled += 1u64
+            }
+            continue
+        }
+
+        let txt = if ev.text_len > 0u32 {
+            let text_slice = r.text_buf.view_of()[0u64..text_written]
+            gobject.event_text(ev, text_slice)
+        } else {
+            ""
+        }
+        if r.probe_payload_event(ev, txt, draw) is .Some(msg) {
+            r.dispatch(move msg, on)
+            handled += 1u64
+        }
+    }
+
+    handled
+}
+
+/// Drain all queued events from `Backend`, run `on` + `Cmds`, and re-render if any events ran.
+/// Returns the number of events processed.
+pub fn TestRunner.pump<S, Msg: std.Storable + std.Clone>(
+    mut r: TestRunner<S, Msg>,
+    draw: (S, mut View<Msg>) -> (),
+    on: (mut S, move Msg, mut Cmds<Msg>) -> (),
+) -> u64 needs { Backend } fails { gobject.GError } {
+    let handled = r.poll_and_process(false, draw, on)
+    if handled > 0u64 && r.running {
+        let _ = r.render(draw)?
+    }
+    handled
+}
+
+/// Dispatch a `Msg` directly and immediately re-render, returning the `ReconcileStats`.
+pub fn TestRunner.send<S, Msg: std.Storable>(
+    mut r: TestRunner<S, Msg>,
+    move msg: Msg,
+    draw: (S, mut View<Msg>) -> (),
+    on: (mut S, move Msg, mut Cmds<Msg>) -> (),
+) -> ReconcileStats needs { Backend } fails { gobject.GError } {
+    r.dispatch(move msg, on)
+    if r.running {
+        return r.render(draw)?
+    }
+    ReconcileStats {}
+}
+
+/// Cleanly cancel pending timers, destroy every live widget, close the window, and release the app.
+pub fn TestRunner.close<S, Msg>(mut r: TestRunner<S, Msg>) needs { Backend } {
+    if r.closed {
+        return
+    }
+    r.closed = true
+    r.running = false
+
+    let timer_entries = r.pending_timers.into_entries()
+    for pair in move timer_entries {
+        let (_, pt) = pair
+        Backend.source_remove(pt.source_id)
+    }
+    r.pending_timers = Map.new<u32, PendingTimer<Msg>>()
+    r.pending_alerts.clear()
+
+    r.reconciler.close(r.toast_overlay)
+    r.decl.clear_frame()
+    r.decl.memo_prev.clear()
+    r.decl.key_to_slot.clear()
+    r.decl.slot_msgs.clear()
+    r.decl.slot_free.clear()
+    Backend.destroy_window(r.win_handle, r.toast_overlay)
+    Backend.release_app(r.app_handle)
+    r.win_handle = 0u64
+    r.toast_overlay = 0u64
+    r.app_handle = 0u64
+}
+
+/// Run a declarative Elm/TEA GTK4 + Libadwaita application until closed (or after
+/// saving a crisp PNG when `config.screenshot_path` is `.Some(path)`).
+pub fn run<S, Msg: std.Storable + std.Clone>(
+    config: RunConfig,
+    move state: S,
+    draw: (S, mut View<Msg>) -> (),
+    on: (mut S, move Msg, mut Cmds<Msg>) -> (),
+) -> u8 needs { Backend } fails { gobject.GError } {
+    let shot_path = config.screenshot_path.clone()
+    let session = TestRunner.open<S, Msg>(config, move state)?
+    defer session.close()
+
+    let _ = session.render(draw)?
+    Backend.window_present(session.win_handle)
+
+    if shot_path is .Some(path) {
+        Backend.screenshot_widget(session.win_handle, path)?
+        return 0u8
+    }
+
+    while session.running {
+        let handled = session.poll_and_process(true, draw, on)
+        if !session.running {
+            break
+        }
+        if handled > 0u64 {
+            let _ = session.render(draw)?
+        }
+    }
+
+    0u8
+}

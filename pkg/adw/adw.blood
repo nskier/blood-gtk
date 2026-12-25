@@ -1,0 +1,207 @@
+/// Safe, zero-`std.Unsafe` Libadwaita 1.x bindings (`pkg/adw`).
+namespace adw
+
+/// System or forced light/dark color scheme (`AdwColorScheme`).
+@derive(Copy, Eq, Hash, Show)
+pub enum ColorScheme {
+    Default
+    ForceLight
+    PreferLight
+    PreferDark
+    ForceDark
+}
+
+pub fn ColorScheme.raw(c: ColorScheme) -> i32 {
+    match c {
+        .Default => 0i32
+        .ForceLight => 1i32
+        .PreferLight => 2i32
+        .PreferDark => 3i32
+        .ForceDark => 4i32
+    }
+}
+
+/// Top/bottom bar chrome style (`AdwToolbarStyle`).
+@derive(Copy, Eq, Hash, Show)
+pub enum ToolbarStyle {
+    Flat
+    Raised
+    RaisedBorder
+}
+
+pub fn ToolbarStyle.raw(s: ToolbarStyle) -> i32 {
+    match s {
+        .Flat => 0i32
+        .Raised => 1i32
+        .RaisedBorder => 2i32
+    }
+}
+
+/// AlertDialog button appearance (`AdwResponseAppearance`).
+@derive(Copy, Eq, Hash, Show)
+pub enum ResponseAppearance {
+    Default
+    Suggested
+    Destructive
+}
+
+pub fn ResponseAppearance.raw(a: ResponseAppearance) -> i32 {
+    match a {
+        .Default => 0i32
+        .Suggested => 1i32
+        .Destructive => 2i32
+    }
+}
+
+/// `G_APPLICATION_DEFAULT_FLAGS` vs `G_APPLICATION_NON_UNIQUE`.
+pub const APP_DEFAULT_FLAGS: i32 = 0i32
+pub const APP_NON_UNIQUE: i32 = 32i32
+
+/// Phantom marker types for compile-time typed `gobject.Owned<T>` Libadwaita widgets.
+@derive(Copy, Eq) pub struct Application {}
+@derive(Copy, Eq) pub struct ApplicationWindow {}
+@derive(Copy, Eq) pub struct ToolbarView {}
+@derive(Copy, Eq) pub struct HeaderBar {}
+@derive(Copy, Eq) pub struct WindowTitle {}
+@derive(Copy, Eq) pub struct Clamp {}
+@derive(Copy, Eq) pub struct ToastOverlay {}
+@derive(Copy, Eq) pub struct PreferencesPage {}
+@derive(Copy, Eq) pub struct PreferencesGroup {}
+@derive(Copy, Eq) pub struct ActionRow {}
+@derive(Copy, Eq) pub struct SwitchRow {}
+@derive(Copy, Eq) pub struct EntryRow {}
+@derive(Copy, Eq) pub struct StatusPage {}
+@derive(Copy, Eq) pub struct NavigationSplitView {}
+@derive(Copy, Eq) pub struct NavigationPage {}
+@derive(Copy, Eq) pub struct Banner {}
+
+/// Low-level C ABI for Libadwaita widgets, breakpoints, toasts, and style manager.
+pub extern service AdwSys {
+    fn init() = "blood_adw_init"
+    fn app_new(app_id: [u8], flags: i32) -> u64 = "blood_adw_app_new"
+    fn app_release(app: u64) = "blood_adw_app_release"
+    fn app_window_new(app: u64) -> u64 = "blood_adw_app_window_new"
+    fn app_window_set_content(win: u64, content: u64) = "blood_adw_app_window_set_content"
+    fn app_window_add_bool_breakpoint(
+        win: u64,
+        cond: [u8],
+        target: u64,
+        prop: [u8],
+        val: i32,
+    ) = "blood_adw_app_window_add_bool_breakpoint"
+
+    fn set_color_scheme(scheme: i32) = "blood_adw_set_color_scheme"
+    fn get_dark() -> i32 = "blood_adw_get_dark"
+
+    fn toolbar_view_new() -> u64 = "blood_adw_toolbar_view_new"
+    fn toolbar_view_add_top_bar(tv: u64, bar: u64) = "blood_adw_toolbar_view_add_top_bar"
+    fn toolbar_view_add_bottom_bar(tv: u64, bar: u64) = "blood_adw_toolbar_view_add_bottom_bar"
+    fn toolbar_view_set_content(tv: u64, content: u64) = "blood_adw_toolbar_view_set_content"
+    fn toolbar_view_set_top_style(tv: u64, style: i32) = "blood_adw_toolbar_view_set_top_style"
+
+    fn header_bar_new() -> u64 = "blood_adw_header_bar_new"
+    fn header_bar_pack_start(hb: u64, child: u64) = "blood_adw_header_bar_pack_start"
+    fn header_bar_pack_end(hb: u64, child: u64) = "blood_adw_header_bar_pack_end"
+    fn header_bar_set_title_widget(hb: u64, w: u64) = "blood_adw_header_bar_set_title_widget"
+    fn header_bar_set_title_buttons(hb: u64, start: i32, end: i32) = "blood_adw_header_bar_set_title_buttons"
+
+    fn window_title_new(title: [u8], subtitle: [u8]) -> u64 = "blood_adw_window_title_new"
+    fn window_title_set(wt: u64, title: [u8], subtitle: [u8]) = "blood_adw_window_title_set"
+
+    fn clamp_new() -> u64 = "blood_adw_clamp_new"
+    fn clamp_set_child(clamp: u64, child: u64) = "blood_adw_clamp_set_child"
+    fn clamp_set_max_size(clamp: u64, max_size: i32) = "blood_adw_clamp_set_max_size"
+
+    fn toast_overlay_new() -> u64 = "blood_adw_toast_overlay_new"
+    fn toast_overlay_set_child(to: u64, child: u64) = "blood_adw_toast_overlay_set_child"
+    fn toast_overlay_show(to: u64, title: [u8], timeout_sec: u32) = "blood_adw_toast_overlay_show"
+
+    fn prefs_page_new() -> u64 = "blood_adw_prefs_page_new"
+    fn prefs_page_add(page: u64, group: u64) = "blood_adw_prefs_page_add"
+    fn prefs_group_new() -> u64 = "blood_adw_prefs_group_new"
+    fn prefs_group_set_title(g: u64, title: [u8]) = "blood_adw_prefs_group_set_title"
+    fn prefs_group_set_desc(g: u64, desc: [u8]) = "blood_adw_prefs_group_set_desc"
+    fn prefs_group_add(g: u64, row: u64) = "blood_adw_prefs_group_add"
+    fn prefs_group_remove(g: u64, row: u64) = "blood_adw_prefs_group_remove"
+    fn prefs_row_set_title(row: u64, title: [u8]) = "blood_adw_prefs_row_set_title"
+
+    fn action_row_new() -> u64 = "blood_adw_action_row_new"
+    fn action_row_set_subtitle(row: u64, subtitle: [u8]) = "blood_adw_action_row_set_subtitle"
+    fn action_row_add_prefix(row: u64, child: u64) = "blood_adw_action_row_add_prefix"
+    fn action_row_add_suffix(row: u64, child: u64) = "blood_adw_action_row_add_suffix"
+    fn action_row_set_activatable(row: u64, widget: u64) = "blood_adw_action_row_set_activatable"
+    fn action_row_connect_activated(row: u64, slot: u32) -> u64 = "blood_adw_action_row_connect_activated"
+
+    fn switch_row_new() -> u64 = "blood_adw_switch_row_new"
+    fn switch_row_set_active(row: u64, active: i32) = "blood_adw_switch_row_set_active"
+    fn switch_row_connect_active(row: u64, slot: u32) -> u64 = "blood_adw_switch_row_connect_active"
+
+    fn entry_row_new() -> u64 = "blood_adw_entry_row_new"
+    fn entry_row_set_text(row: u64, text: [u8]) = "blood_adw_entry_row_set_text"
+    fn entry_row_set_show_apply(row: u64, show: i32) = "blood_adw_entry_row_set_show_apply"
+    fn entry_row_connect_changed(row: u64, slot: u32) -> u64 = "blood_adw_entry_row_connect_changed"
+
+    fn status_page_new() -> u64 = "blood_adw_status_page_new"
+    fn status_page_set_title(sp: u64, title: [u8]) = "blood_adw_status_page_set_title"
+    fn status_page_set_desc(sp: u64, desc: [u8]) = "blood_adw_status_page_set_desc"
+    fn status_page_set_icon(sp: u64, icon: [u8]) = "blood_adw_status_page_set_icon"
+    fn status_page_set_child(sp: u64, child: u64) = "blood_adw_status_page_set_child"
+
+    fn split_view_new() -> u64 = "blood_adw_split_view_new"
+    fn split_view_set_sidebar(sv: u64, page: u64) = "blood_adw_split_view_set_sidebar"
+    fn split_view_set_content(sv: u64, page: u64) = "blood_adw_split_view_set_content"
+    fn split_view_set_collapsed(sv: u64, collapsed: i32) = "blood_adw_split_view_set_collapsed"
+    fn split_view_set_show_content(sv: u64, show: i32) = "blood_adw_split_view_set_show_content"
+    fn split_view_set_sidebar_bounds(sv: u64, min_w: f64, max_w: f64) = "blood_adw_split_view_set_sidebar_bounds"
+    fn nav_page_new(child: u64, title: [u8]) -> u64 = "blood_adw_nav_page_new"
+    fn nav_page_set_title(page: u64, title: [u8]) = "blood_adw_nav_page_set_title"
+
+    fn banner_new(title: [u8]) -> u64 = "blood_adw_banner_new"
+    fn banner_set_title(b: u64, title: [u8]) = "blood_adw_banner_set_title"
+    fn banner_set_button_label(b: u64, label: [u8]) = "blood_adw_banner_set_button_label"
+    fn banner_set_revealed(b: u64, rev: i32) = "blood_adw_banner_set_revealed"
+    fn banner_connect_clicked(b: u64, slot: u32) -> u64 = "blood_adw_banner_connect_clicked"
+
+    fn present_alert(
+        parent_win: u64,
+        heading: [u8],
+        body: [u8],
+        cancel_label: [u8],
+        confirm_label: [u8],
+        appearance: i32,
+        slot: u32,
+    ) = "blood_adw_present_alert"
+}
+
+/// Safe typed constructors returning leak-checked `gobject.Owned<T>`.
+pub fn app_new(app_id: str, flags: i32) -> gobject.Owned<Application> needs { AdwSys } fails { gobject.GError } {
+    gobject.adopt_full<Application>(AdwSys.app_new(app_id, flags), "AdwApplication")?
+}
+
+pub fn app_window_new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { AdwSys } fails { gobject.GError } {
+    gobject.adopt_full<ApplicationWindow>(AdwSys.app_window_new(app.raw()), "AdwApplicationWindow")?
+}
+
+pub fn toolbar_view_new() -> gobject.Owned<ToolbarView> needs { AdwSys } fails { gobject.GError } {
+    gobject.adopt_full<ToolbarView>(AdwSys.toolbar_view_new(), "AdwToolbarView")?
+}
+
+pub fn header_bar_new() -> gobject.Owned<HeaderBar> needs { AdwSys } fails { gobject.GError } {
+    gobject.adopt_full<HeaderBar>(AdwSys.header_bar_new(), "AdwHeaderBar")?
+}
+
+pub fn window_title_new(title: str, subtitle: str) -> gobject.Owned<WindowTitle> needs { AdwSys } fails { gobject.GError } {
+    gobject.adopt_full<WindowTitle>(AdwSys.window_title_new(title, subtitle), "AdwWindowTitle")?
+}
+
+pub fn clamp_new() -> gobject.Owned<Clamp> needs { AdwSys } fails { gobject.GError } {
+    gobject.adopt_full<Clamp>(AdwSys.clamp_new(), "AdwClamp")?
+}
+
+pub fn toast_overlay_new() -> gobject.Owned<ToastOverlay> needs { AdwSys } fails { gobject.GError } {
+    gobject.adopt_full<ToastOverlay>(AdwSys.toast_overlay_new(), "AdwToastOverlay")?
+}
+
+pub fn set_color_scheme(scheme: ColorScheme) needs { AdwSys } {
+    AdwSys.set_color_scheme(scheme.raw())
+}

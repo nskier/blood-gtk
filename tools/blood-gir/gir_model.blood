@@ -1,0 +1,291 @@
+/// GObject Introspection (`.gir`) data model and streaming parser.
+/// Extracts namespace metadata, `<enumeration>` + `<member>` definitions, and
+/// `<class>` declarations with parent chains and constructor/method counts.
+namespace blood_gir
+
+/// A single `<member>` inside a GIR `<enumeration>`.
+@derive(Eq, Show)
+pub struct GirEnumMember {
+    name: str
+    value: i64
+    c_identifier: str
+}
+
+/// A GIR `<enumeration>` definition.
+@derive(Eq, Show)
+pub struct GirEnum {
+    name: str
+    c_type: str
+    members: Vec<GirEnumMember>
+}
+
+/// A GIR `<class>` definition with inheritance and API surface metadata.
+@derive(Eq, Show)
+pub struct GirClass {
+    name: str
+    parent: str
+    c_type: str
+    c_symbol_prefix: str
+    constructor_count: u64 = 0u64
+    method_count: u64 = 0u64
+}
+
+/// Parsed top-level `<namespace>` from a `.gir` repository file.
+@derive(Eq, Show)
+pub struct GirNamespace {
+    name: str = ""
+    version: str = ""
+    shared_library: str = ""
+    c_identifier_prefix: str = ""
+    c_symbol_prefix: str = ""
+    enums: Vec<GirEnum> = []
+    classes: Vec<GirClass> = []
+    total_constructors: u64 = 0u64
+    total_methods: u64 = 0u64
+}
+
+/// Curated allowlist specifying which enums and classes to emit.
+@derive(Eq, Show)
+pub struct GirAllowlist {
+    gtk_enums: Vec<str> = []
+    adw_enums: Vec<str> = []
+    gtk_classes: Vec<str> = []
+    adw_classes: Vec<str> = []
+}
+
+/// Look up an enum index by GIR name (e.g. `"Justification"`).
+pub fn GirNamespace.find_enum(ns: GirNamespace, name: str) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < ns.enums.len() {
+        if ns.enums[i].name == name {
+            return .Some(i)
+        }
+        i = i + 1u64
+    }
+    .None
+}
+
+/// Look up a class index by GIR name (e.g. `"Button"`, `"ActionRow"`).
+pub fn GirNamespace.find_class(ns: GirNamespace, name: str) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < ns.classes.len() {
+        if ns.classes[i].name == name {
+            return .Some(i)
+        }
+        i = i + 1u64
+    }
+    .None
+}
+
+priv fn parse_i64_or_zero(raw: str) -> i64 {
+    try { std.num.parse_i64(raw)? } catch { std.Malformed { .. } | std.Overflow { .. } => 0i64 }
+}
+
+/// Stream-parse a `.gir` file buffer into a `GirNamespace`.
+pub fn parse_gir(data: [u8]) -> GirNamespace {
+    let ns = GirNamespace {}
+    let scanner = XmlScanner.new(data)
+
+    // XML element depth:
+    //   0: <repository>
+    //   1: <namespace>
+    //   2: direct children of <namespace> (<enumeration>, <class>, <record>, ...)
+    //   3: direct children of <enumeration> (<member>) or <class> (<constructor>, <method>)
+    let depth: u64 = 0u64
+    let in_namespace = false
+    let active_enum: Option<GirEnum> = .None
+    let active_class: Option<GirClass> = .None
+
+    while true {
+        let ev = scanner.next(data)
+        match ev {
+            .Eof => break
+            .Start { name, attrs } => {
+                if depth == 1u64 && !in_namespace && span_eq(data, name, "namespace") {
+                    in_namespace = true
+                    ns.name = find_attr_str(data, attrs, "name")
+                    ns.version = find_attr_str(data, attrs, "version")
+                    ns.shared_library = find_attr_str(data, attrs, "shared-library")
+                    ns.c_identifier_prefix = find_attr_str(data, attrs, "c:identifier-prefixes")
+                    ns.c_symbol_prefix = find_attr_str(data, attrs, "c:symbol-prefixes")
+                } else if in_namespace && depth == 2u64 {
+                    if span_eq(data, name, "enumeration") {
+                        active_enum = .Some(GirEnum {
+                            name: find_attr_str(data, attrs, "name"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                            members: [],
+                        })
+                    } else if span_eq(data, name, "class") {
+                        active_class = .Some(GirClass {
+                            name: find_attr_str(data, attrs, "name"),
+                            parent: find_attr_str(data, attrs, "parent"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                            c_symbol_prefix: find_attr_str(data, attrs, "c:symbol-prefix"),
+                        })
+                    }
+                } else if in_namespace && depth == 3u64 {
+                    if active_enum is .Some(_) && span_eq(data, name, "member") {
+                        let m_name = find_attr_str(data, attrs, "name")
+                        let m_val = parse_i64_or_zero(find_attr_str(data, attrs, "value"))
+                        let m_cid = find_attr_str(data, attrs, "c:identifier")
+                        if std.mem.take(mut active_enum) is .Some(e) {
+                            let cur = e
+                            cur.members.push(GirEnumMember {
+                                name: move m_name,
+                                value: m_val,
+                                c_identifier: move m_cid,
+                            })
+                            active_enum = .Some(move cur)
+                        }
+                    } else if active_class is .Some(_) {
+                        if span_eq(data, name, "constructor") {
+                            ns.total_constructors = ns.total_constructors + 1u64
+                            if std.mem.take(mut active_class) is .Some(c) {
+                                let cur = c
+                                cur.constructor_count = cur.constructor_count + 1u64
+                                active_class = .Some(move cur)
+                            }
+                        } else if span_eq(data, name, "method") {
+                            ns.total_methods = ns.total_methods + 1u64
+                            if std.mem.take(mut active_class) is .Some(c) {
+                                let cur = c
+                                cur.method_count = cur.method_count + 1u64
+                                active_class = .Some(move cur)
+                            }
+                        }
+                    }
+                }
+                depth = depth + 1u64
+            }
+            .Empty { name, attrs } => {
+                if in_namespace && depth == 2u64 {
+                    if span_eq(data, name, "enumeration") {
+                        ns.enums.push(GirEnum {
+                            name: find_attr_str(data, attrs, "name"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                            members: [],
+                        })
+                    } else if span_eq(data, name, "class") {
+                        ns.classes.push(GirClass {
+                            name: find_attr_str(data, attrs, "name"),
+                            parent: find_attr_str(data, attrs, "parent"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                            c_symbol_prefix: find_attr_str(data, attrs, "c:symbol-prefix"),
+                        })
+                    }
+                } else if in_namespace && depth == 3u64 {
+                    if active_enum is .Some(_) && span_eq(data, name, "member") {
+                        let m_name = find_attr_str(data, attrs, "name")
+                        let m_val = parse_i64_or_zero(find_attr_str(data, attrs, "value"))
+                        let m_cid = find_attr_str(data, attrs, "c:identifier")
+                        if std.mem.take(mut active_enum) is .Some(e) {
+                            let cur = e
+                            cur.members.push(GirEnumMember {
+                                name: move m_name,
+                                value: m_val,
+                                c_identifier: move m_cid,
+                            })
+                            active_enum = .Some(move cur)
+                        }
+                    } else if active_class is .Some(_) {
+                        if span_eq(data, name, "constructor") {
+                            ns.total_constructors = ns.total_constructors + 1u64
+                            if std.mem.take(mut active_class) is .Some(c) {
+                                let cur = c
+                                cur.constructor_count = cur.constructor_count + 1u64
+                                active_class = .Some(move cur)
+                            }
+                        } else if span_eq(data, name, "method") {
+                            ns.total_methods = ns.total_methods + 1u64
+                            if std.mem.take(mut active_class) is .Some(c) {
+                                let cur = c
+                                cur.method_count = cur.method_count + 1u64
+                                active_class = .Some(move cur)
+                            }
+                        }
+                    }
+                }
+            }
+            .End { name } => {
+                let _ = name
+                if depth > 0u64 {
+                    depth = depth - 1u64
+                }
+                if depth == 2u64 {
+                    if std.mem.take(mut active_enum) is .Some(e) {
+                        ns.enums.push(move e)
+                    }
+                    if std.mem.take(mut active_class) is .Some(c) {
+                        ns.classes.push(move c)
+                    }
+                } else if depth == 1u64 {
+                    in_namespace = false
+                }
+            }
+        }
+    }
+
+    // Flush any unclosed top-level entry gracefully.
+    if std.mem.take(mut active_enum) is .Some(e) {
+        ns.enums.push(move e)
+    }
+    if std.mem.take(mut active_class) is .Some(c) {
+        ns.classes.push(move c)
+    }
+    ns
+}
+
+/// Parse `allowlist.txt` entries of the form:
+///   `gtk.enum Name`
+///   `adw.enum Name`
+///   `gtk.class Name`
+///   `adw.class Name`
+pub fn parse_allowlist(text: str) -> GirAllowlist {
+    let al = GirAllowlist {}
+    let lines = text.lines()
+    for line in lines {
+        let trimmed = line.trim()
+        if trimmed.is_empty() || trimmed.starts_with("#") {
+            continue
+        }
+        // Split on first ASCII space or tab.
+        let sep_opt = find_space(trimmed)
+        let .Some(sep) = sep_opt else { continue }
+        let kind = trimmed[0..sep].trim()
+        let name = trimmed[sep..trimmed.len()].trim()
+        if name.is_empty() {
+            continue
+        }
+        if kind == "gtk.enum" {
+            if !al.gtk_enums.contains(name) {
+                al.gtk_enums.push(move name)
+            }
+        } else if kind == "adw.enum" {
+            if !al.adw_enums.contains(name) {
+                al.adw_enums.push(move name)
+            }
+        } else if kind == "gtk.class" {
+            if !al.gtk_classes.contains(name) {
+                al.gtk_classes.push(move name)
+            }
+        } else if kind == "adw.class" {
+            if !al.adw_classes.contains(name) {
+                al.adw_classes.push(move name)
+            }
+        }
+    }
+    al
+}
+
+priv fn find_space(s: str) -> Option<u64> {
+    let i: u64 = 0u64
+    let n = s.len()
+    while i < n {
+        let b = s.byte(i)
+        if b == 32u8 || b == 9u8 {
+            return .Some(i)
+        }
+        i = i + 1u64
+    }
+    .None
+}

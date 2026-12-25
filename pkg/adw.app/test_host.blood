@@ -1,0 +1,1170 @@
+/// Pure-Blood headless in-memory `TestBackend` + `TestControl` service.
+/// Requires ZERO Wayland/X11/GTK display server and zero `std.Unsafe`.
+/// Records full widget state, parent-child hierarchy, toasts, alerts, timers, breakpoints,
+/// color scheme, CSS, and exact mutation/lifecycle counters for deterministic headless tests.
+namespace adw.app
+
+/// Snapshot of a single simulated widget inside `TestBackend`.
+@derive(Eq, Show)
+pub struct TestWidget {
+    handle: u64 = 0u64
+    kind: NodeKind = .Label
+    key: str = ""
+    slot: u32 = 0u32
+    alive: bool = true
+
+    // Auxiliary handles for composite widgets (ToolbarView, SplitView, ActionRow, InfoRow)
+    aux1: u64 = 0u64
+    aux2: u64 = 0u64
+    aux3: u64 = 0u64
+    aux4: u64 = 0u64
+
+    // Child lists
+    children: Vec<u64> = []
+    header_start: Vec<u64> = []
+    header_end: Vec<u64> = []
+    sidebar_children: Vec<u64> = []
+    content_children: Vec<u64> = []
+
+    // Properties
+    text: str = ""
+    title: str = ""
+    subtitle: str = ""
+    desc: str = ""
+    icon: str = ""
+    placeholder: str = ""
+    button_label: str = ""
+    sidebar_title: str = ""
+    content_title: str = ""
+    value_badge: str = ""
+    active: bool = false
+    revealed: bool = false
+    value: f64 = 0.0
+    fraction: f64 = 0.0
+    min_val: f64 = 0.0
+    max_val: f64 = 100.0
+    step: f64 = 1.0
+    spacing: i32 = 0i32
+    max_size: i32 = 600i32
+    pixel_size: i32 = 16i32
+    selected_idx: i32 = -1i32
+    selection_mode: gtk.SelectionMode = .None
+    xalign: f32 = 0.5f32
+    wrap: bool = false
+    selectable: bool = false
+    visible: bool = true
+    sensitive: bool = true
+    hexpand: bool = false
+    vexpand: bool = false
+    halign: gtk.Align = .Fill
+    valign: gtk.Align = .Fill
+    margin_top: i32 = 0i32
+    margin_bottom: i32 = 0i32
+    margin_start: i32 = 0i32
+    margin_end: i32 = 0i32
+    req_w: i32 = -1i32
+    req_h: i32 = -1i32
+    tooltip: str = ""
+    css_classes: Vec<str> = []
+    vlist_rows: str = ""
+}
+
+/// Recorded toast shown via `Cmds.toast`.
+@derive(Eq, Show)
+pub struct TestToast {
+    title: str = ""
+    timeout_sec: u32 = 0u32
+}
+
+/// Recorded alert dialog presented via `Cmds.alert`.
+@derive(Eq, Show)
+pub struct TestAlert {
+    heading: str = ""
+    body: str = ""
+    cancel_label: str = ""
+    confirm_label: str = ""
+    appearance: adw.ResponseAppearance = .Default
+    slot: u32 = 0u32
+}
+
+/// Recorded one-shot timer scheduled via `Cmds.after`.
+@derive(Copy, Eq, Show)
+pub struct TestTimer {
+    delay_ms: u32 = 0u32
+    slot: u32 = 0u32
+    payload: i64 = 0i64
+    source_id: u32 = 0u32
+    cancelled: bool = false
+    fired: bool = false
+}
+
+/// Recorded adaptive breakpoint attached to the window.
+@derive(Eq, Show)
+pub struct TestBreakpoint {
+    win: u64 = 0u64
+    cond: str = ""
+    target: u64 = 0u64
+    prop: str = ""
+    val: bool = false
+}
+
+/// Exact counters tracked by `TestBackend`.
+@derive(Copy, Eq, Show)
+pub struct TestCounters {
+    widgets_created: u64 = 0u64
+    widgets_destroyed: u64 = 0u64
+    live_widgets: u64 = 0u64
+    prop_mutations: u64 = 0u64
+    vlist_uploads: u64 = 0u64
+    batch_count: u64 = 0u64
+    batch_depth: i32 = 0i32
+}
+
+/// Queued synthetic event with optional text payload.
+pub struct QueuedEvent {
+    ev: gobject.RawEvent
+    text: str
+}
+
+/// Internal mutable state held inside `TestBackend`.
+pub struct TestState {
+    next_handle: u64 = 100u64
+    next_timer_id: u32 = 1u32
+    app_handle: u64 = 0u64
+    app_id: str = ""
+    win_handle: u64 = 0u64
+    toast_overlay: u64 = 0u64
+    root_handle: u64 = 0u64
+    win_title: str = ""
+    win_width: i32 = 0i32
+    win_height: i32 = 0i32
+    win_presented: bool = false
+    win_closed: bool = false
+    close_slot: u32 = WINDOW_CLOSE_SLOT
+    color_scheme: adw.ColorScheme = .Default
+
+    widgets: Vec<TestWidget> = []
+    handle_to_idx: Map<u64, u64> = Map.new<u64, u64>()
+    aux_to_main: Map<u64, u64> = Map.new<u64, u64>()
+
+    toasts: Vec<TestToast> = []
+    alerts: Vec<TestAlert> = []
+    timers: Vec<TestTimer> = []
+    breakpoints: Vec<TestBreakpoint> = []
+    applied_css: Vec<str> = []
+    screenshots: Vec<str> = []
+    events: Vec<QueuedEvent> = []
+    counters: TestCounters = TestCounters {}
+}
+
+pub fn TestState.new() -> TestState {
+    TestState {}
+}
+
+priv fn alloc_handle(mut st: TestState) -> u64 {
+    let h = st.next_handle
+    st.next_handle += 1u64
+    h
+}
+
+priv fn resolve_main_idx(st: TestState, h: u64) -> Option<u64> {
+    if st.handle_to_idx.lookup(h) is .Some(idx) {
+        return .Some(idx)
+    }
+    if st.aux_to_main.lookup(h) is .Some(main_h) {
+        if st.handle_to_idx.lookup(main_h) is .Some(idx) {
+            return .Some(idx)
+        }
+    }
+    .None
+}
+
+priv fn remove_u64(mut xs: Vec<u64>, target: u64) {
+    let i: u64 = 0u64
+    while i < xs.len() {
+        if xs[i] == target {
+            let _ = xs.remove(i) ?? 0u64
+            return
+        }
+        i += 1u64
+    }
+}
+
+priv fn push_event_locked(mut st: TestState, ev: gobject.RawEvent, text: str) {
+    st.events.push(QueuedEvent { ev, text: text.clone() })
+}
+
+/// Inspection & event-injection service provided alongside `Backend` by `TestBackend`.
+pub service TestControl {
+    fn find_key(key: str) -> Option<TestWidget>
+    fn widget(handle: u64) -> Option<TestWidget>
+    fn root_handle() -> u64
+    fn counters() -> TestCounters
+    fn reset_counters()
+    fn toasts() -> Vec<TestToast>
+    fn alerts() -> Vec<TestAlert>
+    fn timers() -> Vec<TestTimer>
+    fn breakpoints() -> Vec<TestBreakpoint>
+    fn color_scheme() -> adw.ColorScheme
+    fn applied_css() -> Vec<str>
+    fn screenshots() -> Vec<str>
+    fn window_closed() -> bool
+
+    // Synthetic event injection (by logical widget key or global)
+    fn push_click(key: str) -> bool
+    fn push_toggle(key: str, active: bool) -> bool
+    fn push_text(key: str, text: str) -> bool
+    fn push_value(key: str, val: f64) -> bool
+    fn push_select(key: str, idx: i32) -> bool
+    fn push_vlist_activate(key: str, row_idx: u32) -> bool
+    fn push_alert_response(response: str) -> bool
+    fn push_timeout(source_id: u32) -> bool
+    fn push_all_timeouts() -> u64
+    fn push_close()
+    fn push_raw_event(ev: gobject.RawEvent, text: str)
+}
+
+priv fn with_st<R: std.Storable>(
+    shared: view std.sync.Shared<std.sync.Mutex<TestState>>,
+    f: (mut TestState) -> R,
+) -> R {
+    std.sync.Shared.with_mutex<TestState, R>(shared, f)
+}
+
+priv fn find_live_idx_by_key(st: TestState, key: str) -> Option<u64> {
+    let i: u64 = st.widgets.len()
+    while i > 0u64 {
+        i -= 1u64
+        if st.widgets[i].alive && st.widgets[i].key == key {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+/// Pure-Blood headless layer providing both `Backend` and `TestControl`.
+/// Each `provide { adw.app.TestBackend }` creates fresh isolated in-memory state.
+pub layer TestBackend(): Backend, TestControl {
+    let shared: std.sync.Shared<std.sync.Mutex<TestState>> =
+        std.sync.Shared.new_mutex<TestState>(TestState.new())
+
+    fn init_app(app_id: str) -> u64 fails { gobject.GError } {
+        with_st(shared) { mut st =>
+            let h = alloc_handle(mut st)
+            st.app_handle = h
+            st.app_id = app_id.clone()
+            h
+        }
+    }
+
+    fn release_app(_app: u64) {
+        with_st(shared) { mut st =>
+            st.app_handle = 0u64
+        }
+    }
+
+    fn create_window(
+        _app: u64,
+        title: str,
+        width: i32,
+        height: i32,
+        _resizable: bool,
+        close_slot: u32,
+    ) -> (u64, u64) fails { gobject.GError } {
+        with_st(shared) { mut st =>
+            let win = alloc_handle(mut st)
+            let ov = alloc_handle(mut st)
+            st.win_handle = win
+            st.toast_overlay = ov
+            st.win_title = title.clone()
+            st.win_width = width
+            st.win_height = height
+            st.close_slot = close_slot
+            st.win_closed = false
+            (win, ov)
+        }
+    }
+
+    fn destroy_window(_win: u64, _toast_overlay: u64) {
+        with_st(shared) { mut st =>
+            st.root_handle = 0u64
+            st.win_closed = true
+        }
+    }
+
+    fn window_set_root(_toast_overlay: u64, root: u64) {
+        with_st(shared) { mut st =>
+            st.root_handle = root
+        }
+    }
+
+    fn window_present(_win: u64) {
+        with_st(shared) { mut st =>
+            st.win_presented = true
+        }
+    }
+
+    fn window_close(_win: u64) {
+        with_st(shared) { mut st =>
+            st.win_closed = true
+        }
+    }
+
+    fn window_add_bool_breakpoint(win: u64, cond: str, target: u64, prop: str, val: bool) {
+        with_st(shared) { mut st =>
+            st.breakpoints.push(TestBreakpoint {
+                win,
+                cond: cond.clone(),
+                target,
+                prop: prop.clone(),
+                val,
+            })
+        }
+    }
+
+    fn apply_css(css: str) {
+        if !css.is_empty() {
+            with_st(shared) { mut st =>
+                st.applied_css.push(css.clone())
+            }
+        }
+    }
+
+    fn set_color_scheme(scheme: adw.ColorScheme) {
+        with_st(shared) { mut st =>
+            st.color_scheme = scheme
+        }
+    }
+
+    fn show_toast(_toast_overlay: u64, title: str, timeout_sec: u32) {
+        with_st(shared) { mut st =>
+            st.toasts.push(TestToast { title: title.clone(), timeout_sec })
+        }
+    }
+
+    fn present_alert(
+        _win: u64,
+        heading: str,
+        body: str,
+        cancel_label: str,
+        confirm_label: str,
+        appearance: adw.ResponseAppearance,
+        slot: u32,
+    ) {
+        with_st(shared) { mut st =>
+            st.alerts.push(TestAlert {
+                heading: heading.clone(),
+                body: body.clone(),
+                cancel_label: cancel_label.clone(),
+                confirm_label: confirm_label.clone(),
+                appearance,
+                slot,
+            })
+        }
+    }
+
+    fn screenshot_widget(_win: u64, path: str) fails { gobject.GError } {
+        with_st(shared) { mut st =>
+            st.screenshots.push(path.clone())
+        }
+    }
+
+    fn begin_batch() {
+        with_st(shared) { mut st =>
+            st.counters.batch_depth += 1i32
+            st.counters.batch_count += 1u64
+        }
+    }
+
+    fn end_batch() {
+        with_st(shared) { mut st =>
+            if st.counters.batch_depth > 0i32 {
+                st.counters.batch_depth -= 1i32
+            }
+        }
+    }
+
+    fn poll_events(
+        _may_block: bool,
+        mut out_events: [gobject.RawEvent],
+        mut out_text: [u8],
+        mut out_text_written: u64,
+    ) -> u64 {
+        with_st(shared) { mut st =>
+            let cap = out_events.len()
+            let tcap = out_text.len()
+            let count: u64 = 0u64
+            let toff: u64 = 0u64
+            let total = st.events.len()
+            while count < total && count < cap {
+                let q = st.events[count].ev
+                let bytes: [u8] = st.events[count].text
+                let blen = bytes.len()
+                let copy_n = if toff + blen <= tcap { blen } else { tcap - toff }
+                let j: u64 = 0u64
+                while j < copy_n {
+                    out_text[toff + j] = bytes[j]
+                    j += 1u64
+                }
+                out_events[count] = gobject.RawEvent {
+                    kind: q.kind,
+                    slot: q.slot,
+                    a: q.a,
+                    b: q.b,
+                    text_off: toff.to_u32(),
+                    text_len: copy_n.to_u32(),
+                }
+                toff += copy_n
+                count += 1u64
+            }
+            if count == total {
+                st.events.clear()
+            } else if count > 0u64 {
+                let rem: Vec<QueuedEvent> = []
+                let k = count
+                while k < total {
+                    let ev_copy = st.events[k].ev
+                    let txt_copy = st.events[k].text.clone()
+                    rem.push(QueuedEvent { ev: ev_copy, text: txt_copy })
+                    k += 1u64
+                }
+                st.events = move rem
+            }
+            out_text_written = toff
+            count
+        }
+    }
+
+    fn timeout_once(delay_ms: u32, slot: u32, payload: i64) -> u32 {
+        with_st(shared) { mut st =>
+            let id = st.next_timer_id
+            st.next_timer_id += 1u32
+            st.timers.push(TestTimer {
+                delay_ms,
+                slot,
+                payload,
+                source_id: id,
+                cancelled: false,
+                fired: false,
+            })
+            id
+        }
+    }
+
+    fn source_remove(source_id: u32) {
+        with_st(shared) { mut st =>
+            let i: u64 = 0u64
+            while i < st.timers.len() {
+                if st.timers[i].source_id == source_id {
+                    st.timers[i].cancelled = true
+                }
+                i += 1u64
+            }
+        }
+    }
+
+    fn create_widget(
+        kind: NodeKind,
+        key: str,
+        slot: u32,
+        _orientation: gtk.Orientation,
+        spacing: i32,
+        min_val: f64,
+        max_val: f64,
+        step: f64,
+    ) -> WidgetHandles fails { gobject.GError } {
+        if kind == .Memo {
+            return WidgetHandles {}
+        }
+        with_st(shared) { mut st =>
+            let main = alloc_handle(mut st)
+            let aux1: u64 = 0u64
+            let aux2: u64 = 0u64
+            let aux3: u64 = 0u64
+            let aux4: u64 = 0u64
+            match kind {
+                .ToolbarView => {
+                    aux1 = alloc_handle(mut st)
+                    aux2 = alloc_handle(mut st)
+                    aux3 = alloc_handle(mut st)
+                    aux4 = alloc_handle(mut st)
+                }
+                .SplitView => {
+                    aux1 = alloc_handle(mut st)
+                    aux2 = alloc_handle(mut st)
+                    aux3 = alloc_handle(mut st)
+                    aux4 = alloc_handle(mut st)
+                }
+                .ActionRow | .InfoRow => {
+                    aux1 = alloc_handle(mut st)
+                }
+                _ => {}
+            }
+            let def_exp = kind.default_expand()
+            let idx = st.widgets.len()
+            st.widgets.push(TestWidget {
+                handle: main,
+                kind,
+                key: key.clone(),
+                slot,
+                alive: true,
+                aux1,
+                aux2,
+                aux3,
+                aux4,
+                min_val,
+                max_val,
+                step,
+                spacing,
+                hexpand: def_exp,
+                vexpand: def_exp,
+            })
+            st.handle_to_idx.insert(main, idx)
+            if aux1 != 0u64 { st.aux_to_main.insert(aux1, main) }
+            if aux2 != 0u64 { st.aux_to_main.insert(aux2, main) }
+            if aux3 != 0u64 { st.aux_to_main.insert(aux3, main) }
+            if aux4 != 0u64 { st.aux_to_main.insert(aux4, main) }
+            st.counters.widgets_created += 1u64
+            st.counters.live_widgets += 1u64
+            WidgetHandles { main, aux1, aux2, aux3, aux4, handler_id: slot.to_u64() }
+        }
+    }
+
+    fn destroy_widget(kind: NodeKind, handles: WidgetHandles) {
+        if kind == .Memo || handles.main == 0u64 {
+            return
+        }
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, handles.main) is .Some(idx) {
+                if st.widgets[idx].alive {
+                    st.widgets[idx].alive = false
+                    st.counters.widgets_destroyed += 1u64
+                    if st.counters.live_widgets > 0u64 {
+                        st.counters.live_widgets -= 1u64
+                    }
+                }
+            }
+        }
+    }
+
+    fn set_visible(h: u64, vis: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].visible = vis
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_sensitive(h: u64, sens: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].sensitive = sens
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn add_css_class(h: u64, cls: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                if !st.widgets[idx].css_classes.contains(cls) {
+                    st.widgets[idx].css_classes.push(cls.clone())
+                }
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn remove_css_class(h: u64, cls: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                let i: u64 = 0u64
+                while i < st.widgets[idx].css_classes.len() {
+                    if st.widgets[idx].css_classes[i] == cls {
+                        let _ = st.widgets[idx].css_classes.remove(i) ?? ""
+                        break
+                    }
+                    i += 1u64
+                }
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_margins(h: u64, top: i32, bottom: i32, start: i32, end: i32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].margin_top = top
+                st.widgets[idx].margin_bottom = bottom
+                st.widgets[idx].margin_start = start
+                st.widgets[idx].margin_end = end
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_expand(h: u64, hexpand: bool, vexpand: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].hexpand = hexpand
+                st.widgets[idx].vexpand = vexpand
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_align(h: u64, halign: gtk.Align, valign: gtk.Align) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].halign = halign
+                st.widgets[idx].valign = valign
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_size_request(h: u64, width: i32, height: i32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].req_w = width
+                st.widgets[idx].req_h = height
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_tooltip(h: u64, text: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].tooltip = text.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_box_spacing(h: u64, spacing: i32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].spacing = spacing
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_label_text(h: u64, text: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                if st.widgets[idx].kind == .InfoRow && st.widgets[idx].aux1 == h {
+                    st.widgets[idx].value_badge = text.clone()
+                } else {
+                    st.widgets[idx].text = text.clone()
+                }
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_label_xalign(h: u64, xalign: f32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].xalign = xalign
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_label_wrap(h: u64, wrap: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].wrap = wrap
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_label_selectable(h: u64, sel: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].selectable = sel
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_button_label(h: u64, label: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].text = label.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_button_icon(h: u64, icon: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].icon = icon.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_toggle_active(_kind: NodeKind, h: u64, active: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].active = active
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_entry_placeholder(_kind: NodeKind, h: u64, placeholder: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].placeholder = placeholder.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_entry_text(_kind: NodeKind, h: u64, text: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].text = text.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_scale_value(h: u64, val: f64) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].value = val
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_progress(h: u64, fraction: f64, text: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].fraction = fraction
+                st.widgets[idx].text = text.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_image_icon(h: u64, icon: str, pixel_size: i32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].icon = icon.clone()
+                st.widgets[idx].pixel_size = pixel_size
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_clamp_max_size(h: u64, max_size: i32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].max_size = max_size
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_prefs_group(h: u64, title: str, desc: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].title = title.clone()
+                st.widgets[idx].desc = desc.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_row_title(h: u64, title: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].title = title.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_action_row_subtitle(h: u64, subtitle: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].subtitle = subtitle.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_window_title(wt_h: u64, title: str, subtitle: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, wt_h) is .Some(idx) {
+                st.widgets[idx].title = title.clone()
+                st.widgets[idx].subtitle = subtitle.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_nav_page_title(page_h: u64, title: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, page_h) is .Some(idx) {
+                if st.widgets[idx].aux1 == page_h {
+                    st.widgets[idx].sidebar_title = title.clone()
+                } else {
+                    st.widgets[idx].content_title = title.clone()
+                }
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_status_page(h: u64, icon: str, title: str, desc: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].icon = icon.clone()
+                st.widgets[idx].title = title.clone()
+                st.widgets[idx].desc = desc.clone()
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_banner(h: u64, title: str, button_label: str, revealed: bool) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].title = title.clone()
+                st.widgets[idx].button_label = button_label.clone()
+                st.widgets[idx].revealed = revealed
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_listbox_selection(h: u64, mode: gtk.SelectionMode, selected_idx: i32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].selection_mode = mode
+                st.widgets[idx].selected_idx = selected_idx
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_vlist_rows(h: u64, rows_tsv: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].vlist_rows = rows_tsv.clone()
+                st.counters.prop_mutations += 1u64
+                st.counters.vlist_uploads += 1u64
+            }
+        }
+    }
+
+    fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
+        if child == 0u64 { return }
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, parent.main) is .Some(idx) {
+                match parent_kind {
+                    .Clamp | .Scroll => {
+                        st.widgets[idx].children.clear()
+                        st.widgets[idx].children.push(child)
+                    }
+                    .ToolbarView => {
+                        match slot_role {
+                            .HeaderStart => st.widgets[idx].header_start.push(child)
+                            .HeaderEnd => st.widgets[idx].header_end.push(child)
+                            _ => {
+                                st.widgets[idx].children.clear()
+                                st.widgets[idx].children.push(child)
+                            }
+                        }
+                    }
+                    .SplitView => {
+                        match slot_role {
+                            .Sidebar => st.widgets[idx].sidebar_children.push(child)
+                            _ => st.widgets[idx].content_children.push(child)
+                        }
+                    }
+                    _ => st.widgets[idx].children.push(child)
+                }
+            }
+        }
+    }
+
+    fn container_detach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
+        if child == 0u64 { return }
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, parent.main) is .Some(idx) {
+                match parent_kind {
+                    .ToolbarView => {
+                        match slot_role {
+                            .HeaderStart => remove_u64(mut st.widgets[idx].header_start, child)
+                            .HeaderEnd => remove_u64(mut st.widgets[idx].header_end, child)
+                            _ => remove_u64(mut st.widgets[idx].children, child)
+                        }
+                    }
+                    .SplitView => {
+                        match slot_role {
+                            .Sidebar => remove_u64(mut st.widgets[idx].sidebar_children, child)
+                            _ => remove_u64(mut st.widgets[idx].content_children, child)
+                        }
+                    }
+                    _ => remove_u64(mut st.widgets[idx].children, child)
+                }
+            }
+        }
+    }
+
+    fn container_clear(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, parent.main) is .Some(idx) {
+                match parent_kind {
+                    .ToolbarView => {
+                        match slot_role {
+                            .HeaderStart => st.widgets[idx].header_start.clear()
+                            .HeaderEnd => st.widgets[idx].header_end.clear()
+                            _ => st.widgets[idx].children.clear()
+                        }
+                    }
+                    .SplitView => {
+                        match slot_role {
+                            .Sidebar => st.widgets[idx].sidebar_children.clear()
+                            _ => st.widgets[idx].content_children.clear()
+                        }
+                    }
+                    _ => st.widgets[idx].children.clear()
+                }
+            }
+        }
+    }
+
+    // ---- TestControl implementation ----
+
+    fn find_key(key: str) -> Option<TestWidget> {
+        let out: Option<TestWidget> = .None
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                out = .Some(st.widgets[idx].clone())
+            }
+        }
+        out
+    }
+
+    fn widget(handle: u64) -> Option<TestWidget> {
+        let out: Option<TestWidget> = .None
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, handle) is .Some(idx) {
+                out = .Some(st.widgets[idx].clone())
+            }
+        }
+        out
+    }
+
+    fn root_handle() -> u64 {
+        with_st(shared) { mut st => st.root_handle }
+    }
+
+    fn counters() -> TestCounters {
+        with_st(shared) { mut st => st.counters }
+    }
+
+    fn reset_counters() {
+        with_st(shared) { mut st =>
+            let live = st.counters.live_widgets
+            st.counters = TestCounters { live_widgets: live }
+        }
+    }
+
+    fn toasts() -> Vec<TestToast> {
+        let out: Vec<TestToast> = []
+        with_st(shared) { mut st => out = st.toasts.clone() }
+        out
+    }
+
+    fn alerts() -> Vec<TestAlert> {
+        let out: Vec<TestAlert> = []
+        with_st(shared) { mut st => out = st.alerts.clone() }
+        out
+    }
+
+    fn timers() -> Vec<TestTimer> {
+        let out: Vec<TestTimer> = []
+        with_st(shared) { mut st => out = st.timers.clone() }
+        out
+    }
+
+    fn breakpoints() -> Vec<TestBreakpoint> {
+        let out: Vec<TestBreakpoint> = []
+        with_st(shared) { mut st => out = st.breakpoints.clone() }
+        out
+    }
+
+    fn color_scheme() -> adw.ColorScheme {
+        with_st(shared) { mut st => st.color_scheme }
+    }
+
+    fn applied_css() -> Vec<str> {
+        let out: Vec<str> = []
+        with_st(shared) { mut st => out = st.applied_css.clone() }
+        out
+    }
+
+    fn screenshots() -> Vec<str> {
+        let out: Vec<str> = []
+        with_st(shared) { mut st => out = st.screenshots.clone() }
+        out
+    }
+
+    fn window_closed() -> bool {
+        with_st(shared) { mut st => st.win_closed }
+    }
+
+    fn push_click(key: str) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let kind = if st.widgets[idx].kind == .Banner {
+                    gobject.EV_BANNER_CLICKED
+                } else {
+                    gobject.EV_CLICKED
+                }
+                let slot = st.widgets[idx].slot
+                push_event_locked(mut st, gobject.RawEvent { kind, slot }, "")
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_toggle(key: str, active: bool) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                let a: i64 = if active { 1i64 } else { 0i64 }
+                st.widgets[idx].active = active
+                push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_TOGGLED, slot, a }, "")
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_text(key: str, text: str) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                st.widgets[idx].text = text.clone()
+                push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_TEXT_CHANGED, slot }, text)
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_value(key: str, val: f64) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                let bits = std.f64.to_bits(val).to_i64()
+                st.widgets[idx].value = val
+                push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_VALUE_CHANGED, slot, a: bits }, "")
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_select(key: str, sel_idx: i32) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                st.widgets[idx].selected_idx = sel_idx
+                push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_SELECTED, slot, a: sel_idx.to_i64() }, "")
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_vlist_activate(key: str, row_idx: u32) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                push_event_locked(
+                    mut st,
+                    gobject.RawEvent { kind: gobject.EV_ROW_ACTIVATED, slot, a: row_idx.to_i64() },
+                    "",
+                )
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_alert_response(response: str) -> bool {
+        with_st(shared) { mut st =>
+            let n = st.alerts.len()
+            if n == 0u64 {
+                return false
+            }
+            let slot = st.alerts[n - 1u64].slot
+            push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_RESPONSE, slot }, response)
+            true
+        }
+    }
+
+    fn push_timeout(source_id: u32) -> bool {
+        with_st(shared) { mut st =>
+            let i: u64 = 0u64
+            while i < st.timers.len() {
+                if st.timers[i].source_id == source_id && !st.timers[i].cancelled && !st.timers[i].fired {
+                    st.timers[i].fired = true
+                    let slot = st.timers[i].slot
+                    let payload = st.timers[i].payload
+                    push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_TIMEOUT, slot, a: payload }, "")
+                    return true
+                }
+                i += 1u64
+            }
+            false
+        }
+    }
+
+    fn push_all_timeouts() -> u64 {
+        with_st(shared) { mut st =>
+            let fired: u64 = 0u64
+            let i: u64 = 0u64
+            while i < st.timers.len() {
+                if !st.timers[i].cancelled && !st.timers[i].fired {
+                    st.timers[i].fired = true
+                    let slot = st.timers[i].slot
+                    let payload = st.timers[i].payload
+                    push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_TIMEOUT, slot, a: payload }, "")
+                    fired += 1u64
+                }
+                i += 1u64
+            }
+            fired
+        }
+    }
+
+    fn push_close() {
+        with_st(shared) { mut st =>
+            let slot = st.close_slot
+            push_event_locked(mut st, gobject.RawEvent { kind: gobject.EV_CLOSE_REQUEST, slot }, "")
+        }
+    }
+
+    fn push_raw_event(ev: gobject.RawEvent, text: str) {
+        with_st(shared) { mut st =>
+            push_event_locked(mut st, ev, text)
+        }
+    }
+}

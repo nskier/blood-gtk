@@ -1,0 +1,245 @@
+/// Safe, zero-`std.Unsafe` GTK4 bindings over the headerless C23 shim (`pkg/gtk`).
+namespace gtk
+
+/// Box/Scale/Separator layout orientation (`GtkOrientation`).
+@derive(Copy, Eq, Hash, Show)
+pub enum Orientation {
+    Horizontal
+    Vertical
+}
+
+pub fn Orientation.raw(o: Orientation) -> i32 {
+    match o {
+        .Horizontal => 0i32
+        .Vertical => 1i32
+    }
+}
+
+/// Widget alignment (`GtkAlign`).
+@derive(Copy, Eq, Hash, Show)
+pub enum Align {
+    Fill
+    Start
+    End
+    Center
+    BaselineFill
+}
+
+pub fn Align.raw(a: Align) -> i32 {
+    match a {
+        .Fill => 0i32
+        .Start => 1i32
+        .End => 2i32
+        .Center => 3i32
+        .BaselineFill => 4i32
+    }
+}
+
+/// Scrollbar visibility policy (`GtkPolicyType`).
+@derive(Copy, Eq, Hash, Show)
+pub enum Policy {
+    Always
+    Automatic
+    Never
+    External
+}
+
+pub fn Policy.raw(p: Policy) -> i32 {
+    match p {
+        .Always => 0i32
+        .Automatic => 1i32
+        .Never => 2i32
+        .External => 3i32
+    }
+}
+
+/// ListBox selection mode (`GtkSelectionMode`).
+@derive(Copy, Eq, Hash, Show)
+pub enum SelectionMode {
+    None
+    Single
+    Browse
+    Multiple
+}
+
+pub fn SelectionMode.raw(m: SelectionMode) -> i32 {
+    match m {
+        .None => 0i32
+        .Single => 1i32
+        .Browse => 2i32
+        .Multiple => 3i32
+    }
+}
+
+/// Phantom marker types for compile-time typed `gobject.Owned<T>` widgets.
+@derive(Copy, Eq) pub struct Widget {}
+@derive(Copy, Eq) pub struct Window {}
+@derive(Copy, Eq) pub struct BoxWidget {}
+@derive(Copy, Eq) pub struct Label {}
+@derive(Copy, Eq) pub struct Button {}
+@derive(Copy, Eq) pub struct ToggleButton {}
+@derive(Copy, Eq) pub struct Switch {}
+@derive(Copy, Eq) pub struct CheckButton {}
+@derive(Copy, Eq) pub struct Entry {}
+@derive(Copy, Eq) pub struct SearchEntry {}
+@derive(Copy, Eq) pub struct Scale {}
+@derive(Copy, Eq) pub struct ProgressBar {}
+@derive(Copy, Eq) pub struct Image {}
+@derive(Copy, Eq) pub struct Separator {}
+@derive(Copy, Eq) pub struct ScrolledWindow {}
+@derive(Copy, Eq) pub struct Stack {}
+@derive(Copy, Eq) pub struct ListBox {}
+@derive(Copy, Eq) pub struct ListView {}
+@derive(Copy, Eq) pub struct Builder {}
+
+/// Low-level C ABI for GTK4 widgets and GSK screenshot capture.
+pub extern service GtkSys {
+    fn init() = "blood_gtk_init"
+
+    // Widget
+    fn widget_set_visible(w: u64, vis: i32) = "blood_gtk_widget_set_visible"
+    fn widget_get_visible(w: u64) -> i32 = "blood_gtk_widget_get_visible"
+    fn widget_set_sensitive(w: u64, sens: i32) = "blood_gtk_widget_set_sensitive"
+    fn widget_add_css_class(w: u64, cls: [u8]) = "blood_gtk_widget_add_css_class"
+    fn widget_remove_css_class(w: u64, cls: [u8]) = "blood_gtk_widget_remove_css_class"
+    fn widget_set_margins(w: u64, top: i32, bottom: i32, start: i32, end: i32) = "blood_gtk_widget_set_margins"
+    fn widget_set_expand(w: u64, hexpand: i32, vexpand: i32) = "blood_gtk_widget_set_expand"
+    fn widget_set_align(w: u64, halign: i32, valign: i32) = "blood_gtk_widget_set_align"
+    fn widget_set_size_request(w: u64, width: i32, height: i32) = "blood_gtk_widget_set_size_request"
+    fn widget_set_tooltip(w: u64, text: [u8]) = "blood_gtk_widget_set_tooltip"
+    fn widget_get_width(w: u64) -> i32 = "blood_gtk_widget_get_width"
+    fn widget_get_height(w: u64) -> i32 = "blood_gtk_widget_get_height"
+    fn widget_unparent(w: u64) = "blood_gtk_widget_unparent"
+    fn widget_add_tick(w: u64, slot: u32) -> u32 = "blood_gtk_widget_add_tick"
+    fn widget_remove_tick(w: u64, tick_id: u32) = "blood_gtk_widget_remove_tick"
+
+    // Window
+    fn window_new() -> u64 = "blood_gtk_window_new"
+    fn window_set_title(win: u64, title: [u8]) = "blood_gtk_window_set_title"
+    fn window_set_default_size(win: u64, w: i32, h: i32) = "blood_gtk_window_set_default_size"
+    fn window_set_resizable(win: u64, resizable: i32) = "blood_gtk_window_set_resizable"
+    fn window_set_child(win: u64, child: u64) = "blood_gtk_window_set_child"
+    fn window_present(win: u64) = "blood_gtk_window_present"
+    fn window_close(win: u64) = "blood_gtk_window_close"
+    fn window_connect_close(win: u64, slot: u32) -> u64 = "blood_gtk_window_connect_close"
+
+    // Box
+    fn box_new(orientation: i32, spacing: i32) -> u64 = "blood_gtk_box_new"
+    fn box_append(box_h: u64, child: u64) = "blood_gtk_box_append"
+    fn box_remove(box_h: u64, child: u64) = "blood_gtk_box_remove"
+    fn box_set_spacing(box_h: u64, spacing: i32) = "blood_gtk_box_set_spacing"
+    fn box_set_homogeneous(box_h: u64, homo: i32) = "blood_gtk_box_set_homogeneous"
+    fn box_clear(box_h: u64) = "blood_gtk_box_clear"
+
+    // Label
+    fn label_new(text: [u8]) -> u64 = "blood_gtk_label_new"
+    fn label_set_text(lbl: u64, text: [u8]) = "blood_gtk_label_set_text"
+    fn label_set_xalign(lbl: u64, xalign: f32) = "blood_gtk_label_set_xalign"
+    fn label_set_wrap(lbl: u64, wrap: i32) = "blood_gtk_label_set_wrap"
+    fn label_set_selectable(lbl: u64, sel: i32) = "blood_gtk_label_set_selectable"
+    fn label_set_ellipsize(lbl: u64, mode: i32) = "blood_gtk_label_set_ellipsize"
+
+    // Button / Toggle / Switch / Check
+    fn button_new(label: [u8]) -> u64 = "blood_gtk_button_new"
+    fn button_set_label(btn: u64, label: [u8]) = "blood_gtk_button_set_label"
+    fn button_set_icon_name(btn: u64, icon: [u8]) = "blood_gtk_button_set_icon_name"
+    fn button_set_child(btn: u64, child: u64) = "blood_gtk_button_set_child"
+    fn button_connect_clicked(btn: u64, slot: u32) -> u64 = "blood_gtk_button_connect_clicked"
+    fn toggle_button_new(label: [u8]) -> u64 = "blood_gtk_toggle_button_new"
+    fn toggle_button_set_active(btn: u64, active: i32) = "blood_gtk_toggle_button_set_active"
+    fn toggle_button_connect_toggled(btn: u64, slot: u32) -> u64 = "blood_gtk_toggle_button_connect_toggled"
+    fn switch_new() -> u64 = "blood_gtk_switch_new"
+    fn switch_set_active(sw: u64, active: i32) = "blood_gtk_switch_set_active"
+    fn switch_connect_active(sw: u64, slot: u32) -> u64 = "blood_gtk_switch_connect_active"
+    fn check_button_new(label: [u8]) -> u64 = "blood_gtk_check_button_new"
+    fn check_button_set_active(btn: u64, active: i32) = "blood_gtk_check_button_set_active"
+    fn check_button_connect_toggled(btn: u64, slot: u32) -> u64 = "blood_gtk_check_button_connect_toggled"
+
+    // Entry & SearchEntry
+    fn entry_new() -> u64 = "blood_gtk_entry_new"
+    fn entry_set_placeholder(ed: u64, text: [u8]) = "blood_gtk_entry_set_placeholder"
+    fn search_entry_new() -> u64 = "blood_gtk_search_entry_new"
+    fn search_entry_set_placeholder(ed: u64, text: [u8]) = "blood_gtk_search_entry_set_placeholder"
+    fn editable_set_text(ed: u64, text: [u8]) = "blood_gtk_editable_set_text"
+    fn editable_connect_changed(ed: u64, slot: u32) -> u64 = "blood_gtk_editable_connect_changed"
+    fn search_entry_connect_changed(ed: u64, slot: u32) -> u64 = "blood_gtk_search_entry_connect_changed"
+
+    // Scale, ProgressBar, Image, Separator, ScrolledWindow, Stack, ListBox
+    fn scale_new(orientation: i32, min: f64, max: f64, step: f64) -> u64 = "blood_gtk_scale_new"
+    fn scale_set_value(scale: u64, val: f64) = "blood_gtk_scale_set_value"
+    fn scale_set_draw_value(scale: u64, draw: i32) = "blood_gtk_scale_set_draw_value"
+    fn scale_connect_changed(scale: u64, slot: u32) -> u64 = "blood_gtk_scale_connect_changed"
+    fn progress_bar_new() -> u64 = "blood_gtk_progress_bar_new"
+    fn progress_bar_set_fraction(pbar: u64, frac: f64) = "blood_gtk_progress_bar_set_fraction"
+    fn progress_bar_set_text(pbar: u64, text: [u8]) = "blood_gtk_progress_bar_set_text"
+    fn image_new_icon(icon: [u8], pixel_size: i32) -> u64 = "blood_gtk_image_new_icon"
+    fn image_set_icon(img: u64, icon: [u8], pixel_size: i32) = "blood_gtk_image_set_icon"
+    fn separator_new(orientation: i32) -> u64 = "blood_gtk_separator_new"
+    fn scrolled_window_new() -> u64 = "blood_gtk_scrolled_window_new"
+    fn scrolled_window_set_child(sw: u64, child: u64) = "blood_gtk_scrolled_window_set_child"
+    fn scrolled_window_set_policy(sw: u64, hp: i32, vp: i32) = "blood_gtk_scrolled_window_set_policy"
+    fn scrolled_window_set_min_height(sw: u64, h: i32) = "blood_gtk_scrolled_window_set_min_height"
+    fn stack_new() -> u64 = "blood_gtk_stack_new"
+    fn stack_add_named(stack: u64, child: u64, name: [u8]) = "blood_gtk_stack_add_named"
+    fn stack_set_visible(stack: u64, name: [u8]) = "blood_gtk_stack_set_visible"
+    fn stack_set_transition(stack: u64, transition_type: i32) = "blood_gtk_stack_set_transition"
+    fn listbox_new() -> u64 = "blood_gtk_listbox_new"
+    fn listbox_append(lb: u64, child: u64) = "blood_gtk_listbox_append"
+    fn listbox_clear(lb: u64) = "blood_gtk_listbox_clear"
+    fn listbox_set_selection_mode(lb: u64, mode: i32) = "blood_gtk_listbox_set_selection_mode"
+    fn listbox_select_index(lb: u64, idx: i32) = "blood_gtk_listbox_select_index"
+    fn listbox_connect_selected(lb: u64, slot: u32) -> u64 = "blood_gtk_listbox_connect_selected"
+
+    // CSS, Builder, Virtualized ListView, Screenshot
+    fn apply_css(css: [u8]) = "blood_gtk_apply_css"
+    fn builder_from_string(ui_xml: [u8]) -> u64 = "blood_gtk_builder_from_string"
+    fn builder_get_object(builder: u64, name: [u8]) -> u64 = "blood_gtk_builder_get_object"
+    fn vlist_new(slot: u32) -> u64 = "blood_gtk_vlist_new"
+    fn vlist_set_rows(lv: u64, rows_tsv: [u8]) = "blood_gtk_vlist_set_rows"
+    fn screenshot_widget(widget: u64, path: [u8]) -> i32 = "blood_gtk_screenshot_widget"
+}
+
+/// Safe typed constructors returning leak-checked `gobject.Owned<T>`.
+pub fn box_new(orientation: Orientation, spacing: i32) -> gobject.Owned<BoxWidget> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<BoxWidget>(GtkSys.box_new(orientation.raw(), spacing), "GtkBox")?
+}
+
+pub fn label_new(text: str) -> gobject.Owned<Label> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<Label>(GtkSys.label_new(text), "GtkLabel")?
+}
+
+pub fn button_new(label: str) -> gobject.Owned<Button> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<Button>(GtkSys.button_new(label), "GtkButton")?
+}
+
+pub fn switch_new() -> gobject.Owned<Switch> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<Switch>(GtkSys.switch_new(), "GtkSwitch")?
+}
+
+pub fn entry_new() -> gobject.Owned<Entry> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<Entry>(GtkSys.entry_new(), "GtkEntry")?
+}
+
+pub fn search_entry_new() -> gobject.Owned<SearchEntry> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<SearchEntry>(GtkSys.search_entry_new(), "GtkSearchEntry")?
+}
+
+pub fn scrolled_window_new() -> gobject.Owned<ScrolledWindow> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<ScrolledWindow>(GtkSys.scrolled_window_new(), "GtkScrolledWindow")?
+}
+
+pub fn builder_from_string(ui_xml: str) -> gobject.Owned<Builder> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<Builder>(GtkSys.builder_from_string(ui_xml), "GtkBuilder")?
+}
+
+pub fn apply_css(css: str) needs { GtkSys } {
+    GtkSys.apply_css(css)
+}
+
+/// Capture a realized GTK4/Libadwaita window or widget directly to PNG via GSK.
+pub fn screenshot_widget(widget: gobject.Handle, path: str) needs { GtkSys } fails { gobject.GError } {
+    let rc = GtkSys.screenshot_widget(widget.raw(), path)
+    if rc != 0i32 {
+        fail gobject.GError.IoFailed { detail: "screenshot_widget failed with code ${rc}" }
+    }
+}

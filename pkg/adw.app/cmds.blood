@@ -1,0 +1,97 @@
+/// Imperative side-effect commands emitted by `on(mut state, move msg, mut cmds)`.
+/// Commands execute after `on` returns, keeping state transitions pure and deterministic.
+namespace adw.app
+
+/// Individual queued command produced during `on`.
+pub enum Cmd<Msg> {
+    Send { msg: Msg }
+    After { delay_ms: u32, msg: Msg }
+    Toast { title: str, timeout_sec: u32 }
+    Alert {
+        heading: str
+        body: str
+        cancel_label: str
+        confirm_label: str
+        appearance: adw.ResponseAppearance
+        on_confirm: Msg
+    }
+    SetColorScheme { scheme: adw.ColorScheme }
+    Quit
+}
+
+/// Command buffer passed by mutable borrow into an app's `on` handler.
+pub struct Cmds<Msg: Discard> {
+    priv items: Vec<Cmd<Msg>> = []
+}
+
+/// Create an empty `Cmds<Msg>` buffer.
+pub fn Cmds.new<Msg>() -> Cmds<Msg> {
+    Cmds<Msg> { items: [] }
+}
+
+/// Clear all queued commands while keeping allocated buffer capacity.
+pub fn Cmds.clear<Msg>(mut c: Cmds<Msg>) {
+    c.items.clear()
+}
+
+/// Number of queued commands.
+pub fn Cmds.len<Msg>(c: Cmds<Msg>) -> u64 {
+    c.items.len()
+}
+
+/// Returns true if no commands are queued.
+pub fn Cmds.is_empty<Msg>(c: Cmds<Msg>) -> bool {
+    c.items.is_empty()
+}
+
+/// Enqueue an immediate follow-up `Msg` to be processed before the next render.
+pub fn Cmds.send<Msg>(mut c: Cmds<Msg>, move msg: Msg) {
+    c.items.push(.Send { msg })
+}
+
+/// Schedule a one-shot delayed `Msg` via GLib `timeout_once`.
+pub fn Cmds.after<Msg>(mut c: Cmds<Msg>, delay_ms: u32, move msg: Msg) {
+    c.items.push(.After { delay_ms, msg })
+}
+
+/// Display a native Libadwaita `AdwToast` on the window's toast overlay.
+pub fn Cmds.toast<Msg>(mut c: Cmds<Msg>, title: str, timeout_sec: u32) {
+    c.items.push(.Toast { title: title.clone(), timeout_sec })
+}
+
+/// Present a native Libadwaita `AdwAlertDialog` sheet; dispatches `on_confirm` if confirmed.
+pub fn Cmds.alert<Msg>(
+    mut c: Cmds<Msg>,
+    heading: str,
+    body: str,
+    cancel_label: str,
+    confirm_label: str,
+    appearance: adw.ResponseAppearance,
+    move on_confirm: Msg,
+) {
+    c.items.push(.Alert {
+        heading: heading.clone(),
+        body: body.clone(),
+        cancel_label: cancel_label.clone(),
+        confirm_label: confirm_label.clone(),
+        appearance,
+        on_confirm,
+    })
+}
+
+/// Switch Libadwaita's `AdwStyleManager` color scheme live (light/dark/system).
+pub fn Cmds.set_color_scheme<Msg>(mut c: Cmds<Msg>, scheme: adw.ColorScheme) {
+    c.items.push(.SetColorScheme { scheme })
+}
+
+/// Close the window and exit the application cleanly.
+pub fn Cmds.quit<Msg>(mut c: Cmds<Msg>) {
+    c.items.push(.Quit)
+}
+
+/// Drain queued commands out of `c` without dropping `c`'s backing buffer.
+pub fn Cmds.take_all<Msg: std.Storable>(mut c: Cmds<Msg>) -> Vec<Cmd<Msg>> {
+    let out: Vec<Cmd<Msg>> = []
+    std.mem.swap(mut out, mut c.items)
+    out
+}

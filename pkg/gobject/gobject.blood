@@ -1,0 +1,198 @@
+/// Compile-time leak-proof GObject ownership (`linear struct Owned<T>` + scoped `Ref<T>`),
+/// zero-`std.Unsafe` opaque handles, and GLib main-loop pull-mode event queue.
+namespace gobject
+
+/// Raw event kind discriminants shared across `gobject`, `gtk`, `adw`, and `adw.app`.
+pub const EV_CLICKED: u32 = 1u32
+pub const EV_TOGGLED: u32 = 2u32
+pub const EV_TEXT_CHANGED: u32 = 3u32
+pub const EV_VALUE_CHANGED: u32 = 4u32
+pub const EV_SELECTED: u32 = 5u32
+pub const EV_RESPONSE: u32 = 6u32
+pub const EV_CLOSE_REQUEST: u32 = 7u32
+pub const EV_TIMEOUT: u32 = 8u32
+pub const EV_WAKE: u32 = 9u32
+pub const EV_TICK: u32 = 10u32
+pub const EV_ROW_ACTIVATED: u32 = 11u32
+pub const EV_BANNER_CLICKED: u32 = 12u32
+
+/// Flat C-ABI event record drained from the GLib/GTK shim without per-event heap allocations.
+@repr(C) @derive(Copy, Eq, Show)
+pub struct RawEvent {
+    kind: u32 = 0u32
+    slot: u32 = 0u32
+    a: i64 = 0i64
+    b: i64 = 0i64
+    text_off: u32 = 0u32
+    text_len: u32 = 0u32
+}
+
+/// Typed GLib / GTK / Adwaita error surfaced via Blood `fails { gobject.GError }`.
+@derive(Eq, Show)
+pub enum GError {
+    NullObject { what: str }
+    InitFailed { detail: str }
+    IoFailed { detail: str }
+    InvalidArgument { detail: str }
+}
+
+/// Marker type for a generic GObject instance.
+@derive(Copy, Eq)
+pub struct AnyObject {}
+
+/// Non-owning handle token for internal tables and reconciler widget registries.
+@repr(transparent) @derive(Copy, Eq, Hash, Show)
+pub struct Handle {
+    priv raw: u64
+}
+
+pub fn Handle.null() -> Handle { Handle { raw: 0u64 } }
+pub fn Handle.from_raw(raw: u64) -> Handle { Handle { raw } }
+pub fn Handle.raw(h: Handle) -> u64 { h.raw }
+pub fn Handle.is_null(h: Handle) -> bool { h.raw == 0u64 }
+
+/// Linear `+1` strong GObject owner. Floating references are sunk on construction, and the
+/// Blood compiler enforces every `Owned<T>` is explicitly consumed (`unref`, `into_handle`,
+/// or upcast), preventing reference leaks at compile time without `std.Unsafe`.
+@repr(transparent)
+pub linear struct Owned<T> {
+    priv raw: u64
+}
+
+/// Linear non-copyable scoped borrow of a live GObject pointer. Cannot be copied, moved out
+/// of `with_ref`, or outlive its owner's `unref`.
+@repr(transparent)
+pub linear struct Ref<T> {
+    priv raw: u64
+}
+
+/// Low-level C ABI for GLib / GObject refcounting and the pull-mode event queue.
+pub extern service GObjectSys {
+    fn ref_sink(raw: u64) -> u64 = "blood_gobj_ref_sink"
+    fn ref_inc(raw: u64) -> u64 = "blood_gobj_ref"
+    fn unref(raw: u64) = "blood_gobj_unref"
+    fn is_floating(raw: u64) -> i32 = "blood_gobj_is_floating"
+    fn type_name(raw: u64, mut out: [u8]) -> u64 = "blood_gobj_type_name"
+    fn signal_disconnect(raw: u64, handler_id: u64) = "blood_gobj_signal_disconnect"
+    fn begin_batch() = "blood_gobj_begin_batch"
+    fn end_batch() = "blood_gobj_end_batch"
+    fn main_iteration(may_block: i32) -> i32 = "blood_gobj_main_iteration"
+    fn main_pending() -> i32 = "blood_gobj_main_pending"
+    fn main_wakeup() = "blood_gobj_main_wakeup"
+    fn queued_count() -> u64 = "blood_gobj_queued_count"
+    fn poll_events(
+        may_block: i32,
+        mut out_events: [RawEvent],
+        mut out_text: [u8],
+        mut out_text_written: u64,
+    ) -> u64 = "blood_gobj_poll_events"
+    fn drain_events(
+        mut out_events: [RawEvent],
+        mut out_text: [u8],
+        mut out_text_written: u64,
+    ) -> u64 = "blood_gobj_drain_events"
+    fn timeout_once(delay_ms: u32, slot: u32, payload: i64) -> u32 = "blood_gobj_timeout_once"
+    fn idle_wake(slot: u32, payload: i64) -> u32 = "blood_gobj_idle_wake"
+    fn source_remove(source_id: u32) -> i32 = "blood_gobj_source_remove"
+}
+
+/// Adopt a newly constructed GObject pointer, sinking any floating reference into a `+1` `Owned<T>`.
+pub fn adopt_floating<T>(raw: u64, what: str) -> Owned<T> needs { GObjectSys } fails { GError } {
+    if raw == 0u64 {
+        fail GError.NullObject { what: what.clone() }
+    }
+    let sunk = GObjectSys.ref_sink(raw)
+    if sunk == 0u64 {
+        fail GError.NullObject { what: what.clone() }
+    }
+    Owned<T> { raw: sunk }
+}
+
+/// Adopt a full `+1` non-floating GObject pointer into `Owned<T>` without calling `ref_sink`.
+pub fn adopt_full<T>(raw: u64, what: str) -> Owned<T> fails { GError } {
+    if raw == 0u64 {
+        fail GError.NullObject { what: what.clone() }
+    }
+    Owned<T> { raw }
+}
+
+/// Release a `+1` `Owned<T>` via `g_object_unref`.
+pub fn unref<T>(move obj: Owned<T>) needs { GObjectSys } {
+    let Owned { raw } = obj
+    GObjectSys.unref(raw)
+}
+
+/// Increment refcount and obtain an independent `+1` `Owned<T>` handle.
+pub fn clone_ref<T>(obj: Owned<T>) -> Owned<T> needs { GObjectSys } {
+    let kept = GObjectSys.ref_inc(obj.raw)
+    Owned<T> { raw: kept }
+}
+
+/// Zero-cost upcast consuming `Owned<Sub>` into `Owned<Super>`.
+pub fn upcast<Sub, Super>(move obj: Owned<Sub>) -> Owned<Super> {
+    let Owned { raw } = obj
+    Owned<Super> { raw }
+}
+
+/// Consume `Owned<T>` into a raw `Handle` for storage inside an owning registry table.
+/// Caller becomes responsible for calling `GObjectSys.unref(h.raw())` on teardown.
+pub fn into_handle<T>(move obj: Owned<T>) -> Handle {
+    let Owned { raw } = obj
+    Handle { raw }
+}
+
+/// Read the underlying raw address without transferring ownership.
+pub fn as_handle<T>(obj: Owned<T>) -> Handle {
+    Handle { raw: obj.raw }
+}
+
+/// Read the raw address from a scoped borrow `Ref<T>`.
+pub fn ref_handle<T>(r: Ref<T>) -> Handle {
+    Handle { raw: r.raw }
+}
+
+priv fn end_ref<T>(move r: Ref<T>) {
+    let Ref { raw } = r
+    let _ = raw
+}
+
+/// Scoped immutable borrow of an `Owned<T>` as a linear `Ref<T>`.
+/// Because `Ref<T>` is `linear` and lent by borrow, `f` cannot copy or escape it past `unref`.
+@inline
+pub fn with_ref<T, R: ?Discard>(obj: Owned<T>, f: |Ref<T>| -> R from { f }) -> R {
+    let r = Ref<T> { raw: obj.raw }
+    defer end_ref<T>(move r)
+    f(r)
+}
+
+/// Scoped upcast of a borrowed `Ref<Sub>` to `Ref<Super>`.
+@inline
+pub fn with_upcast<Sub, Super, R: ?Discard>(r: Ref<Sub>, f: |Ref<Super>| -> R from { f }) -> R {
+    let sup = Ref<Super> { raw: r.raw }
+    defer end_ref<Super>(move sup)
+    f(sup)
+}
+
+/// Query the runtime GObject type name (e.g. `"GtkButton"`, `"AdwHeaderBar"`).
+pub fn type_name(h: Handle) -> str needs { GObjectSys } {
+    let buf: Vec<u8> = []
+    for _ in 0..128u64 {
+        buf.push(0u8)
+    }
+    let n = GObjectSys.type_name(h.raw, mut buf)
+    if n == 0u64 {
+        return ""
+    }
+    let slice = buf.view_of()[0..n]
+    try { std.text.from_utf8_slice(slice)? } catch { std.Malformed { .. } => "" }
+}
+
+/// Slice event text safely out of a drained event text buffer.
+pub fn event_text(ev: RawEvent, text_buf: [u8]) -> str {
+    let off = ev.text_off.to_u64()
+    let len = ev.text_len.to_u64()
+    if len == 0u64 || off + len > text_buf.len() {
+        return ""
+    }
+    try { std.text.from_utf8_slice(text_buf[off..off + len])? } catch { std.Malformed { .. } => "" }
+}

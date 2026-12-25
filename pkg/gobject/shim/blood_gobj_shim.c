@@ -1,0 +1,292 @@
+// Headerless C23 shim for GLib / GObject / GIO runtime primitives and
+// re-entrancy-safe pull-mode event queue for Blood GTK4 + Libadwaita bindings.
+// Zero GLib/GTK headers required: links directly against system shared libs.
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <pthread.h>
+
+// ---- Forward declarations of stable GLib / GObject / GIO C ABI symbols ----
+typedef unsigned long gsize;
+typedef long gssize;
+typedef int gboolean;
+typedef uint32_t guint32;
+typedef uint64_t guint64;
+typedef unsigned int guint;
+typedef int gint;
+typedef void *gpointer;
+typedef const void *gconstpointer;
+typedef void (*GCallback)(void);
+typedef void (*GClosureNotify)(gpointer data, void *closure);
+typedef gboolean (*GSourceFunc)(gpointer user_data);
+typedef void (*GDestroyNotify)(gpointer data);
+
+typedef struct {
+    uint32_t domain;
+    int32_t code;
+    char *message;
+} GError;
+
+extern gpointer g_object_ref(gpointer object);
+extern gpointer g_object_ref_sink(gpointer object);
+extern void g_object_unref(gpointer object);
+extern int g_object_is_floating(gpointer object);
+extern const char *g_type_name_from_instance(gpointer instance);
+extern unsigned long g_signal_connect_data(
+    gpointer instance,
+    const char *detailed_signal,
+    GCallback c_handler,
+    gpointer data,
+    GClosureNotify destroy_data,
+    int connect_flags
+);
+extern void g_signal_handler_disconnect(gpointer instance, unsigned long handler_id);
+extern gboolean g_main_context_iteration(gpointer context, gboolean may_block);
+extern gboolean g_main_context_pending(gpointer context);
+extern void g_main_context_wakeup(gpointer context);
+extern guint g_idle_add_full(gint priority, GSourceFunc function, gpointer data, GDestroyNotify notify);
+extern guint g_timeout_add_full(gint priority, guint interval, GSourceFunc function, gpointer data, GDestroyNotify notify);
+extern gboolean g_source_remove(guint tag);
+extern void g_error_free(GError *error);
+extern void g_free(gpointer mem);
+
+// ---- Shared Event Ring Buffer (matches Blood @repr(C) gobject.RawEvent) ----
+typedef struct {
+    uint32_t kind;
+    uint32_t slot;
+    int64_t a;
+    int64_t b;
+    uint32_t text_off;
+    uint32_t text_len;
+} BloodRawEvent;
+
+enum {
+    BLOOD_EV_CAP = 1024,
+    BLOOD_TEXT_CAP = 65536
+};
+
+static pthread_mutex_t g_ev_mu = PTHREAD_MUTEX_INITIALIZER;
+static BloodRawEvent g_ev_buf[BLOOD_EV_CAP];
+static uint32_t g_ev_count = 0;
+static uint8_t g_text_buf[BLOOD_TEXT_CAP];
+static uint32_t g_text_len = 0;
+static int32_t g_suppress_depth = 0;
+
+void blood_gobj_begin_batch(void) {
+    g_suppress_depth += 1;
+}
+
+void blood_gobj_end_batch(void) {
+    if (g_suppress_depth > 0) {
+        g_suppress_depth -= 1;
+    }
+}
+
+int32_t blood_gobj_is_suppressed(void) {
+    return g_suppress_depth > 0 ? 1 : 0;
+}
+
+void blood_gobj_push_event(
+    uint32_t kind,
+    uint32_t slot,
+    int64_t a,
+    int64_t b,
+    const char *text_ptr,
+    size_t text_len
+) {
+    pthread_mutex_lock(&g_ev_mu);
+    if (g_ev_count < BLOOD_EV_CAP) {
+        uint32_t off = g_text_len;
+        uint32_t copy_len = 0;
+        if (text_ptr != NULL && text_len > 0) {
+            uint32_t avail = BLOOD_TEXT_CAP - g_text_len;
+            copy_len = text_len > (size_t)avail ? avail : (uint32_t)text_len;
+            if (copy_len > 0) {
+                memcpy(g_text_buf + g_text_len, text_ptr, copy_len);
+                g_text_len += copy_len;
+            }
+        }
+        g_ev_buf[g_ev_count++] = (BloodRawEvent){
+            .kind = kind,
+            .slot = slot,
+            .a = a,
+            .b = b,
+            .text_off = off,
+            .text_len = copy_len,
+        };
+    }
+    pthread_mutex_unlock(&g_ev_mu);
+}
+
+void blood_gobj_push_event_cstr(
+    uint32_t kind,
+    uint32_t slot,
+    int64_t a,
+    int64_t b,
+    const char *cstr
+) {
+    size_t n = cstr != NULL ? strlen(cstr) : 0;
+    blood_gobj_push_event(kind, slot, a, b, cstr, n);
+}
+
+// Drain queued events into Blood-provided slices.
+// Returns number of events copied; writes copied text bytes into *out_text_written.
+uint64_t blood_gobj_drain_events(
+    BloodRawEvent *out_events,
+    size_t out_events_cap,
+    uint8_t *out_text,
+    size_t out_text_cap,
+    uint64_t *out_text_written
+) {
+    pthread_mutex_lock(&g_ev_mu);
+    uint32_t n = g_ev_count;
+    if ((size_t)n > out_events_cap) {
+        n = (uint32_t)out_events_cap;
+    }
+    if (n > 0 && out_events != NULL) {
+        memcpy(out_events, g_ev_buf, (size_t)n * sizeof(BloodRawEvent));
+    }
+    uint32_t tlen = g_text_len;
+    if ((size_t)tlen > out_text_cap) {
+        tlen = (uint32_t)out_text_cap;
+    }
+    if (tlen > 0 && out_text != NULL) {
+        memcpy(out_text, g_text_buf, tlen);
+    }
+    if (out_text_written != NULL) {
+        *out_text_written = (uint64_t)tlen;
+    }
+    // Preserve overflow events if caller buffer was smaller than queued count.
+    if (n < g_ev_count) {
+        uint32_t rem = g_ev_count - n;
+        memmove(g_ev_buf, g_ev_buf + n, (size_t)rem * sizeof(BloodRawEvent));
+        g_ev_count = rem;
+    } else {
+        g_ev_count = 0;
+        g_text_len = 0;
+    }
+    pthread_mutex_unlock(&g_ev_mu);
+    return (uint64_t)n;
+}
+
+uint64_t blood_gobj_queued_count(void) {
+    pthread_mutex_lock(&g_ev_mu);
+    uint64_t n = (uint64_t)g_ev_count;
+    pthread_mutex_unlock(&g_ev_mu);
+    return n;
+}
+
+// ---- Refcounting helpers ----
+uint64_t blood_gobj_ref_sink(uint64_t raw) {
+    if (raw == 0) return 0;
+    return (uint64_t)(uintptr_t)g_object_ref_sink((gpointer)(uintptr_t)raw);
+}
+
+uint64_t blood_gobj_ref(uint64_t raw) {
+    if (raw == 0) return 0;
+    return (uint64_t)(uintptr_t)g_object_ref((gpointer)(uintptr_t)raw);
+}
+
+void blood_gobj_unref(uint64_t raw) {
+    if (raw == 0) return;
+    g_object_unref((gpointer)(uintptr_t)raw);
+}
+
+int32_t blood_gobj_is_floating(uint64_t raw) {
+    if (raw == 0) return 0;
+    return g_object_is_floating((gpointer)(uintptr_t)raw) ? 1 : 0;
+}
+
+uint64_t blood_gobj_type_name(uint64_t raw, uint8_t *out, size_t out_cap) {
+    if (raw == 0 || out == NULL || out_cap == 0) return 0;
+    const char *name = g_type_name_from_instance((gpointer)(uintptr_t)raw);
+    if (name == NULL) return 0;
+    size_t len = strlen(name);
+    if (len > out_cap) len = out_cap;
+    memcpy(out, name, len);
+    return (uint64_t)len;
+}
+
+void blood_gobj_signal_disconnect(uint64_t raw, uint64_t handler_id) {
+    if (raw == 0 || handler_id == 0) return;
+    g_signal_handler_disconnect((gpointer)(uintptr_t)raw, (unsigned long)handler_id);
+}
+
+// ---- Main context iteration & cross-thread timers/wakeups ----
+int32_t blood_gobj_main_iteration(int32_t may_block) {
+    return g_main_context_iteration(NULL, may_block ? 1 : 0) ? 1 : 0;
+}
+
+int32_t blood_gobj_main_pending(void) {
+    return g_main_context_pending(NULL) ? 1 : 0;
+}
+
+void blood_gobj_main_wakeup(void) {
+    g_main_context_wakeup(NULL);
+}
+
+// Pump GLib main context: block until at least one source or event fires if
+// `may_block != 0` and no events are queued yet, then drain any ready non-blocking iterations.
+uint64_t blood_gobj_poll_events(
+    int32_t may_block,
+    BloodRawEvent *out_events,
+    size_t out_events_cap,
+    uint8_t *out_text,
+    size_t out_text_cap,
+    uint64_t *out_text_written
+) {
+    if (blood_gobj_queued_count() == 0) {
+        g_main_context_iteration(NULL, may_block ? 1 : 0);
+    }
+    // Coalesce immediately ready sources (up to 64 iterations to avoid starving Blood).
+    for (int i = 0; i < 64 && g_main_context_pending(NULL); ++i) {
+        g_main_context_iteration(NULL, 0);
+    }
+    return blood_gobj_drain_events(out_events, out_events_cap, out_text, out_text_cap, out_text_written);
+}
+
+typedef struct {
+    uint32_t kind;
+    uint32_t slot;
+    int64_t payload;
+    int32_t repeat;
+} BloodTimerCtx;
+
+static gboolean on_blood_timer_fire(gpointer user_data) {
+    BloodTimerCtx *ctx = (BloodTimerCtx *)user_data;
+    blood_gobj_push_event(ctx->kind, ctx->slot, ctx->payload, 0, NULL, 0);
+    return ctx->repeat ? 1 : 0;
+}
+
+static void on_blood_timer_free(gpointer user_data) {
+    free(user_data);
+}
+
+// Schedule a one-shot timeout (in milliseconds) that pushes EV_TIMEOUT (8).
+uint32_t blood_gobj_timeout_once(uint32_t delay_ms, uint32_t slot, int64_t payload) {
+    BloodTimerCtx *ctx = (BloodTimerCtx *)malloc(sizeof(BloodTimerCtx));
+    if (ctx == NULL) return 0;
+    ctx->kind = 8u;
+    ctx->slot = slot;
+    ctx->payload = payload;
+    ctx->repeat = 0;
+    return (uint32_t)g_timeout_add_full(0, delay_ms, on_blood_timer_fire, ctx, on_blood_timer_free);
+}
+
+// Thread-safe wakeup from any Blood background task into GLib main thread (pushes EV_WAKE = 9).
+uint32_t blood_gobj_idle_wake(uint32_t slot, int64_t payload) {
+    BloodTimerCtx *ctx = (BloodTimerCtx *)malloc(sizeof(BloodTimerCtx));
+    if (ctx == NULL) return 0;
+    ctx->kind = 9u;
+    ctx->slot = slot;
+    ctx->payload = payload;
+    ctx->repeat = 0;
+    return (uint32_t)g_idle_add_full(0, on_blood_timer_fire, ctx, on_blood_timer_free);
+}
+
+int32_t blood_gobj_source_remove(uint32_t source_id) {
+    if (source_id == 0) return 0;
+    return g_source_remove(source_id) ? 1 : 0;
+}

@@ -1,0 +1,1026 @@
+/// Keyed Structure-of-Arrays (SoA) widget diff engine for `adw.app`.
+/// Reconciles `Decl<Msg>` against retained `CommittedNode`s, mutating ONLY properties
+/// that actually changed, skipping `v.memo(key, rev)` subtrees in O(1), and destroying
+/// removed widgets cleanly with zero GObject reference leaks.
+namespace adw.app
+
+/// Retained state of a committed widget or transparent `Memo` node.
+priv struct CommittedNode {
+    alive: bool = false
+    key_hash: u64 = 0u64
+    kind: NodeKind = .Label
+    handles: WidgetHandles = WidgetHandles {}
+    slot: u32 = 0u32
+    seen_gen: u64 = 0u64
+
+    // Cached property values for zero-allocation diffing
+    str1: str = ""
+    str2: str = ""
+    str3: str = ""
+    tooltip: str = ""
+    flags: u32 = FLAG_DEFAULT
+    int1: i32 = 0i32
+    layout_packed: u32 = 0u32
+    f64_1_bits: u64 = 0u64
+    xalign: f32 = -1.0f32
+    margins: Margins = Margins {}
+    size_req: SizeReq = SizeReq {}
+    rev: u64 = 0u64
+    css_classes: Vec<str> = []
+
+    // Logical child key hashes (used for Memo hit liveness traversal)
+    logical_children: Vec<u64> = []
+    // Flattened real widget handles produced by this Memo subtree
+    memo_handles: Vec<u64> = []
+
+    // Attached real widget handles per container region
+    attached_main: Vec<u64> = []
+    attached_aux_a: Vec<u64> = [] // ToolbarView.HeaderStart or SplitView.Sidebar
+    attached_aux_b: Vec<u64> = [] // ToolbarView.HeaderEnd
+}
+
+priv fn bytes_eq(a: [u8], b: [u8]) -> bool {
+    let n = a.len()
+    if n != b.len() {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < n {
+        if a[i] != b[i] {
+            return false
+        }
+        i += 1u64
+    }
+    true
+}
+
+priv fn span_eq_str(pool: std.bytes.Bytes, span: StrSpan, s: str) -> bool {
+    let sb: [u8] = s
+    if span.len.to_u64() != sb.len() {
+        return false
+    }
+    if span.len == 0u32 {
+        return true
+    }
+    bytes_eq(span_bytes(pool, span), sb)
+}
+
+priv fn vec_u64_eq_slice(a: Vec<u64>, b: [u64]) -> bool {
+    let n = a.len()
+    if n != b.len() {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < n {
+        if a[i] != b[i] {
+            return false
+        }
+        i += 1u64
+    }
+    true
+}
+
+priv fn vec_u64_is_prefix_slice(prefix: Vec<u64>, full: [u64]) -> bool {
+    let pn = prefix.len()
+    if pn > full.len() {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < pn {
+        if prefix[i] != full[i] {
+            return false
+        }
+        i += 1u64
+    }
+    true
+}
+
+/// Retained widget tree and diffing scratch buffers.
+pub struct Reconciler {
+    priv nodes: Vec<CommittedNode> = []
+    priv free_indices: Vec<u64> = []
+    priv key_to_idx: Map<u64, u64> = Map.new<u64, u64>()
+    priv handle_scratch: Vec<u64> = []
+    priv root_handle: u64 = 0u64
+    priv gen: u64 = 0u64
+}
+
+pub fn Reconciler.new() -> Reconciler {
+    Reconciler {
+        handle_scratch: Vec.with_capacity<u64>(256u64),
+    }
+}
+
+priv fn free_slot<Msg>(mut decl: Decl<Msg>, kh: u64, slot: u32) {
+    let _ = decl.key_to_slot.remove(kh)
+    if slot == 0u32 { return }
+    let idx = slot.to_u64()
+    if idx < decl.slot_msgs.len() {
+        decl.slot_msgs[idx] = .None
+        decl.slot_free.push(slot)
+    }
+}
+
+priv fn Reconciler.alloc_node_idx(mut r: Reconciler) -> u64 {
+    if !r.free_indices.is_empty() {
+        let idx = try { r.free_indices.pop()? } catch { std.NotFound => 0u64 }
+        r.nodes[idx] = CommittedNode { alive: true }
+        return idx
+    }
+    let idx = r.nodes.len()
+    r.nodes.push(CommittedNode { alive: true })
+    idx
+}
+
+/// Mark a memoized subtree (and all of its committed descendants) as alive for `gen`.
+priv fn Reconciler.mark_subtree_alive(mut r: Reconciler, key_hash: u64, gen: u64) {
+    let idx = match r.key_to_idx.lookup(key_hash) {
+        .Some(i) => i
+        .None => return
+    }
+    r.nodes[idx].seen_gen = gen
+    let n_children = r.nodes[idx].logical_children.len()
+    let i: u64 = 0u64
+    while i < n_children {
+        let child_kh = r.nodes[idx].logical_children[i]
+        r.mark_subtree_alive(child_kh, gen)
+        i += 1u64
+    }
+}
+
+/// Compare CSS class linked list in `Decl` against `committed.css_classes` with zero allocs if equal.
+priv fn Reconciler.sync_css<Msg>(
+    mut r: Reconciler,
+    decl: Decl<Msg>,
+    c_idx: u64,
+    d_idx: u64,
+    widget_h: u64,
+    mut stats: ReconcileStats,
+) needs { Backend } {
+    // Fast check: count & order equality without allocating
+    let old_len = r.nodes[c_idx].css_classes.len()
+    let cur = decl.css_head[d_idx]
+    let pos: u64 = 0u64
+    let identical = true
+    while cur != NO_NODE {
+        if pos >= old_len {
+            identical = false
+            break
+        }
+        let span = decl.css_links[cur.to_u64()].span
+        if !span_eq_str(decl.text_pool, span, r.nodes[c_idx].css_classes[pos]) {
+            identical = false
+            break
+        }
+        cur = decl.css_links[cur.to_u64()].next
+        pos += 1u64
+    }
+    if identical && pos == old_len {
+        return
+    }
+
+    // Slow path: CSS classes actually changed; materialize new list and diff
+    let new_classes: Vec<str> = []
+    let p = decl.css_head[d_idx]
+    while p != NO_NODE {
+        let s = span_to_str(decl.text_pool, decl.css_links[p.to_u64()].span)
+        if !new_classes.contains(s) {
+            new_classes.push(move s)
+        }
+        p = decl.css_links[p.to_u64()].next
+    }
+
+    // Remove classes no longer present
+    let oi: u64 = 0u64
+    while oi < r.nodes[c_idx].css_classes.len() {
+        if !new_classes.contains(r.nodes[c_idx].css_classes[oi]) {
+            Backend.remove_css_class(widget_h, r.nodes[c_idx].css_classes[oi])
+            stats.prop_mutations += 1u64
+        }
+        oi += 1u64
+    }
+    // Add newly added classes
+    let ni: u64 = 0u64
+    while ni < new_classes.len() {
+        if !r.nodes[c_idx].css_classes.contains(new_classes[ni]) {
+            Backend.add_css_class(widget_h, new_classes[ni])
+            stats.prop_mutations += 1u64
+        }
+        ni += 1u64
+    }
+    r.nodes[c_idx].css_classes = move new_classes
+}
+
+/// Sync all common + kind-specific properties from `decl[d_idx]` to `nodes[c_idx]`.
+priv fn Reconciler.sync_props<Msg>(
+    mut r: Reconciler,
+    decl: Decl<Msg>,
+    c_idx: u64,
+    d_idx: u64,
+    is_new: bool,
+    mut stats: ReconcileStats,
+) needs { Backend } {
+    let kind = r.nodes[c_idx].kind
+    if kind == .Memo { return }
+    let handles = r.nodes[c_idx].handles
+    let h = handles.main
+
+    // 1. Common widget properties
+    let new_flags = decl.flags[d_idx]
+    let old_flags = r.nodes[c_idx].flags
+
+    let new_vis = (new_flags & FLAG_VISIBLE) != 0u32
+    let old_vis = (old_flags & FLAG_VISIBLE) != 0u32
+    if new_vis != old_vis {
+        Backend.set_visible(h, new_vis)
+        stats.prop_mutations += 1u64
+    }
+
+    let new_sens = (new_flags & FLAG_SENSITIVE) != 0u32
+    let old_sens = (old_flags & FLAG_SENSITIVE) != 0u32
+    if new_sens != old_sens {
+        Backend.set_sensitive(h, new_sens)
+        stats.prop_mutations += 1u64
+    }
+
+    let new_hexp = (new_flags & FLAG_HEXPAND) != 0u32
+    let new_vexp = (new_flags & FLAG_VEXPAND) != 0u32
+    let old_hexp = (old_flags & FLAG_HEXPAND) != 0u32
+    let old_vexp = (old_flags & FLAG_VEXPAND) != 0u32
+    if new_hexp != old_hexp || new_vexp != old_vexp {
+        Backend.set_expand(h, new_hexp, new_vexp)
+        stats.prop_mutations += 1u64
+    }
+
+    let new_margins = decl.margins[d_idx]
+    if new_margins != r.nodes[c_idx].margins {
+        Backend.set_margins(h, new_margins.top, new_margins.bottom, new_margins.start, new_margins.end)
+        r.nodes[c_idx].margins = new_margins
+        stats.prop_mutations += 1u64
+    }
+
+    let new_lp = decl.layout_packed[d_idx]
+    let old_lp = r.nodes[c_idx].layout_packed
+    let new_ha = unpack_halign(new_lp)
+    let new_va = unpack_valign(new_lp)
+    let old_ha = unpack_halign(old_lp)
+    let old_va = unpack_valign(old_lp)
+    if new_ha != old_ha || new_va != old_va {
+        Backend.set_align(h, new_ha, new_va)
+        stats.prop_mutations += 1u64
+    }
+
+    let new_sr = decl.size_req[d_idx]
+    if new_sr != r.nodes[c_idx].size_req {
+        Backend.set_size_request(h, new_sr.w, new_sr.h)
+        r.nodes[c_idx].size_req = new_sr
+        stats.prop_mutations += 1u64
+    }
+
+    let tip_span = decl.tooltip_span[d_idx]
+    if !span_eq_str(decl.text_pool, tip_span, r.nodes[c_idx].tooltip) {
+        let s = span_to_str(decl.text_pool, tip_span)
+        Backend.set_tooltip(h, s)
+        r.nodes[c_idx].tooltip = move s
+        stats.prop_mutations += 1u64
+    }
+
+    r.sync_css(decl, c_idx, d_idx, h, mut stats)
+
+    // 2. Kind-specific properties
+    let sp1 = decl.str1[d_idx]
+    let sp2 = decl.str2[d_idx]
+    let sp3 = decl.str3[d_idx]
+    let new_int1 = decl.int1[d_idx]
+    let new_f1 = decl.f64_1[d_idx]
+    let new_f1_bits = std.f64.to_bits(new_f1)
+    let new_active = (new_flags & FLAG_ACTIVE) != 0u32
+    let old_active = (old_flags & FLAG_ACTIVE) != 0u32
+
+    match kind {
+        .VBox | .HBox => {
+            if !is_new && new_int1 != r.nodes[c_idx].int1 {
+                Backend.set_box_spacing(h, new_int1)
+                stats.prop_mutations += 1u64
+            }
+            r.nodes[c_idx].int1 = new_int1
+        }
+        .Clamp => {
+            if is_new || new_int1 != r.nodes[c_idx].int1 {
+                if new_int1 > 0i32 {
+                    Backend.set_clamp_max_size(h, new_int1)
+                    stats.prop_mutations += 1u64
+                }
+                r.nodes[c_idx].int1 = new_int1
+            }
+        }
+        .PrefsGroup => {
+            let t_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
+            let d_diff = !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2)
+            if t_diff || d_diff {
+                if t_diff { r.nodes[c_idx].str1 = span_to_str(decl.text_pool, sp1) }
+                if d_diff { r.nodes[c_idx].str2 = span_to_str(decl.text_pool, sp2) }
+                Backend.set_prefs_group(h, r.nodes[c_idx].str1, r.nodes[c_idx].str2)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .ToolbarView => {
+            let t_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
+            let s_diff = !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2)
+            if is_new || t_diff || s_diff {
+                if t_diff { r.nodes[c_idx].str1 = span_to_str(decl.text_pool, sp1) }
+                if s_diff { r.nodes[c_idx].str2 = span_to_str(decl.text_pool, sp2) }
+                Backend.set_window_title(handles.aux2, r.nodes[c_idx].str1, r.nodes[c_idx].str2)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .SplitView => {
+            let st_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
+            if is_new || st_diff {
+                if st_diff { r.nodes[c_idx].str1 = span_to_str(decl.text_pool, sp1) }
+                Backend.set_nav_page_title(handles.aux1, r.nodes[c_idx].str1)
+                stats.prop_mutations += 1u64
+            }
+            let ct_diff = !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2)
+            if is_new || ct_diff {
+                if ct_diff { r.nodes[c_idx].str2 = span_to_str(decl.text_pool, sp2) }
+                Backend.set_nav_page_title(handles.aux2, r.nodes[c_idx].str2)
+                stats.prop_mutations += 1u64
+            }
+            r.nodes[c_idx].int1 = new_int1
+        }
+        .ListBox => {
+            let new_sm = unpack_sel_mode(new_lp)
+            let old_sm = unpack_sel_mode(old_lp)
+            if is_new || new_sm != old_sm || new_int1 != r.nodes[c_idx].int1 {
+                Backend.set_listbox_selection(h, new_sm, new_int1)
+                r.nodes[c_idx].int1 = new_int1
+                stats.prop_mutations += 1u64
+            }
+        }
+        .Label => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_label_text(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            let new_xa = decl.xalign[d_idx]
+            if new_xa >= 0.0f32 && new_xa != r.nodes[c_idx].xalign {
+                Backend.set_label_xalign(h, new_xa)
+                r.nodes[c_idx].xalign = new_xa
+                stats.prop_mutations += 1u64
+            }
+            let new_wrap = (new_flags & FLAG_WRAP) != 0u32
+            let old_wrap = (old_flags & FLAG_WRAP) != 0u32
+            if new_wrap != old_wrap {
+                Backend.set_label_wrap(h, new_wrap)
+                stats.prop_mutations += 1u64
+            }
+            let new_sel = (new_flags & FLAG_SELECTABLE) != 0u32
+            let old_sel = (old_flags & FLAG_SELECTABLE) != 0u32
+            if new_sel != old_sel {
+                Backend.set_label_selectable(h, new_sel)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .Button => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_button_label(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+        }
+        .IconButton => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_button_icon(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+        }
+        .ToggleButton | .CheckButton => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_button_label(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            if is_new && new_active || !is_new && new_active != old_active {
+                Backend.set_toggle_active(kind, h, new_active)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .Switch => {
+            if is_new && new_active || !is_new && new_active != old_active {
+                Backend.set_toggle_active(kind, h, new_active)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .Entry | .SearchEntry => {
+            if !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2) {
+                let s = span_to_str(decl.text_pool, sp2)
+                Backend.set_entry_placeholder(kind, h, s)
+                r.nodes[c_idx].str2 = move s
+                stats.prop_mutations += 1u64
+            }
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_entry_text(kind, h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+        }
+        .Scale => {
+            if is_new || new_f1_bits != r.nodes[c_idx].f64_1_bits {
+                Backend.set_scale_value(h, new_f1)
+                r.nodes[c_idx].f64_1_bits = new_f1_bits
+                stats.prop_mutations += 1u64
+            }
+        }
+        .ProgressBar => {
+            let t_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
+            if is_new || t_diff || new_f1_bits != r.nodes[c_idx].f64_1_bits {
+                if t_diff { r.nodes[c_idx].str1 = span_to_str(decl.text_pool, sp1) }
+                r.nodes[c_idx].f64_1_bits = new_f1_bits
+                Backend.set_progress(h, new_f1, r.nodes[c_idx].str1)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .Image => {
+            let i_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
+            if is_new || i_diff || new_int1 != r.nodes[c_idx].int1 {
+                if i_diff { r.nodes[c_idx].str1 = span_to_str(decl.text_pool, sp1) }
+                r.nodes[c_idx].int1 = new_int1
+                Backend.set_image_icon(h, r.nodes[c_idx].str1, new_int1)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .ActionRow => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_row_title(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            if !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2) {
+                let s = span_to_str(decl.text_pool, sp2)
+                Backend.set_action_row_subtitle(h, s)
+                r.nodes[c_idx].str2 = move s
+                stats.prop_mutations += 1u64
+            }
+        }
+        .InfoRow => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_row_title(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            if !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2) {
+                let s = span_to_str(decl.text_pool, sp2)
+                Backend.set_action_row_subtitle(h, s)
+                r.nodes[c_idx].str2 = move s
+                stats.prop_mutations += 1u64
+            }
+            if !span_eq_str(decl.text_pool, sp3, r.nodes[c_idx].str3) {
+                let s = span_to_str(decl.text_pool, sp3)
+                Backend.set_label_text(handles.aux1, s)
+                r.nodes[c_idx].str3 = move s
+                stats.prop_mutations += 1u64
+            }
+        }
+        .SwitchRow => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_row_title(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            if !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2) {
+                let s = span_to_str(decl.text_pool, sp2)
+                Backend.set_action_row_subtitle(h, s)
+                r.nodes[c_idx].str2 = move s
+                stats.prop_mutations += 1u64
+            }
+            if is_new && new_active || !is_new && new_active != old_active {
+                Backend.set_toggle_active(.SwitchRow, h, new_active)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .EntryRow => {
+            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_row_title(h, s)
+                r.nodes[c_idx].str1 = move s
+                stats.prop_mutations += 1u64
+            }
+            if !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2) {
+                let s = span_to_str(decl.text_pool, sp2)
+                Backend.set_entry_text(.EntryRow, h, s)
+                r.nodes[c_idx].str2 = move s
+                stats.prop_mutations += 1u64
+            }
+        }
+        .StatusPage => {
+            let t_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
+            let d_diff = !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2)
+            let i_diff = !span_eq_str(decl.text_pool, sp3, r.nodes[c_idx].str3)
+            if is_new || t_diff || d_diff || i_diff {
+                if t_diff { r.nodes[c_idx].str1 = span_to_str(decl.text_pool, sp1) }
+                if d_diff { r.nodes[c_idx].str2 = span_to_str(decl.text_pool, sp2) }
+                if i_diff { r.nodes[c_idx].str3 = span_to_str(decl.text_pool, sp3) }
+                Backend.set_status_page(h, r.nodes[c_idx].str3, r.nodes[c_idx].str1, r.nodes[c_idx].str2)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .Banner => {
+            let t_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
+            let b_diff = !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2)
+            if is_new || t_diff || b_diff || new_active != old_active {
+                if t_diff { r.nodes[c_idx].str1 = span_to_str(decl.text_pool, sp1) }
+                if b_diff { r.nodes[c_idx].str2 = span_to_str(decl.text_pool, sp2) }
+                Backend.set_banner(h, r.nodes[c_idx].str1, r.nodes[c_idx].str2, new_active)
+                stats.prop_mutations += 1u64
+            }
+        }
+        .VList => {
+            let new_rev = decl.revs[d_idx]
+            if is_new || new_rev != r.nodes[c_idx].rev {
+                let s = span_to_str(decl.text_pool, sp1)
+                Backend.set_vlist_rows(h, s)
+                r.nodes[c_idx].rev = new_rev
+                stats.prop_mutations += 1u64
+            }
+        }
+        _ => {}
+    }
+
+    r.nodes[c_idx].flags = new_flags
+    r.nodes[c_idx].layout_packed = new_lp
+}
+
+/// Reconcile one container slot's attached child handles (`old_list` vs `desired`).
+/// Returns `true` if the container had to be rebuilt (`PrefsPage` removal/reorder).
+priv fn sync_child_list(
+    kind: NodeKind,
+    handles: WidgetHandles,
+    slot_role: ChildSlot,
+    mut old_list: Vec<u64>,
+    desired: [u64],
+) -> bool needs { Backend } {
+    if vec_u64_eq_slice(old_list, desired) {
+        return false
+    }
+    if vec_u64_is_prefix_slice(old_list, desired) {
+        let i = old_list.len()
+        while i < desired.len() {
+            let ch = desired[i]
+            Backend.container_attach(kind, handles, slot_role, ch)
+            old_list.push(ch)
+            i += 1u64
+        }
+        return false
+    }
+
+    // PrefsPage has no remove API in AdwSys; signal caller to rebuild PrefsPage cleanly
+    if kind == .PrefsPage {
+        return true
+    }
+
+    if kind == .PrefsGroup {
+        let i: u64 = 0u64
+        while i < old_list.len() {
+            Backend.container_detach(kind, handles, slot_role, old_list[i])
+            i += 1u64
+        }
+    } else {
+        Backend.container_clear(kind, handles, slot_role)
+    }
+    old_list.clear()
+    let j: u64 = 0u64
+    while j < desired.len() {
+        let ch = desired[j]
+        Backend.container_attach(kind, handles, slot_role, ch)
+        old_list.push(ch)
+        j += 1u64
+    }
+    false
+}
+
+/// Recursively reconcile declared node `d_idx`, appending its resulting real widget handle(s)
+/// to `r.handle_scratch` (1 handle for real widgets; 0..N handles for transparent `Memo` groups).
+priv fn Reconciler.reconcile_node<Msg>(
+    mut r: Reconciler,
+    mut decl: Decl<Msg>,
+    d_idx_u32: u32,
+    win_handle: u64,
+    gen: u64,
+    mut stats: ReconcileStats,
+) needs { Backend } fails { gobject.GError } {
+    let d_idx = d_idx_u32.to_u64()
+    let kind = decl.kinds[d_idx]
+    let kh = decl.key_hashes[d_idx]
+
+    // Fast path: O(1) memo hit!
+    if kind == .Memo && (decl.flags[d_idx] & FLAG_MEMO_HIT) != 0u32 {
+        if r.key_to_idx.lookup(kh) is .Some(c_idx) {
+            if r.nodes[c_idx].kind == .Memo && r.nodes[c_idx].rev == decl.revs[d_idx] {
+                r.mark_subtree_alive(kh, gen)
+                let mlen = r.nodes[c_idx].memo_handles.len()
+                let i: u64 = 0u64
+                while i < mlen {
+                    r.handle_scratch.push(r.nodes[c_idx].memo_handles[i])
+                    i += 1u64
+                }
+                return
+            }
+        }
+    }
+
+    // Lookup or create committed node
+    let existing = r.key_to_idx.lookup(kh)
+    let c_idx: u64 = 0u64
+    let is_new = false
+
+    match existing {
+        .Some(idx) => {
+            if r.nodes[idx].kind == kind {
+                c_idx = idx
+            } else {
+                // Structural kind swap under same key: destroy old widget immediately
+                let old_k = r.nodes[idx].kind
+                let old_h = r.nodes[idx].handles
+                let old_slot = r.nodes[idx].slot
+                if old_k == .Memo {
+                    let _ = decl.memo_prev.remove(kh)
+                }
+                let new_slot = decl.node_slot[d_idx]
+                if old_slot != 0u32 && old_slot != new_slot {
+                    free_slot(mut decl, kh, old_slot)
+                }
+                if old_k != .Memo {
+                    Backend.destroy_widget(old_k, old_h)
+                    stats.widgets_removed += 1u64
+                }
+                let _ = r.key_to_idx.remove(kh)
+                r.nodes[idx].alive = false
+                r.free_indices.push(idx)
+                is_new = true
+            }
+        }
+        .None => {
+            is_new = true
+        }
+    }
+
+    if is_new {
+        c_idx = r.alloc_node_idx()
+        let slot: u32 = decl.node_slot[d_idx]
+        let handles = if kind == .Memo {
+            WidgetHandles {}
+        } else {
+            let key_s = span_to_str(decl.text_pool, decl.key_spans[d_idx])
+            let orient = unpack_orientation(decl.layout_packed[d_idx])
+            let created = Backend.create_widget(
+                kind,
+                key_s,
+                slot,
+                orient,
+                decl.int1[d_idx],
+                decl.f64_2[d_idx],
+                decl.f64_3[d_idx],
+                decl.f64_4[d_idx],
+            )?
+            stats.widgets_created += 1u64
+            // Register adaptive breakpoint for SplitView if requested
+            if kind == .SplitView && decl.int1[d_idx] > 0i32 && win_handle != 0u64 {
+                let bp = decl.int1[d_idx]
+                Backend.window_add_bool_breakpoint(win_handle, "max-width: ${bp}sp", created.main, "collapsed", true)
+            }
+            created
+        }
+
+        let def_exp = kind.default_expand()
+        let init_flags = FLAG_DEFAULT
+        if def_exp { init_flags = init_flags | FLAG_HEXPAND | FLAG_VEXPAND }
+
+        r.nodes[c_idx].alive = true
+        r.nodes[c_idx].key_hash = kh
+        r.nodes[c_idx].kind = kind
+        r.nodes[c_idx].handles = handles
+        r.nodes[c_idx].slot = slot
+        r.nodes[c_idx].flags = init_flags
+        r.nodes[c_idx].int1 = if kind == .VBox || kind == .HBox { decl.int1[d_idx] } else { 0i32 }
+        r.nodes[c_idx].layout_packed = pack_layout(unpack_orientation(decl.layout_packed[d_idx]), .Fill, .Fill, .None)
+        r.key_to_idx.insert(kh, c_idx)
+    }
+
+    r.nodes[c_idx].seen_gen = gen
+
+    // Sync properties
+    r.sync_props(decl, c_idx, d_idx, is_new, mut stats)
+
+    // Reconcile children if container or Memo
+    if kind == .Memo {
+        r.nodes[c_idx].logical_children.clear()
+        r.nodes[c_idx].memo_handles.clear()
+        let base = r.handle_scratch.len()
+        let child = decl.first_child[d_idx]
+        while child != NO_NODE {
+            let child_kh = decl.key_hashes[child.to_u64()]
+            r.nodes[c_idx].logical_children.push(child_kh)
+            r.reconcile_node(mut decl, child, win_handle, gen, mut stats)?
+            child = decl.next_sibling[child.to_u64()]
+        }
+        let rev = decl.revs[d_idx]
+        r.nodes[c_idx].rev = rev
+        decl.memo_prev.insert(kh, rev)
+        let i = base
+        let end = r.handle_scratch.len()
+        while i < end {
+            r.nodes[c_idx].memo_handles.push(r.handle_scratch[i])
+            i += 1u64
+        }
+        // Leave collected handles on `r.handle_scratch` for enclosing parent!
+        return
+    }
+
+    if kind.is_container() {
+        r.nodes[c_idx].logical_children.clear()
+        let handles = r.nodes[c_idx].handles
+
+        if kind == .ToolbarView {
+            let start_base = r.handle_scratch.len()
+            let ch = decl.first_child[d_idx]
+            while ch != NO_NODE {
+                let cu = ch.to_u64()
+                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
+                if decl.child_slots[cu] == .HeaderStart {
+                    r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
+                }
+                ch = decl.next_sibling[cu]
+            }
+            let _ = sync_child_list(.ToolbarView, handles, .HeaderStart, mut r.nodes[c_idx].attached_aux_a, r.handle_scratch.view_of()[start_base..r.handle_scratch.len()])
+            r.handle_scratch.truncate(start_base)
+
+            let end_base = r.handle_scratch.len()
+            ch = decl.first_child[d_idx]
+            while ch != NO_NODE {
+                let cu = ch.to_u64()
+                if decl.child_slots[cu] == .HeaderEnd {
+                    r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
+                }
+                ch = decl.next_sibling[cu]
+            }
+            let _ = sync_child_list(.ToolbarView, handles, .HeaderEnd, mut r.nodes[c_idx].attached_aux_b, r.handle_scratch.view_of()[end_base..r.handle_scratch.len()])
+            r.handle_scratch.truncate(end_base)
+
+            let main_base = r.handle_scratch.len()
+            ch = decl.first_child[d_idx]
+            while ch != NO_NODE {
+                let cu = ch.to_u64()
+                let cs = decl.child_slots[cu]
+                if cs != .HeaderStart && cs != .HeaderEnd {
+                    r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
+                }
+                ch = decl.next_sibling[cu]
+            }
+            let _ = sync_child_list(.ToolbarView, handles, .Main, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[main_base..r.handle_scratch.len()])
+            r.handle_scratch.truncate(main_base)
+        } else if kind == .SplitView {
+            let side_base = r.handle_scratch.len()
+            let ch = decl.first_child[d_idx]
+            while ch != NO_NODE {
+                let cu = ch.to_u64()
+                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
+                if decl.child_slots[cu] == .Sidebar {
+                    r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
+                }
+                ch = decl.next_sibling[cu]
+            }
+            let _ = sync_child_list(.SplitView, handles, .Sidebar, mut r.nodes[c_idx].attached_aux_a, r.handle_scratch.view_of()[side_base..r.handle_scratch.len()])
+            r.handle_scratch.truncate(side_base)
+
+            let cont_base = r.handle_scratch.len()
+            ch = decl.first_child[d_idx]
+            while ch != NO_NODE {
+                let cu = ch.to_u64()
+                if decl.child_slots[cu] != .Sidebar {
+                    r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
+                }
+                ch = decl.next_sibling[cu]
+            }
+            let _ = sync_child_list(.SplitView, handles, .Content, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[cont_base..r.handle_scratch.len()])
+            r.handle_scratch.truncate(cont_base)
+        } else {
+            let base = r.handle_scratch.len()
+            let ch = decl.first_child[d_idx]
+            while ch != NO_NODE {
+                let cu = ch.to_u64()
+                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
+                r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
+                ch = decl.next_sibling[cu]
+            }
+            let end = r.handle_scratch.len()
+            let needs_rebuild = sync_child_list(kind, handles, .Main, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[base..end])
+            if kind == .ListBox && is_new && r.nodes[c_idx].int1 >= 0i32 {
+                Backend.set_listbox_selection(handles.main, unpack_sel_mode(r.nodes[c_idx].layout_packed), r.nodes[c_idx].int1)
+            }
+            if needs_rebuild && kind == .PrefsPage {
+                Backend.destroy_widget(.PrefsPage, handles)
+                stats.widgets_removed += 1u64
+                let key_s = span_to_str(decl.text_pool, decl.key_spans[d_idx])
+                let rebuilt = Backend.create_widget(.PrefsPage, key_s, 0u32, .Vertical, 0i32, 0.0, 0.0, 0.0)?
+                stats.widgets_created += 1u64
+                r.nodes[c_idx].handles = rebuilt
+                r.nodes[c_idx].attached_main.clear()
+                let j = base
+                while j < end {
+                    let ch_h = r.handle_scratch[j]
+                    Backend.container_attach(.PrefsPage, rebuilt, .Main, ch_h)
+                    r.nodes[c_idx].attached_main.push(ch_h)
+                    j += 1u64
+                }
+            }
+            r.handle_scratch.truncate(base)
+        }
+    }
+
+    if r.nodes[c_idx].handles.main != 0u64 {
+        r.handle_scratch.push(r.nodes[c_idx].handles.main)
+    }
+}
+
+/// Commit the populated `decl` against `Backend`, wrapping all widget mutations
+/// in `begin_batch()` / `end_batch()` to guarantee zero signal echo loops.
+pub fn Reconciler.commit<Msg>(
+    mut r: Reconciler,
+    mut decl: Decl<Msg>,
+    win_handle: u64,
+    toast_overlay: u64,
+) -> ReconcileStats needs { Backend } fails { gobject.GError } {
+    r.gen += 1u64
+    let gen = r.gen
+    let stats = ReconcileStats {
+        nodes_declared: decl.node_count(),
+        nodes_memo_skipped: decl.memo_skipped,
+    }
+
+    Backend.begin_batch()
+    defer Backend.end_batch()
+
+    r.handle_scratch.clear()
+    if decl.node_count() > 0u64 {
+        let i: u64 = 0u64
+        let n = decl.node_count()
+        while i < n {
+            if decl.parents[i] == NO_NODE {
+                r.reconcile_node(mut decl, i.to_u32(), win_handle, gen, mut stats)?
+            }
+            i += 1u64
+        }
+    }
+
+    let new_root = if !r.handle_scratch.is_empty() { r.handle_scratch[0u64] } else { 0u64 }
+    r.handle_scratch.clear()
+    if new_root != r.root_handle {
+        Backend.window_set_root(toast_overlay, new_root)
+        r.root_handle = new_root
+    }
+
+    // Sweep dead nodes not visited in this generation.
+    // First clear dead containers so child refs are detached cleanly before unreffing.
+    let i: u64 = 0u64
+    while i < r.nodes.len() {
+        if r.nodes[i].alive && r.nodes[i].seen_gen != gen {
+            let k = r.nodes[i].kind
+            if k != .Memo && k.is_container() {
+                let h = r.nodes[i].handles
+                if k == .PrefsGroup {
+                    let ci: u64 = 0u64
+                    while ci < r.nodes[i].attached_main.len() {
+                        Backend.container_detach(.PrefsGroup, h, .Main, r.nodes[i].attached_main[ci])
+                        ci += 1u64
+                    }
+                } else if k == .ToolbarView {
+                    Backend.container_clear(.ToolbarView, h, .HeaderStart)
+                    Backend.container_clear(.ToolbarView, h, .HeaderEnd)
+                    Backend.container_clear(.ToolbarView, h, .Main)
+                } else if k == .SplitView {
+                    Backend.container_clear(.SplitView, h, .Sidebar)
+                    Backend.container_clear(.SplitView, h, .Content)
+                } else if k != .PrefsPage {
+                    Backend.container_clear(k, h, .Main)
+                }
+            }
+        }
+        i += 1u64
+    }
+
+    let j: u64 = 0u64
+    while j < r.nodes.len() {
+        if r.nodes[j].alive && r.nodes[j].seen_gen != gen {
+            let kh = r.nodes[j].key_hash
+            let k = r.nodes[j].kind
+            let h = r.nodes[j].handles
+            let slot = r.nodes[j].slot
+            let _ = r.key_to_idx.remove(kh)
+            if k == .Memo {
+                let _ = decl.memo_prev.remove(kh)
+            }
+            free_slot(mut decl, kh, slot)
+            if k != .Memo {
+                Backend.destroy_widget(k, h)
+                stats.widgets_removed += 1u64
+            }
+            r.nodes[j].alive = false
+            r.nodes[j].attached_main.clear()
+            r.nodes[j].attached_aux_a.clear()
+            r.nodes[j].attached_aux_b.clear()
+            r.nodes[j].logical_children.clear()
+            r.nodes[j].memo_handles.clear()
+            r.nodes[j].css_classes.clear()
+            r.free_indices.push(j)
+        }
+        j += 1u64
+    }
+
+    stats
+}
+
+/// Resolve a direct click/banner `RawEvent` into a typed `Option<Msg>` in O(1) via `decl.slot_msgs`.
+pub fn resolve_click_event<Msg: std.Storable + std.Clone>(
+    decl: Decl<Msg>,
+    ev: gobject.RawEvent,
+) -> Option<Msg> {
+    if ev.kind != gobject.EV_CLICKED && ev.kind != gobject.EV_BANNER_CLICKED {
+        return .None
+    }
+    let idx = ev.slot.to_u64()
+    if idx == 0u64 || idx >= decl.slot_msgs.len() {
+        return .None
+    }
+    match decl.slot_msgs[idx] {
+        .Some(msg) => .Some(msg.clone())
+        .None => .None
+    }
+}
+
+/// Cleanly detach root and destroy every live widget retained by this `Reconciler`.
+pub fn Reconciler.close(mut r: Reconciler, toast_overlay: u64) needs { Backend } {
+    Backend.begin_batch()
+    defer Backend.end_batch()
+
+    if r.root_handle != 0u64 {
+        Backend.window_set_root(toast_overlay, 0u64)
+        r.root_handle = 0u64
+    }
+
+    // Clear containers first
+    let i: u64 = 0u64
+    while i < r.nodes.len() {
+        if r.nodes[i].alive {
+            let k = r.nodes[i].kind
+            if k != .Memo && k.is_container() {
+                let h = r.nodes[i].handles
+                if k == .PrefsGroup {
+                    let ci: u64 = 0u64
+                    while ci < r.nodes[i].attached_main.len() {
+                        Backend.container_detach(.PrefsGroup, h, .Main, r.nodes[i].attached_main[ci])
+                        ci += 1u64
+                    }
+                } else if k == .ToolbarView {
+                    Backend.container_clear(.ToolbarView, h, .HeaderStart)
+                    Backend.container_clear(.ToolbarView, h, .HeaderEnd)
+                    Backend.container_clear(.ToolbarView, h, .Main)
+                } else if k == .SplitView {
+                    Backend.container_clear(.SplitView, h, .Sidebar)
+                    Backend.container_clear(.SplitView, h, .Content)
+                } else if k != .PrefsPage {
+                    Backend.container_clear(k, h, .Main)
+                }
+            }
+        }
+        i += 1u64
+    }
+
+    // Destroy every live widget
+    let j: u64 = 0u64
+    while j < r.nodes.len() {
+        if r.nodes[j].alive {
+            let k = r.nodes[j].kind
+            let h = r.nodes[j].handles
+            if k != .Memo {
+                Backend.destroy_widget(k, h)
+            }
+            r.nodes[j].alive = false
+        }
+        j += 1u64
+    }
+
+    r.nodes.clear()
+    r.free_indices.clear()
+    r.key_to_idx.clear()
+}

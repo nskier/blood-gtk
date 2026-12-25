@@ -1,0 +1,55 @@
+/// Unit tests for `pkg/gobject`: event ring buffer, batch suppression, timers, and idle wakeups.
+namespace gobject
+
+test "gobject_event_queue_and_timeout_roundtrip" {
+    provide { gobject.GObjectSys } {
+        let events: Vec<gobject.RawEvent> = []
+        for _ in 0..16u64 {
+            events.push(gobject.RawEvent {})
+        }
+        let text: Vec<u8> = []
+        for _ in 0..256u64 {
+            text.push(0u8)
+        }
+
+        // Schedule an immediate cross-thread idle wakeup and verify it fires on GLib main context.
+        let src = gobject.GObjectSys.idle_wake(42u32, 999i64)
+        assert src != 0u32
+
+        let written: u64 = 0u64
+        let n = gobject.GObjectSys.poll_events(1i32, mut events, mut text, mut written)
+        assert n >= 1u64
+        let found = false
+        for i in 0..n {
+            if events[i].kind == gobject.EV_WAKE && events[i].slot == 42u32 && events[i].a == 999i64 {
+                found = true
+            }
+        }
+        assert found
+    }
+}
+
+test "gobject_batch_suppression_and_null_error" {
+    provide { gobject.GObjectSys } {
+        gobject.GObjectSys.begin_batch()
+        gobject.GObjectSys.end_batch()
+
+        let null_err = try {
+            let bad = gobject.adopt_full<gobject.AnyObject>(0u64, "TestObj")?
+            gobject.unref(move bad)
+            false
+        } catch {
+            gobject.GError.NullObject { what } => what == "TestObj"
+            _ => false
+        }
+        assert null_err
+    }
+}
+
+test "gobject_event_text_slicing" {
+    let buf: Vec<u8> = std.bytes.of_str("hello-adwaita")
+    let ev = gobject.RawEvent { kind: gobject.EV_TEXT_CHANGED, slot: 1u32, text_off: 6u32, text_len: 7u32 }
+    assert gobject.event_text(ev, buf.view_of()) == "adwaita"
+    let oob = gobject.RawEvent { kind: gobject.EV_TEXT_CHANGED, slot: 1u32, text_off: 50u32, text_len: 7u32 }
+    assert gobject.event_text(oob, buf.view_of()) == ""
+}

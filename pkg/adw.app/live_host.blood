@@ -1,0 +1,595 @@
+/// Live GTK4 + Libadwaita implementation of `service Backend`.
+/// Wraps every FFI handle in clean lifecycle rules with zero `std.Unsafe`
+/// and zero signal echo loops via `gobject.GObjectSys.begin_batch/end_batch`.
+namespace adw.app
+
+priv fn bool_i32(b: bool) -> i32 {
+    if b { 1i32 } else { 0i32 }
+}
+
+priv fn check_handle(raw: u64, what: str) -> u64 fails { gobject.GError } {
+    if raw == 0u64 {
+        fail gobject.GError.NullObject { what: what.clone() }
+    }
+    raw
+}
+
+/// Native GTK4 + Libadwaita backend layer.
+/// Provide alongside `gobject.GObjectSys`, `gtk.GtkSys`, and `adw.AdwSys` in `main`.
+pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } {
+    fn init_app(app_id: str) -> u64 fails { gobject.GError } {
+        let app = adw.AdwSys.app_new(app_id, adw.APP_NON_UNIQUE)
+        check_handle(app, "AdwApplication")?
+    }
+
+    fn release_app(app: u64) {
+        if app != 0u64 {
+            adw.AdwSys.app_release(app)
+            gobject.GObjectSys.unref(app)
+        }
+    }
+
+    fn create_window(
+        app: u64,
+        title: str,
+        width: i32,
+        height: i32,
+        resizable: bool,
+        close_slot: u32,
+    ) -> (u64, u64) fails { gobject.GError } {
+        let win = check_handle(adw.AdwSys.app_window_new(app), "AdwApplicationWindow")?
+        gtk.GtkSys.window_set_title(win, title)
+        gtk.GtkSys.window_set_default_size(win, width, height)
+        gtk.GtkSys.window_set_resizable(win, bool_i32(resizable))
+        if !resizable && width > 0i32 && height > 0i32 {
+            gtk.GtkSys.widget_set_size_request(win, width, height)
+        }
+        let _ = gtk.GtkSys.window_connect_close(win, close_slot)
+        let overlay = check_handle(adw.AdwSys.toast_overlay_new(), "AdwToastOverlay")?
+        adw.AdwSys.app_window_set_content(win, overlay)
+        (win, overlay)
+    }
+
+    fn destroy_window(win: u64, toast_overlay: u64) {
+        if toast_overlay != 0u64 {
+            adw.AdwSys.toast_overlay_set_child(toast_overlay, 0u64)
+        }
+        if win != 0u64 {
+            adw.AdwSys.app_window_set_content(win, 0u64)
+            gtk.GtkSys.window_close(win)
+        }
+        if toast_overlay != 0u64 {
+            gobject.GObjectSys.unref(toast_overlay)
+        }
+        if win != 0u64 {
+            gobject.GObjectSys.unref(win)
+        }
+    }
+
+    fn window_set_root(toast_overlay: u64, root: u64) {
+        if toast_overlay != 0u64 {
+            adw.AdwSys.toast_overlay_set_child(toast_overlay, root)
+        }
+    }
+
+    fn window_present(win: u64) {
+        if win != 0u64 {
+            gtk.GtkSys.window_present(win)
+        }
+    }
+
+    fn window_close(win: u64) {
+        if win != 0u64 {
+            gtk.GtkSys.window_close(win)
+        }
+    }
+
+    fn window_add_bool_breakpoint(win: u64, cond: str, target: u64, prop: str, val: bool) {
+        if win != 0u64 && target != 0u64 {
+            adw.AdwSys.app_window_add_bool_breakpoint(win, cond, target, prop, bool_i32(val))
+        }
+    }
+
+    fn apply_css(css: str) {
+        if !css.is_empty() {
+            gtk.GtkSys.apply_css(css)
+        }
+    }
+
+    fn set_color_scheme(scheme: adw.ColorScheme) {
+        adw.AdwSys.set_color_scheme(scheme.raw())
+    }
+
+    fn show_toast(toast_overlay: u64, title: str, timeout_sec: u32) {
+        if toast_overlay != 0u64 {
+            adw.AdwSys.toast_overlay_show(toast_overlay, title, timeout_sec)
+        }
+    }
+
+    fn present_alert(
+        win: u64,
+        heading: str,
+        body: str,
+        cancel_label: str,
+        confirm_label: str,
+        appearance: adw.ResponseAppearance,
+        slot: u32,
+    ) {
+        if win != 0u64 {
+            adw.AdwSys.present_alert(
+                win,
+                heading,
+                body,
+                cancel_label,
+                confirm_label,
+                appearance.raw(),
+                slot,
+            )
+        }
+    }
+
+    fn screenshot_widget(win: u64, path: str) fails { gobject.GError } {
+        let rc = gtk.GtkSys.screenshot_widget(win, path)
+        if rc != 0i32 {
+            fail gobject.GError.IoFailed { detail: "screenshot_widget failed with code ${rc}" }
+        }
+    }
+
+    fn begin_batch() {
+        gobject.GObjectSys.begin_batch()
+    }
+
+    fn end_batch() {
+        gobject.GObjectSys.end_batch()
+    }
+
+    fn poll_events(
+        may_block: bool,
+        mut out_events: [gobject.RawEvent],
+        mut out_text: [u8],
+        mut out_text_written: u64,
+    ) -> u64 {
+        gobject.GObjectSys.poll_events(
+            bool_i32(may_block),
+            mut out_events,
+            mut out_text,
+            mut out_text_written,
+        )
+    }
+
+    fn timeout_once(delay_ms: u32, slot: u32, payload: i64) -> u32 {
+        gobject.GObjectSys.timeout_once(delay_ms, slot, payload)
+    }
+
+    fn source_remove(source_id: u32) {
+        if source_id != 0u32 {
+            let _ = gobject.GObjectSys.source_remove(source_id)
+        }
+    }
+
+    fn create_widget(
+        kind: NodeKind,
+        _key: str,
+        slot: u32,
+        orientation: gtk.Orientation,
+        spacing: i32,
+        min_val: f64,
+        max_val: f64,
+        step: f64,
+    ) -> WidgetHandles fails { gobject.GError } {
+        match kind {
+            .Memo => WidgetHandles {}
+            .VBox => {
+                let h = check_handle(gtk.GtkSys.box_new(gtk.Orientation.Vertical.raw(), spacing), "GtkBox")?
+                WidgetHandles { main: h }
+            }
+            .HBox => {
+                let h = check_handle(gtk.GtkSys.box_new(gtk.Orientation.Horizontal.raw(), spacing), "GtkBox")?
+                WidgetHandles { main: h }
+            }
+            .Clamp => {
+                let h = check_handle(adw.AdwSys.clamp_new(), "AdwClamp")?
+                WidgetHandles { main: h }
+            }
+            .Scroll => {
+                let h = check_handle(gtk.GtkSys.scrolled_window_new(), "GtkScrolledWindow")?
+                gtk.GtkSys.scrolled_window_set_policy(h, gtk.Policy.Automatic.raw(), gtk.Policy.Automatic.raw())
+                gtk.GtkSys.widget_set_expand(h, 1i32, 1i32)
+                WidgetHandles { main: h }
+            }
+            .PrefsPage => {
+                let h = check_handle(adw.AdwSys.prefs_page_new(), "AdwPreferencesPage")?
+                gtk.GtkSys.widget_set_expand(h, 1i32, 1i32)
+                WidgetHandles { main: h }
+            }
+            .PrefsGroup => {
+                let h = check_handle(adw.AdwSys.prefs_group_new(), "AdwPreferencesGroup")?
+                WidgetHandles { main: h }
+            }
+            .ToolbarView => {
+                let tv = check_handle(adw.AdwSys.toolbar_view_new(), "AdwToolbarView")?
+                let hb = check_handle(adw.AdwSys.header_bar_new(), "AdwHeaderBar")?
+                let wt = check_handle(adw.AdwSys.window_title_new("", ""), "AdwWindowTitle")?
+                let sb = check_handle(gtk.GtkSys.box_new(gtk.Orientation.Horizontal.raw(), 6i32), "GtkBox")?
+                let eb = check_handle(gtk.GtkSys.box_new(gtk.Orientation.Horizontal.raw(), 6i32), "GtkBox")?
+                gtk.GtkSys.widget_set_visible(sb, 0i32)
+                gtk.GtkSys.widget_set_visible(eb, 0i32)
+                adw.AdwSys.header_bar_set_title_widget(hb, wt)
+                adw.AdwSys.header_bar_pack_start(hb, sb)
+                adw.AdwSys.header_bar_pack_end(hb, eb)
+                adw.AdwSys.toolbar_view_add_top_bar(tv, hb)
+                gtk.GtkSys.widget_set_expand(tv, 1i32, 1i32)
+                WidgetHandles { main: tv, aux1: hb, aux2: wt, aux3: sb, aux4: eb }
+            }
+            .SplitView => {
+                let sv = check_handle(adw.AdwSys.split_view_new(), "AdwNavigationSplitView")?
+                let sbox = check_handle(gtk.GtkSys.box_new(gtk.Orientation.Vertical.raw(), 0i32), "GtkBox")?
+                let cbox = check_handle(gtk.GtkSys.box_new(gtk.Orientation.Vertical.raw(), 0i32), "GtkBox")?
+                gtk.GtkSys.widget_set_expand(sbox, 1i32, 1i32)
+                gtk.GtkSys.widget_set_expand(cbox, 1i32, 1i32)
+                let spage = check_handle(adw.AdwSys.nav_page_new(sbox, ""), "AdwNavigationPage")?
+                let cpage = check_handle(adw.AdwSys.nav_page_new(cbox, ""), "AdwNavigationPage")?
+                adw.AdwSys.split_view_set_sidebar(sv, spage)
+                adw.AdwSys.split_view_set_content(sv, cpage)
+                gtk.GtkSys.widget_set_expand(sv, 1i32, 1i32)
+                WidgetHandles { main: sv, aux1: spage, aux2: cpage, aux3: sbox, aux4: cbox }
+            }
+            .ListBox => {
+                let lb = check_handle(gtk.GtkSys.listbox_new(), "GtkListBox")?
+                let hid = if slot != 0u32 { gtk.GtkSys.listbox_connect_selected(lb, slot) } else { 0u64 }
+                WidgetHandles { main: lb, handler_id: hid }
+            }
+            .Label => {
+                let h = check_handle(gtk.GtkSys.label_new(""), "GtkLabel")?
+                WidgetHandles { main: h }
+            }
+            .Button => {
+                let h = check_handle(gtk.GtkSys.button_new(""), "GtkButton")?
+                let hid = if slot != 0u32 { gtk.GtkSys.button_connect_clicked(h, slot) } else { 0u64 }
+                WidgetHandles { main: h, handler_id: hid }
+            }
+            .IconButton => {
+                let h = check_handle(gtk.GtkSys.button_new(""), "GtkButton")?
+                let hid = if slot != 0u32 { gtk.GtkSys.button_connect_clicked(h, slot) } else { 0u64 }
+                WidgetHandles { main: h, handler_id: hid }
+            }
+            .ToggleButton => {
+                let h = check_handle(gtk.GtkSys.toggle_button_new(""), "GtkToggleButton")?
+                let hid = if slot != 0u32 { gtk.GtkSys.toggle_button_connect_toggled(h, slot) } else { 0u64 }
+                WidgetHandles { main: h, handler_id: hid }
+            }
+            .Switch => {
+                let h = check_handle(gtk.GtkSys.switch_new(), "GtkSwitch")?
+                let hid = if slot != 0u32 { gtk.GtkSys.switch_connect_active(h, slot) } else { 0u64 }
+                WidgetHandles { main: h, handler_id: hid }
+            }
+            .CheckButton => {
+                let h = check_handle(gtk.GtkSys.check_button_new(""), "GtkCheckButton")?
+                let hid = if slot != 0u32 { gtk.GtkSys.check_button_connect_toggled(h, slot) } else { 0u64 }
+                WidgetHandles { main: h, handler_id: hid }
+            }
+            .Entry => {
+                let h = check_handle(gtk.GtkSys.entry_new(), "GtkEntry")?
+                let hid = if slot != 0u32 { gtk.GtkSys.editable_connect_changed(h, slot) } else { 0u64 }
+                WidgetHandles { main: h, handler_id: hid }
+            }
+            .SearchEntry => {
+                let h = check_handle(gtk.GtkSys.search_entry_new(), "GtkSearchEntry")?
+                let hid = if slot != 0u32 { gtk.GtkSys.search_entry_connect_changed(h, slot) } else { 0u64 }
+                WidgetHandles { main: h, handler_id: hid }
+            }
+            .Scale => {
+                let h = check_handle(gtk.GtkSys.scale_new(orientation.raw(), min_val, max_val, step), "GtkScale")?
+                gtk.GtkSys.scale_set_draw_value(h, 1i32)
+                let hid = if slot != 0u32 { gtk.GtkSys.scale_connect_changed(h, slot) } else { 0u64 }
+                WidgetHandles { main: h, handler_id: hid }
+            }
+            .ProgressBar => {
+                let h = check_handle(gtk.GtkSys.progress_bar_new(), "GtkProgressBar")?
+                WidgetHandles { main: h }
+            }
+            .Image => {
+                let h = check_handle(gtk.GtkSys.image_new_icon("", 16i32), "GtkImage")?
+                WidgetHandles { main: h }
+            }
+            .Separator => {
+                let h = check_handle(gtk.GtkSys.separator_new(orientation.raw()), "GtkSeparator")?
+                WidgetHandles { main: h }
+            }
+            .ActionRow => {
+                let row = check_handle(adw.AdwSys.action_row_new(), "AdwActionRow")?
+                let btn = check_handle(gtk.GtkSys.button_new(""), "GtkButton")?
+                gtk.GtkSys.button_set_icon_name(btn, "go-next-symbolic")
+                gtk.GtkSys.widget_add_css_class(btn, "flat")
+                gtk.GtkSys.widget_set_align(btn, gtk.Align.End.raw(), gtk.Align.Center.raw())
+                adw.AdwSys.action_row_add_suffix(row, btn)
+                adw.AdwSys.action_row_set_activatable(row, btn)
+                let hid2 = if slot != 0u32 { gtk.GtkSys.button_connect_clicked(btn, slot) } else { 0u64 }
+                WidgetHandles { main: row, aux1: btn, handler_id: 0u64, handler_id2: hid2 }
+            }
+            .InfoRow => {
+                let row = check_handle(adw.AdwSys.action_row_new(), "AdwActionRow")?
+                let lbl = check_handle(gtk.GtkSys.label_new(""), "GtkLabel")?
+                gtk.GtkSys.widget_add_css_class(lbl, "dim-label")
+                gtk.GtkSys.widget_set_align(lbl, gtk.Align.End.raw(), gtk.Align.Center.raw())
+                adw.AdwSys.action_row_add_suffix(row, lbl)
+                WidgetHandles { main: row, aux1: lbl }
+            }
+            .SwitchRow => {
+                let row = check_handle(adw.AdwSys.switch_row_new(), "AdwSwitchRow")?
+                let hid = if slot != 0u32 { adw.AdwSys.switch_row_connect_active(row, slot) } else { 0u64 }
+                WidgetHandles { main: row, handler_id: hid }
+            }
+            .EntryRow => {
+                let row = check_handle(adw.AdwSys.entry_row_new(), "AdwEntryRow")?
+                let hid = if slot != 0u32 { adw.AdwSys.entry_row_connect_changed(row, slot) } else { 0u64 }
+                WidgetHandles { main: row, handler_id: hid }
+            }
+            .StatusPage => {
+                let sp = check_handle(adw.AdwSys.status_page_new(), "AdwStatusPage")?
+                gtk.GtkSys.widget_set_expand(sp, 1i32, 1i32)
+                WidgetHandles { main: sp }
+            }
+            .Banner => {
+                let b = check_handle(adw.AdwSys.banner_new(""), "AdwBanner")?
+                let hid = if slot != 0u32 { adw.AdwSys.banner_connect_clicked(b, slot) } else { 0u64 }
+                WidgetHandles { main: b, handler_id: hid }
+            }
+            .VList => {
+                let lv = check_handle(gtk.GtkSys.vlist_new(slot), "GtkListView")?
+                gtk.GtkSys.widget_set_expand(lv, 1i32, 1i32)
+                WidgetHandles { main: lv }
+            }
+        }
+    }
+
+    fn destroy_widget(_kind: NodeKind, handles: WidgetHandles) {
+        if handles.main != 0u64 && handles.handler_id != 0u64 {
+            gobject.GObjectSys.signal_disconnect(handles.main, handles.handler_id)
+        }
+        if handles.aux1 != 0u64 && handles.handler_id2 != 0u64 {
+            gobject.GObjectSys.signal_disconnect(handles.aux1, handles.handler_id2)
+        }
+        if handles.aux4 != 0u64 { gobject.GObjectSys.unref(handles.aux4) }
+        if handles.aux3 != 0u64 { gobject.GObjectSys.unref(handles.aux3) }
+        if handles.aux2 != 0u64 { gobject.GObjectSys.unref(handles.aux2) }
+        if handles.aux1 != 0u64 { gobject.GObjectSys.unref(handles.aux1) }
+        if handles.main != 0u64 { gobject.GObjectSys.unref(handles.main) }
+    }
+
+    fn set_visible(h: u64, vis: bool) {
+        gtk.GtkSys.widget_set_visible(h, bool_i32(vis))
+    }
+
+    fn set_sensitive(h: u64, sens: bool) {
+        gtk.GtkSys.widget_set_sensitive(h, bool_i32(sens))
+    }
+
+    fn add_css_class(h: u64, cls: str) {
+        gtk.GtkSys.widget_add_css_class(h, cls)
+    }
+
+    fn remove_css_class(h: u64, cls: str) {
+        gtk.GtkSys.widget_remove_css_class(h, cls)
+    }
+
+    fn set_margins(h: u64, top: i32, bottom: i32, start: i32, end: i32) {
+        gtk.GtkSys.widget_set_margins(h, top, bottom, start, end)
+    }
+
+    fn set_expand(h: u64, hexpand: bool, vexpand: bool) {
+        gtk.GtkSys.widget_set_expand(h, bool_i32(hexpand), bool_i32(vexpand))
+    }
+
+    fn set_align(h: u64, halign: gtk.Align, valign: gtk.Align) {
+        gtk.GtkSys.widget_set_align(h, halign.raw(), valign.raw())
+    }
+
+    fn set_size_request(h: u64, width: i32, height: i32) {
+        gtk.GtkSys.widget_set_size_request(h, width, height)
+    }
+
+    fn set_tooltip(h: u64, text: str) {
+        gtk.GtkSys.widget_set_tooltip(h, text)
+    }
+
+    fn set_box_spacing(h: u64, spacing: i32) {
+        gtk.GtkSys.box_set_spacing(h, spacing)
+    }
+
+    fn set_label_text(h: u64, text: str) {
+        gtk.GtkSys.label_set_text(h, text)
+    }
+
+    fn set_label_xalign(h: u64, xalign: f32) {
+        gtk.GtkSys.label_set_xalign(h, xalign)
+    }
+
+    fn set_label_wrap(h: u64, wrap: bool) {
+        gtk.GtkSys.label_set_wrap(h, bool_i32(wrap))
+    }
+
+    fn set_label_selectable(h: u64, sel: bool) {
+        gtk.GtkSys.label_set_selectable(h, bool_i32(sel))
+    }
+
+    fn set_button_label(h: u64, label: str) {
+        gtk.GtkSys.button_set_label(h, label)
+    }
+
+    fn set_button_icon(h: u64, icon: str) {
+        gtk.GtkSys.button_set_icon_name(h, icon)
+    }
+
+    fn set_toggle_active(kind: NodeKind, h: u64, active: bool) {
+        let v = bool_i32(active)
+        match kind {
+            .ToggleButton => gtk.GtkSys.toggle_button_set_active(h, v)
+            .Switch => gtk.GtkSys.switch_set_active(h, v)
+            .CheckButton => gtk.GtkSys.check_button_set_active(h, v)
+            .SwitchRow => adw.AdwSys.switch_row_set_active(h, v)
+            _ => {}
+        }
+    }
+
+    fn set_entry_placeholder(kind: NodeKind, h: u64, placeholder: str) {
+        match kind {
+            .Entry => gtk.GtkSys.entry_set_placeholder(h, placeholder)
+            .SearchEntry => gtk.GtkSys.search_entry_set_placeholder(h, placeholder)
+            _ => {}
+        }
+    }
+
+    fn set_entry_text(kind: NodeKind, h: u64, text: str) {
+        match kind {
+            .EntryRow => adw.AdwSys.entry_row_set_text(h, text)
+            _ => gtk.GtkSys.editable_set_text(h, text)
+        }
+    }
+
+    fn set_scale_value(h: u64, val: f64) {
+        gtk.GtkSys.scale_set_value(h, val)
+    }
+
+    fn set_progress(h: u64, fraction: f64, text: str) {
+        gtk.GtkSys.progress_bar_set_fraction(h, fraction)
+        gtk.GtkSys.progress_bar_set_text(h, text)
+    }
+
+    fn set_image_icon(h: u64, icon: str, pixel_size: i32) {
+        gtk.GtkSys.image_set_icon(h, icon, pixel_size)
+    }
+
+    fn set_clamp_max_size(h: u64, max_size: i32) {
+        adw.AdwSys.clamp_set_max_size(h, max_size)
+    }
+
+    fn set_prefs_group(h: u64, title: str, desc: str) {
+        adw.AdwSys.prefs_group_set_title(h, title)
+        adw.AdwSys.prefs_group_set_desc(h, desc)
+    }
+
+    fn set_row_title(h: u64, title: str) {
+        adw.AdwSys.prefs_row_set_title(h, title)
+    }
+
+    fn set_action_row_subtitle(h: u64, subtitle: str) {
+        adw.AdwSys.action_row_set_subtitle(h, subtitle)
+    }
+
+    fn set_window_title(wt_h: u64, title: str, subtitle: str) {
+        adw.AdwSys.window_title_set(wt_h, title, subtitle)
+    }
+
+    fn set_nav_page_title(page_h: u64, title: str) {
+        adw.AdwSys.nav_page_set_title(page_h, title)
+    }
+
+    fn set_status_page(h: u64, icon: str, title: str, desc: str) {
+        adw.AdwSys.status_page_set_icon(h, icon)
+        adw.AdwSys.status_page_set_title(h, title)
+        adw.AdwSys.status_page_set_desc(h, desc)
+    }
+
+    fn set_banner(h: u64, title: str, button_label: str, revealed: bool) {
+        adw.AdwSys.banner_set_title(h, title)
+        adw.AdwSys.banner_set_button_label(h, button_label)
+        adw.AdwSys.banner_set_revealed(h, bool_i32(revealed))
+    }
+
+    fn set_listbox_selection(h: u64, mode: gtk.SelectionMode, selected_idx: i32) {
+        gtk.GtkSys.listbox_set_selection_mode(h, mode.raw())
+        if selected_idx >= 0i32 {
+            gtk.GtkSys.listbox_select_index(h, selected_idx)
+        }
+    }
+
+    fn set_vlist_rows(h: u64, rows_tsv: str) {
+        gtk.GtkSys.vlist_set_rows(h, rows_tsv)
+    }
+
+    fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
+        if child == 0u64 { return }
+        match parent_kind {
+            .VBox | .HBox => gtk.GtkSys.box_append(parent.main, child)
+            .Clamp => adw.AdwSys.clamp_set_child(parent.main, child)
+            .Scroll => gtk.GtkSys.scrolled_window_set_child(parent.main, child)
+            .PrefsPage => adw.AdwSys.prefs_page_add(parent.main, child)
+            .PrefsGroup => adw.AdwSys.prefs_group_add(parent.main, child)
+            .ListBox => gtk.GtkSys.listbox_append(parent.main, child)
+            .ToolbarView => {
+                match slot_role {
+                    .HeaderStart => {
+                        gtk.GtkSys.widget_set_visible(parent.aux3, 1i32)
+                        gtk.GtkSys.box_append(parent.aux3, child)
+                    }
+                    .HeaderEnd => {
+                        gtk.GtkSys.widget_set_visible(parent.aux4, 1i32)
+                        gtk.GtkSys.box_append(parent.aux4, child)
+                    }
+                    _ => adw.AdwSys.toolbar_view_set_content(parent.main, child)
+                }
+            }
+            .SplitView => {
+                match slot_role {
+                    .Sidebar => gtk.GtkSys.box_append(parent.aux3, child)
+                    _ => gtk.GtkSys.box_append(parent.aux4, child)
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn container_detach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
+        if child == 0u64 { return }
+        match parent_kind {
+            .VBox | .HBox => gtk.GtkSys.box_remove(parent.main, child)
+            .Clamp => adw.AdwSys.clamp_set_child(parent.main, 0u64)
+            .Scroll => gtk.GtkSys.scrolled_window_set_child(parent.main, 0u64)
+            .PrefsGroup => adw.AdwSys.prefs_group_remove(parent.main, child)
+            .ToolbarView => {
+                match slot_role {
+                    .HeaderStart => gtk.GtkSys.box_remove(parent.aux3, child)
+                    .HeaderEnd => gtk.GtkSys.box_remove(parent.aux4, child)
+                    _ => adw.AdwSys.toolbar_view_set_content(parent.main, 0u64)
+                }
+            }
+            .SplitView => {
+                match slot_role {
+                    .Sidebar => gtk.GtkSys.box_remove(parent.aux3, child)
+                    _ => gtk.GtkSys.box_remove(parent.aux4, child)
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn container_clear(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot) {
+        match parent_kind {
+            .VBox | .HBox => gtk.GtkSys.box_clear(parent.main)
+            .Clamp => adw.AdwSys.clamp_set_child(parent.main, 0u64)
+            .Scroll => gtk.GtkSys.scrolled_window_set_child(parent.main, 0u64)
+            .ListBox => gtk.GtkSys.listbox_clear(parent.main)
+            .ToolbarView => {
+                match slot_role {
+                    .HeaderStart => {
+                        gtk.GtkSys.box_clear(parent.aux3)
+                        gtk.GtkSys.widget_set_visible(parent.aux3, 0i32)
+                    }
+                    .HeaderEnd => {
+                        gtk.GtkSys.box_clear(parent.aux4)
+                        gtk.GtkSys.widget_set_visible(parent.aux4, 0i32)
+                    }
+                    _ => adw.AdwSys.toolbar_view_set_content(parent.main, 0u64)
+                }
+            }
+            .SplitView => {
+                match slot_role {
+                    .Sidebar => gtk.GtkSys.box_clear(parent.aux3)
+                    _ => gtk.GtkSys.box_clear(parent.aux4)
+                }
+            }
+            _ => {}
+        }
+    }
+}

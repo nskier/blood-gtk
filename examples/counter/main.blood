@@ -1,0 +1,186 @@
+/// Minimal declarative GTK4 + Libadwaita counter built with `adw.app`.
+/// Zero `std.Unsafe`, zero `allow_callbacks`, compile-time leak-checked, and headlessly testable.
+namespace counter
+
+@derive(Copy, Eq, Show)
+pub enum Msg {
+    Inc
+    Dec
+    Reset
+    SetStepTen { enabled: bool }
+    ToggleDark
+}
+
+@derive(Copy)
+pub struct State {
+    count: i64 = 0i64
+    step_ten: bool = false
+    dark: bool = false
+}
+
+priv const COUNTER_CSS: str = "
+.hero-count {
+    font-size: 56px;
+    font-weight: 800;
+    font-feature-settings: 'tnum';
+}
+"
+
+pub fn draw(s: State, mut v: adw.app.View<Msg>) {
+    let step_label = if s.step_ten { "10" } else { "1" }
+    let theme_icon = if s.dark { "weather-clear-symbolic" } else { "weather-clear-night-symbolic" }
+    let theme_tip = if s.dark { "Switch to Light Mode" } else { "Switch to Dark Mode" }
+
+    v.toolbar_view("root", "Blood Counter", "GTK4 + Libadwaita") { mut v =>
+        v.header_button_end("theme_btn", theme_icon, theme_tip, Msg.ToggleDark)
+
+        v.clamp("clamp", 420i32) { mut v =>
+            v.vbox("body", 20i32) { mut v =>
+                v.vbox("hero", 6i32) { mut v =>
+                    v.label("count", "${s.count}")
+                    v.css("hero-count")
+                    v.css("accent")
+
+                    v.label("sub", "Declarative Elm/TEA Libadwaita in Blood")
+                    v.css("dim-label")
+                    v.wrap(true)
+                }
+                v.align(.Center, .Center)
+
+                v.hbox("actions", 10i32) { mut v =>
+                    v.button("dec", "−${step_label}", Msg.Dec)
+                    v.css("pill")
+
+                    v.button("inc", "+${step_label}", Msg.Inc)
+                    v.css("pill")
+                    v.css("suggested-action")
+
+                    v.button("reset", "Reset", Msg.Reset)
+                    v.css("pill")
+                    v.sensitive(s.count != 0i64)
+                }
+                v.align(.Center, .Center)
+
+                v.prefs_group("opts", "Options", "") { mut v =>
+                    v.switch_row(
+                        "step_ten",
+                        "Step by 10",
+                        "Increment and decrement in tens",
+                        s.step_ten,
+                        { on => Msg.SetStepTen { enabled: on } },
+                    )
+                }
+            }
+            v.margins(28i32, 28i32, 24i32, 24i32)
+            v.align(.Fill, .Center)
+        }
+    }
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
+    let delta = if s.step_ten { 10i64 } else { 1i64 }
+    match msg {
+        .Inc => s.count += delta
+        .Dec => s.count -= delta
+        .Reset => {
+            s.count = 0i64
+            cmds.toast("Counter reset to 0", 2u32)
+        }
+        .SetStepTen { enabled } => s.step_ten = enabled
+        .ToggleDark => {
+            s.dark = !s.dark
+            cmds.set_color_scheme(if s.dark { .ForceDark } else { .ForceLight })
+        }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
+    let args = std.os.args()
+    let screenshot: Option<str> = .None
+    let dark = false
+    let count: i64 = 0i64
+    let width: i32 = 440i32
+    let height: i32 = 380i32
+    let i: u64 = 0u64
+    while i < args.len() {
+        let a = args[i]
+        if a == "--screenshot" && i + 1u64 < args.len() {
+            screenshot = .Some(args[i + 1u64].clone())
+            i += 2u64
+        } else if a == "--dark" {
+            dark = true
+            i += 1u64
+        } else if a == "--light" {
+            dark = false
+            i += 1u64
+        } else if a == "--count" && i + 1u64 < args.len() {
+            count = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 0i64 }
+            i += 2u64
+        } else if a == "--width" && i + 1u64 < args.len() {
+            let w = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 440i64 }
+            width = w.to_i32()
+            i += 2u64
+        } else if a == "--height" && i + 1u64 < args.len() {
+            let h = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 380i64 }
+            height = h.to_i32()
+            i += 2u64
+        } else {
+            i += 1u64
+        }
+    }
+
+    let is_shot = screenshot.is_some()
+    let cfg = adw.app.RunConfig {
+        app_id: "org.bloodlang.Counter"
+        title: "Blood Counter"
+        width
+        height
+        resizable: !is_shot
+        color_scheme: if dark { .ForceDark } else { .ForceLight }
+        css: COUNTER_CSS
+        screenshot_path: move screenshot
+    }
+
+    provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys, adw.app.LiveBackend } {
+        try {
+            adw.app.run(cfg, State { count, dark }, draw, on)?
+        } catch {
+            e => {
+                std.sys.Stdio.eprintln("counter error: $e")
+                1u8
+            }
+        }
+    }
+}
+
+test "counter_headless_flow" {
+    provide { adw.app.TestBackend } {
+        let runner = adw.app.TestRunner.open<State, Msg>(adw.app.RunConfig { title: "Counter" }, State {})?
+        defer runner.close()
+
+        let _ = runner.render(draw)?
+        assert adw.app.TestControl.find_key("inc") is .Some(_)
+        assert adw.app.TestControl.find_key("step_ten") is .Some(_)
+        assert adw.app.TestControl.find_key("reset") is .Some(_)
+
+        assert adw.app.TestControl.push_click("inc")
+        let _ = runner.pump(draw, on)?
+        assert runner.state.count == 1i64
+
+        assert adw.app.TestControl.push_toggle("step_ten", true)
+        let _ = runner.pump(draw, on)?
+        assert runner.state.step_ten
+
+        assert adw.app.TestControl.push_click("inc")
+        let _ = runner.pump(draw, on)?
+        assert runner.state.count == 11i64
+
+        let w = adw.app.TestControl.find_key("count")
+        assert w is .Some(lbl) && lbl.text == "11"
+
+        assert adw.app.TestControl.push_click("reset")
+        let _ = runner.pump(draw, on)?
+        assert runner.state.count == 0i64
+        assert adw.app.TestControl.toasts().len() == 1u64
+    }
+}

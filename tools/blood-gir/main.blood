@@ -1,0 +1,147 @@
+/// CLI entry point for `blood_gir`: parses real GTK4 and Libadwaita `.gir` XML files
+/// and emits deterministic, zero-`std.Unsafe` Blood 0.0.22 enum and hierarchy bindings.
+namespace blood_gir
+
+struct CliConfig {
+    gtk_gir: str = "/usr/share/gir-1.0/Gtk-4.0.gir"
+    adw_gir: str = "/usr/share/gir-1.0/Adw-1.gir"
+    allowlist: str = "tools/blood-gir/allowlist.txt"
+    out_dir: str = "tools/blood-gir/out"
+    show_help: bool = false
+}
+
+@derive(Eq, Show)
+enum CliError {
+    BadArgs { detail: str }
+}
+
+priv fn parse_args(args: [str]) -> CliConfig fails { CliError } {
+    let cfg = CliConfig {}
+    let i: u64 = 0u64
+    let n = args.len()
+    while i < n {
+        let arg = args[i]
+        if arg == "--help" || arg == "-h" {
+            cfg.show_help = true
+            return cfg
+        } else if arg == "--gtk-gir" {
+            if i + 1u64 >= n {
+                fail .BadArgs { detail: "missing value for --gtk-gir" }
+            }
+            cfg.gtk_gir = args[i + 1u64].clone()
+            i = i + 2u64
+        } else if arg == "--adw-gir" {
+            if i + 1u64 >= n {
+                fail .BadArgs { detail: "missing value for --adw-gir" }
+            }
+            cfg.adw_gir = args[i + 1u64].clone()
+            i = i + 2u64
+        } else if arg == "--allowlist" {
+            if i + 1u64 >= n {
+                fail .BadArgs { detail: "missing value for --allowlist" }
+            }
+            cfg.allowlist = args[i + 1u64].clone()
+            i = i + 2u64
+        } else if arg == "--out-dir" {
+            if i + 1u64 >= n {
+                fail .BadArgs { detail: "missing value for --out-dir" }
+            }
+            cfg.out_dir = args[i + 1u64].clone()
+            i = i + 2u64
+        } else {
+            fail .BadArgs { detail: "unknown argument: ${arg}" }
+        }
+    }
+    cfg
+}
+
+priv fn path_basename(p: str) -> str {
+    let idx = try { p.rfind("/")? } catch { NotFound { .. } => return p.clone() }
+    if idx + 1u64 >= p.len() {
+        p.clone()
+    } else {
+        p[idx + 1u64..p.len()].clone()
+    }
+}
+
+priv fn println_out(s: str) needs { std.sys.Stdio } {
+    let line = "${s}\n"
+    let _ = try { std.sys.Stdio.write_out(line)? } catch { std.sys.IoError { .. } => () }
+}
+
+priv fn print_usage() needs { std.sys.Stdio } {
+    println_out("Usage: blood-gir [OPTIONS]")
+    println_out("  --gtk-gir PATH    Path to Gtk-4.0.gir (default: /usr/share/gir-1.0/Gtk-4.0.gir)")
+    println_out("  --adw-gir PATH    Path to Adw-1.gir (default: /usr/share/gir-1.0/Adw-1.gir)")
+    println_out("  --allowlist PATH  Path to allowlist.txt (default: tools/blood-gir/allowlist.txt)")
+    println_out("  --out-dir DIR     Output directory (default: tools/blood-gir/out)")
+    println_out("  -h, --help        Show this help message")
+}
+
+priv fn run_cli() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { CliError, std.sys.IoError, std.Malformed } {
+    let args = std.os.args()
+    let cfg = parse_args(args)?
+    if cfg.show_help {
+        print_usage()
+        return 0u8
+    }
+
+    let allowlist_text = std.sys.Fs.read_text(cfg.allowlist)?
+    let allowlist = parse_allowlist(allowlist_text)
+
+    let gtk_bytes = std.sys.Fs.read(cfg.gtk_gir)?
+    let gtk_ns = parse_gir(gtk_bytes)
+
+    let adw_bytes = std.sys.Fs.read(cfg.adw_gir)?
+    let adw_ns = parse_gir(adw_bytes)
+
+    let gtk_file = path_basename(cfg.gtk_gir)
+    let adw_file = path_basename(cfg.adw_gir)
+
+    let gtk_enums_gen = generate_enums(gtk_ns, "gtk", gtk_file, allowlist.gtk_enums)
+    let gtk_hier_gen = generate_gtk_hierarchy(gtk_ns, gtk_file, allowlist.gtk_classes)
+    let adw_enums_gen = generate_enums(adw_ns, "adw", adw_file, allowlist.adw_enums)
+    let adw_hier_gen = generate_adw_hierarchy(adw_ns, gtk_ns, adw_file, allowlist.adw_classes, allowlist.gtk_classes)
+
+    std.sys.Fs.make_dir_all(cfg.out_dir)?
+
+    let p_gtk_enums = std.path.join(cfg.out_dir, "gtk_generated_enums.blood")
+    let p_gtk_hier = std.path.join(cfg.out_dir, "gtk_generated_hierarchy.blood")
+    let p_adw_enums = std.path.join(cfg.out_dir, "adw_generated_enums.blood")
+    let p_adw_hier = std.path.join(cfg.out_dir, "adw_generated_hierarchy.blood")
+
+    std.sys.write_text(p_gtk_enums, gtk_enums_gen.content)?
+    std.sys.write_text(p_gtk_hier, gtk_hier_gen.content)?
+    std.sys.write_text(p_adw_enums, adw_enums_gen.content)?
+    std.sys.write_text(p_adw_hier, adw_hier_gen.content)?
+
+    println_out("blood_gir summary:")
+    println_out("  Parsed ${gtk_ns.name} ${gtk_ns.version} (${gtk_ns.shared_library}): ${gtk_ns.enums.len()} enums, ${gtk_ns.classes.len()} classes, ${gtk_ns.total_constructors} constructors, ${gtk_ns.total_methods} methods")
+    println_out("  Parsed ${adw_ns.name} ${adw_ns.version} (${adw_ns.shared_library}): ${adw_ns.enums.len()} enums, ${adw_ns.classes.len()} classes, ${adw_ns.total_constructors} constructors, ${adw_ns.total_methods} methods")
+    println_out("  Emitted ${p_gtk_enums}: ${gtk_enums_gen.stats.enums_emitted} enums (${gtk_enums_gen.stats.enum_variants} variants, ${gtk_enums_gen.content.len()} bytes)")
+    println_out("  Emitted ${p_gtk_hier}: ${gtk_hier_gen.stats.classes_processed} classes (${gtk_hier_gen.stats.structs_emitted} new structs, ${gtk_hier_gen.stats.upcasts_emitted} upcasts, ${gtk_hier_gen.content.len()} bytes)")
+    println_out("  Emitted ${p_adw_enums}: ${adw_enums_gen.stats.enums_emitted} enums (${adw_enums_gen.stats.enum_variants} variants, ${adw_enums_gen.content.len()} bytes)")
+    println_out("  Emitted ${p_adw_hier}: ${adw_hier_gen.stats.classes_processed} classes (${adw_hier_gen.stats.structs_emitted} new structs, ${adw_hier_gen.stats.upcasts_emitted} upcasts, ${adw_hier_gen.content.len()} bytes)")
+    0u8
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            run_cli()?
+        } catch {
+            CliError.BadArgs { detail } => {
+                std.sys.Stdio.eprintln("blood_gir: ${detail}")
+                2u8
+            }
+            std.sys.IoError { path, kind, .. } => {
+                std.sys.Stdio.eprintln("blood_gir: I/O error on '${path}': ${kind}")
+                1u8
+            }
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("blood_gir: malformed UTF-8 input")
+                1u8
+            }
+        }
+    }
+}

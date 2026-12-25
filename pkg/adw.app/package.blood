@@ -1,0 +1,22 @@
+Package {
+    name: "adw.app"
+    caps: []
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "gobject", allow_ffi: true },
+        Dep { name: "gtk", allow_ffi: true },
+        Dep { name: "adw", allow_ffi: true },
+    ]
+    batches: [
+        Batch {
+            name: "tests"
+            marks: [.Test, .Leaf]
+            include: ["pkg/adw.app/*_tests.blood"]
+        },
+        Batch {
+            name: "adw.app"
+            include: ["pkg/adw.app/*.blood"]
+            exclude: ["pkg/adw.app/*_tests.blood"]
+        },
+    ]
+}

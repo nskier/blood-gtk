@@ -1,0 +1,16 @@
+Package {
+    name: "adw"
+    caps: []
+    deps: [
+        Dep { name: "gobject" },
+        Dep { name: "gtk" },
+    ]
+    ffi: Ffi {
+        symbols: ["blood_adw_*"]
+        linux: Link {
+            c_sources: ["shim/blood_adw_shim.c"]
+            c_flags: ["-std=c23", "-Wall", "-Wextra", "-Wshadow", "-Werror"]
+            libs: ["adwaita-1", "gtk-4", "gobject-2.0", "gio-2.0", "glib-2.0"]
+        }
+    }
+}

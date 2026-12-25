@@ -1,0 +1,197 @@
+/// Service abstraction (`Backend`) and shared widget/reconciler types for `adw.app`.
+/// Both `LiveBackend` (native GTK4 + Libadwaita) and `TestBackend` (pure-Blood headless)
+/// implement `service Backend`, enabling identical reconciler and app execution in tests.
+namespace adw.app
+
+/// Reserved event slots separating widget signals, window close, timers, and alerts.
+pub const WINDOW_CLOSE_SLOT: u32 = 2147483647u32 // 0x7FFF_FFFF
+pub const TIMER_SLOT_BASE: u32 = 2147483648u32   // 0x8000_0000
+pub const ALERT_SLOT_BASE: u32 = 3221225472u32   // 0xC000_0000
+
+/// Discriminant for every declarative node kind supported by `View<Msg>`.
+@derive(Copy, Eq, Hash, Show)
+pub enum NodeKind {
+    // Virtual transparent memoization group (creates no GTK widget)
+    Memo
+
+    // Containers
+    VBox
+    HBox
+    Clamp
+    Scroll
+    PrefsPage
+    PrefsGroup
+    ToolbarView
+    SplitView
+    ListBox
+
+    // Leaves
+    Label
+    Button
+    IconButton
+    ToggleButton
+    Switch
+    CheckButton
+    Entry
+    SearchEntry
+    Scale
+    ProgressBar
+    Image
+    Separator
+    ActionRow
+    InfoRow
+    SwitchRow
+    EntryRow
+    StatusPage
+    Banner
+    VList
+}
+
+/// Returns true if this node kind defaults to expanding in both directions in GTK4.
+pub fn NodeKind.default_expand(k: NodeKind) -> bool {
+    match k {
+        .ToolbarView | .SplitView | .PrefsPage | .StatusPage | .Scroll | .VList => true
+        _ => false
+    }
+}
+
+/// Returns true if this node kind owns child widgets.
+pub fn NodeKind.is_container(k: NodeKind) -> bool {
+    match k {
+        .Memo | .VBox | .HBox | .Clamp | .Scroll | .PrefsPage | .PrefsGroup | .ToolbarView | .SplitView | .ListBox => true
+        _ => false
+    }
+}
+
+/// Slot role within multi-region containers (`ToolbarView` and `SplitView`).
+@derive(Copy, Eq, Hash, Show)
+pub enum ChildSlot {
+    Main
+    HeaderStart
+    HeaderEnd
+    Sidebar
+    Content
+}
+
+/// Owned widget handles for a single committed node.
+/// Composite widgets (e.g. `ToolbarView`, `SplitView`, `ActionRow`) keep auxiliary handles
+/// here so updates and clean teardown require zero side tables.
+@derive(Copy, Eq, Show)
+pub struct WidgetHandles {
+    main: u64 = 0u64
+    aux1: u64 = 0u64
+    aux2: u64 = 0u64
+    aux3: u64 = 0u64
+    aux4: u64 = 0u64
+    handler_id: u64 = 0u64
+    handler_id2: u64 = 0u64
+}
+
+/// Statistics returned by each reconciliation pass.
+@derive(Copy, Eq, Show)
+pub struct ReconcileStats {
+    nodes_declared: u64 = 0u64
+    nodes_memo_skipped: u64 = 0u64
+    widgets_created: u64 = 0u64
+    widgets_removed: u64 = 0u64
+    prop_mutations: u64 = 0u64
+}
+
+/// Abstract UI backend implemented by `LiveBackend` (GTK4/Libadwaita) and `TestBackend` (in-memory).
+pub service Backend {
+    // Application & Window lifecycle
+    fn init_app(app_id: str) -> u64 fails { gobject.GError }
+    fn release_app(app: u64)
+    fn create_window(
+        app: u64,
+        title: str,
+        width: i32,
+        height: i32,
+        resizable: bool,
+        close_slot: u32,
+    ) -> (u64, u64) fails { gobject.GError }
+    fn destroy_window(win: u64, toast_overlay: u64)
+    fn window_set_root(toast_overlay: u64, root: u64)
+    fn window_present(win: u64)
+    fn window_close(win: u64)
+    fn window_add_bool_breakpoint(win: u64, cond: str, target: u64, prop: str, val: bool)
+    fn apply_css(css: str)
+    fn set_color_scheme(scheme: adw.ColorScheme)
+    fn show_toast(toast_overlay: u64, title: str, timeout_sec: u32)
+    fn present_alert(
+        win: u64,
+        heading: str,
+        body: str,
+        cancel_label: str,
+        confirm_label: str,
+        appearance: adw.ResponseAppearance,
+        slot: u32,
+    )
+    fn screenshot_widget(win: u64, path: str) fails { gobject.GError }
+
+    // Batching, event polling, and timers
+    fn begin_batch()
+    fn end_batch()
+    fn poll_events(
+        may_block: bool,
+        mut out_events: [gobject.RawEvent],
+        mut out_text: [u8],
+        mut out_text_written: u64,
+    ) -> u64
+    fn timeout_once(delay_ms: u32, slot: u32, payload: i64) -> u32
+    fn source_remove(source_id: u32)
+
+    // Widget lifecycle
+    fn create_widget(
+        kind: NodeKind,
+        key: str,
+        slot: u32,
+        orientation: gtk.Orientation,
+        spacing: i32,
+        min_val: f64,
+        max_val: f64,
+        step: f64,
+    ) -> WidgetHandles fails { gobject.GError }
+    fn destroy_widget(kind: NodeKind, handles: WidgetHandles)
+
+    // Common widget properties
+    fn set_visible(h: u64, vis: bool)
+    fn set_sensitive(h: u64, sens: bool)
+    fn add_css_class(h: u64, cls: str)
+    fn remove_css_class(h: u64, cls: str)
+    fn set_margins(h: u64, top: i32, bottom: i32, start: i32, end: i32)
+    fn set_expand(h: u64, hexpand: bool, vexpand: bool)
+    fn set_align(h: u64, halign: gtk.Align, valign: gtk.Align)
+    fn set_size_request(h: u64, width: i32, height: i32)
+    fn set_tooltip(h: u64, text: str)
+
+    // Widget-specific properties
+    fn set_box_spacing(h: u64, spacing: i32)
+    fn set_label_text(h: u64, text: str)
+    fn set_label_xalign(h: u64, xalign: f32)
+    fn set_label_wrap(h: u64, wrap: bool)
+    fn set_label_selectable(h: u64, sel: bool)
+    fn set_button_label(h: u64, label: str)
+    fn set_button_icon(h: u64, icon: str)
+    fn set_toggle_active(kind: NodeKind, h: u64, active: bool)
+    fn set_entry_placeholder(kind: NodeKind, h: u64, placeholder: str)
+    fn set_entry_text(kind: NodeKind, h: u64, text: str)
+    fn set_scale_value(h: u64, val: f64)
+    fn set_progress(h: u64, fraction: f64, text: str)
+    fn set_image_icon(h: u64, icon: str, pixel_size: i32)
+    fn set_clamp_max_size(h: u64, max_size: i32)
+    fn set_prefs_group(h: u64, title: str, desc: str)
+    fn set_row_title(h: u64, title: str)
+    fn set_action_row_subtitle(h: u64, subtitle: str)
+    fn set_window_title(wt_h: u64, title: str, subtitle: str)
+    fn set_nav_page_title(page_h: u64, title: str)
+    fn set_status_page(h: u64, icon: str, title: str, desc: str)
+    fn set_banner(h: u64, title: str, button_label: str, revealed: bool)
+    fn set_listbox_selection(h: u64, mode: gtk.SelectionMode, selected_idx: i32)
+    fn set_vlist_rows(h: u64, rows_tsv: str)
+
+    // Container operations
+    fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64)
+    fn container_detach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64)
+    fn container_clear(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot)
+}

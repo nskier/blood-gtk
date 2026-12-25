@@ -1,0 +1,605 @@
+/// Flagship multi-pane Libadwaita showcase app (`blood-gtk`):
+/// - Adaptive `AdwNavigationSplitView` + `max-width: 600sp` `AdwBreakpoint`
+/// - Native Libadwaita controls (`PreferencesGroup`, `SwitchRow`, `EntryRow`, `ActionRow`, `Banner`, `ToastOverlay`, `AlertDialog`, `StatusPage`)
+/// - 100,000-row virtualized `GtkListView` log viewer with live pure-Blood search & microsecond timing
+/// - Live `v.memo(key, rev)` O(1) subtree skip & RSS metrics inspector
+namespace showcase
+
+@derive(Copy, Eq, Show)
+pub enum Page {
+    Overview
+    Logs
+    Architecture
+    About
+}
+
+@derive(Eq, Show)
+pub enum Msg {
+    SelectPage { index: i32 }
+    SetDark { enabled: bool }
+    SetBanner { revealed: bool }
+    SetGreeting { text: str }
+    SetProgress { val: f64 }
+    ShowToast { text: str }
+    AskReset
+    ConfirmReset
+    SetLogQuery { query: str }
+    SetLogLevel { level: str }
+    ActivateLogRow { pos: u32 }
+    BumpFastCounter
+    BumpMemoRev
+}
+
+pub struct LogRow {
+    level: str
+    subsystem: str
+    message: str
+    latency_us: u64
+}
+
+pub struct State {
+    page: Page = .Overview
+    dark: bool = false
+    banner_revealed: bool = true
+    greeting: str = "Hello from Blood + Libadwaita"
+    progress: f64 = 72.0
+    // 100,000-row virtualized log dataset
+    log_total: u64 = 100000u64
+    log_query: str = ""
+    log_level: str = "ALL"
+    log_rows_tsv: str = ""
+    log_matched: u64 = 0u64
+    log_filter_us: u64 = 0u64
+    log_rev: u64 = 1u64
+    // Memoization & live metrics demo
+    fast_clicks: u64 = 0u64
+    memo_rev: u64 = 1u64
+}
+
+priv const SHOWCASE_CSS: str = "
+.blood-badge {
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: alpha(@accent_bg_color, 0.16);
+    color: @accent_color;
+    min-width: 44px;
+}
+.metric-pill {
+    font-feature-settings: 'tnum';
+    font-weight: 700;
+}
+.sidebar-item-label {
+    font-weight: 500;
+}
+"
+
+priv fn page_index(p: Page) -> i32 {
+    match p {
+        .Overview => 0i32
+        .Logs => 1i32
+        .Architecture => 2i32
+        .About => 3i32
+    }
+}
+
+priv fn page_from_index(i: i32) -> Page {
+    match i {
+        0i32 => .Overview
+        1i32 => .Logs
+        2i32 => .Architecture
+        _ => .About
+    }
+}
+
+priv fn page_title(p: Page) -> str {
+    match p {
+        .Overview => "Overview & Controls"
+        .Logs => "100K Virtual Log Viewer"
+        .Architecture => "Reconciler & Metrics"
+        .About => "About blood-gtk"
+    }
+}
+
+priv fn synthetic_level(idx: u64) -> str {
+    let m = idx % 20u64
+    if m == 0u64 { "ERR" }
+    else if m == 3u64 || m == 11u64 { "WARN" }
+    else if m == 7u64 || m == 15u64 { "PERF" }
+    else { "INFO" }
+}
+
+priv fn synthetic_subsystem(idx: u64) -> str {
+    match idx % 6u64 {
+        0u64 => "blood.reconciler"
+        1u64 => "gtk.gsk.vulkan"
+        2u64 => "adw.breakpoint"
+        3u64 => "blood.gir"
+        4u64 => "glib.mainctx"
+        _ => "blood.vlist"
+    }
+}
+
+priv fn synthetic_message(idx: u64) -> str {
+    match idx % 5u64 {
+        0u64 => "Committed SoA slab diff with 0 heap allocations"
+        1u64 => "Presented Adwaita frame via GSK Vulkan pipeline"
+        2u64 => "Skipped memoized subtree in O(1) on unchanged rev"
+        3u64 => "Recycled visible GtkListItem row from flat arena"
+        _ => "Drained batched GLib event ring without re-entrancy"
+    }
+}
+
+/// Filter up to `s.log_total` synthetic rows (100,000 by default) in pure Blood and pack
+/// matching entries into a single contiguous TSV buffer (`BADGE\tTITLE\tSUBTITLE\n`) for
+/// zero-GObject-per-row virtualized `GtkListView` rendering.
+pub fn rebuild_logs(mut s: State) {
+    let t0 = std.perf.now_ns()
+    let out = std.bytes.Bytes.with_capacity(262144u64)
+    let matched: u64 = 0u64
+    let filter_level = s.log_level != "ALL"
+    let has_query = !s.log_query.is_empty()
+    let display_cap: u64 = 25000u64
+
+    let i: u64 = 0u64
+    while i < s.log_total {
+        let lvl = synthetic_level(i)
+        let ok = !filter_level || lvl == s.log_level
+        if ok {
+            let sub = synthetic_subsystem(i)
+            let msg = synthetic_message(i)
+            let q_ok = if !has_query {
+                true
+            } else {
+                sub.contains(s.log_query) || msg.contains(s.log_query) || lvl.contains(s.log_query)
+            }
+            if q_ok {
+                matched += 1u64
+                if matched <= display_cap {
+                    let us = 12u64 + ((i * 37u64) % 480u64)
+                    out.push_str(lvl)
+                    out.push_byte(9u8) // \t
+                    out.push_str("#")
+                    out.push_u64(i)
+                    out.push_str("  [")
+                    out.push_str(sub)
+                    out.push_str("]  ")
+                    out.push_str(msg)
+                    out.push_byte(9u8) // \t
+                    out.push_str("frame_latency=")
+                    out.push_u64(us)
+                    out.push_str("µs  ·  zero-unsafe SoA row")
+                    out.push_byte(10u8) // \n
+                }
+            }
+        }
+        i += 1u64
+    }
+
+    let elapsed_ns = std.perf.now_ns() - t0
+    s.log_matched = matched
+    s.log_filter_us = elapsed_ns / 1000u64
+    s.log_rows_tsv = try { out.to_str()? } catch { _ => "" }
+    s.log_rev += 1u64
+}
+
+pub fn initial_state(page: Page, dark: bool, log_total: u64, query: str) -> State {
+    let s = State {
+        page
+        dark
+        log_total
+        log_query: query.clone()
+    }
+    rebuild_logs(mut s)
+    s
+}
+
+priv fn draw_sidebar_row(mut v: adw.app.View<Msg>, key: str, icon: str, label: str) {
+    v.hbox(key, 10i32) { mut v =>
+        v.image("${key}_ic", icon, 16i32)
+        v.label("${key}_lb", label)
+        v.css("sidebar-item-label")
+        v.xalign(0.0f32)
+    }
+    v.margins(8i32, 8i32, 8i32, 8i32)
+}
+
+priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
+    v.vbox("ov_root", 0i32) { mut v =>
+        v.banner(
+            "ov_banner",
+            s.greeting,
+            "Toast",
+            s.banner_revealed,
+            Msg.ShowToast { text: "Banner action triggered from Blood!" },
+        )
+
+        v.prefs_page("ov_prefs") { mut v =>
+            v.prefs_group(
+                "ov_grp_controls",
+                "Appearance & Interactive Controls",
+                "Native Libadwaita rows reconciled via zero-unsafe Blood SoA diffing",
+            ) { mut v =>
+                v.switch_row(
+                    "sw_dark",
+                    "Dark Appearance",
+                    "Switches AdwStyleManager color scheme live",
+                    s.dark,
+                    { on => Msg.SetDark { enabled: on } },
+                )
+                v.switch_row(
+                    "sw_banner",
+                    "Reveal Top Banner",
+                    "Toggles AdwBanner visibility with zero layout glitches",
+                    s.banner_revealed,
+                    { on => Msg.SetBanner { revealed: on } },
+                )
+                v.entry_row(
+                    "ent_greeting",
+                    "Banner Greeting",
+                    s.greeting,
+                    { txt => Msg.SetGreeting { text: txt.clone() } },
+                )
+            }
+
+            v.prefs_group(
+                "ov_grp_meter",
+                "Live Synced GTK4 Controls",
+                "GtkScale changes propagate through TEA state to GtkProgressBar",
+            ) { mut v =>
+                v.vbox("meter_card", 0i32) { mut v =>
+                    v.vbox("meter_box", 10i32) { mut v =>
+                        let pct = s.progress.to_i64()
+                        v.progress_bar("ov_pbar", s.progress / 100.0, "${pct}% Target Throughput")
+                        v.scale("ov_scale", 0.0, 100.0, 1.0, s.progress, { val => Msg.SetProgress { val } })
+                    }
+                    v.margins(14i32, 12i32, 16i32, 16i32)
+                }
+                v.css("card")
+            }
+
+            v.prefs_group(
+                "ov_grp_dialogs",
+                "Native Dialogs & Toasts",
+                "Non-blocking AdwAlertDialog and AdwToastOverlay commands",
+            ) { mut v =>
+                v.action_row(
+                    "act_toast",
+                    "Show Notification Toast",
+                    "Emits Cmds.toast(...) onto the window's AdwToastOverlay",
+                    Msg.ShowToast { text: "Hello from Blood + Libadwaita!" },
+                )
+                v.action_row(
+                    "act_reset",
+                    "Reset Showcase State…",
+                    "Opens a native AdwAlertDialog confirmation sheet",
+                    Msg.AskReset,
+                )
+            }
+        }
+    }
+    v.expand(true, true)
+}
+
+priv fn draw_logs(s: State, mut v: adw.app.View<Msg>) {
+    v.vbox("logs_root", 12i32) { mut v =>
+        v.hbox("logs_bar", 8i32) { mut v =>
+            v.search_entry(
+                "logs_search",
+                "Filter 100,000 rows (e.g. vulkan, memo, gir, ERR)…",
+                s.log_query,
+                { q => Msg.SetLogQuery { query: q.clone() } },
+            )
+            v.expand(true, false)
+
+            v.button("flt_all", "All", Msg.SetLogLevel { level: "ALL" })
+            if s.log_level == "ALL" { v.css("suggested-action") }
+            v.button("flt_perf", "PERF", Msg.SetLogLevel { level: "PERF" })
+            if s.log_level == "PERF" { v.css("suggested-action") }
+            v.button("flt_warn", "WARN", Msg.SetLogLevel { level: "WARN" })
+            if s.log_level == "WARN" { v.css("suggested-action") }
+            v.button("flt_err", "ERR", Msg.SetLogLevel { level: "ERR" })
+            if s.log_level == "ERR" { v.css("destructive-action") }
+        }
+        v.margins(14i32, 0i32, 16i32, 16i32)
+
+        let ms_whole = s.log_filter_us / 1000u64
+        let ms_frac = (s.log_filter_us % 1000u64) / 100u64
+        v.hbox("logs_meta", 12i32) { mut v =>
+            v.label("logs_summary", "${s.log_matched} / ${s.log_total} rows matched  ·  pure-Blood scan: ${ms_whole}.${ms_frac} ms  ·  recycled GtkListView")
+            v.css("dim-label")
+            v.css("caption")
+            v.xalign(0.0f32)
+        }
+        v.margins(0i32, 0i32, 18i32, 18i32)
+
+        v.separator("logs_sep", .Horizontal)
+
+        v.scroll("logs_scroll") { mut v =>
+            v.vlist(
+                "logs_vlist",
+                s.log_rows_tsv,
+                s.log_rev,
+                { pos => Msg.ActivateLogRow { pos } },
+            )
+        }
+        v.expand(true, true)
+    }
+    v.expand(true, true)
+}
+
+priv fn draw_architecture(s: State, mut v: adw.app.View<Msg>) {
+    let rss_mb = match std.perf.rss_bytes() {
+        .Some(b) => b / (1024u64 * 1024u64)
+        .None => 0u64
+    }
+
+    v.prefs_page("arch_page") { mut v =>
+        v.prefs_group(
+            "arch_runtime",
+            "Runtime & Safety Guarantees",
+            "Live process metrics and compile-time invariants",
+        ) { mut v =>
+            v.info_row("m_rss", "Process Resident Memory (RSS)", "Native GTK4/GSK without wgpu-native 192 MiB floor", "${rss_mb} MiB")
+            v.info_row("m_unsafe", "std.Unsafe Usages in Blood", "Enforced across gobject, gtk, adw, adw.app, blood-gir", "0")
+            v.info_row("m_cb", "Required allow_callbacks", "Pull-mode GLib event ring buffer", "0")
+            v.info_row("m_gir", "GIR-Generated Bindings", "Parsed Gtk-4.0.gir + Adw-1.gir (10.7 MB) in 89 ms", "44 classes · 20 enums")
+        }
+
+        v.prefs_group(
+            "arch_memo_ctrl",
+            "O(1) Revision Memoization (v.memo)",
+            "Incrementing the fast counter skips the memoized subtree below with 0 mutations",
+        ) { mut v =>
+            v.action_row(
+                "btn_fast_cnt",
+                "Fast State Update (Memo Hit)",
+                "Count = ${s.fast_clicks} — memoized group below is not rebuilt or diffed",
+                Msg.BumpFastCounter,
+            )
+            v.action_row(
+                "btn_memo_rev",
+                "Invalidate Memo Revision",
+                "Current memo_rev = ${s.memo_rev} — forces subtree refresh",
+                Msg.BumpMemoRev,
+            )
+        }
+
+        v.memo("arch_memo_subtree", s.memo_rev) { mut v =>
+            v.prefs_group(
+                "arch_memo_grp",
+                "Memoized Subtree (rev ${s.memo_rev})",
+                "Skipped in O(1) unless memo_rev changes",
+            ) { mut v =>
+                v.info_row("memo_r1", "Headerless C23 Shims", "Zero distro-dependent glibconfig.h include paths", "Fedora / Debian / Arch / Nix")
+                v.info_row("memo_r2", "Linear GObject Ownership", "g_object_ref_sink -> linear struct Owned<T>", "Compile-time leak check")
+                v.info_row("memo_r3", "Headless Testing", "service Backend with TestBackend in-memory double", "Zero X11/Wayland in CI")
+            }
+        }
+    }
+}
+
+priv fn draw_about(mut v: adw.app.View<Msg>) {
+    v.status_page(
+        "about_sp",
+        "applications-engineering-symbolic",
+        "blood-gtk",
+        "Native GTK4 + Libadwaita desktop applications in Blood.\nDeclarative Elm/TEA reconciler · Pure-Blood GIR codegen · Zero std.Unsafe.",
+    )
+}
+
+pub fn draw(s: State, mut v: adw.app.View<Msg>) {
+    let theme_icon = if s.dark { "weather-clear-symbolic" } else { "weather-clear-night-symbolic" }
+    let theme_tip = if s.dark { "Switch to Light Mode" } else { "Switch to Dark Mode" }
+
+    v.split_view("split", "blood-gtk", page_title(s.page), 620i32) { mut v =>
+        v.sidebar { mut v =>
+            v.toolbar_view("sb_tv", "blood-gtk", "GTK4 · Adwaita") { mut v =>
+                v.scroll("sb_scroll") { mut v =>
+                    v.listbox(
+                        "sb_nav",
+                        .Single,
+                        page_index(s.page),
+                        { idx => Msg.SelectPage { index: idx } },
+                    ) { mut v =>
+                        draw_sidebar_row(mut v, "nav_ov", "preferences-system-symbolic", "Overview & Controls")
+                        draw_sidebar_row(mut v, "nav_logs", "utilities-terminal-symbolic", "100K Log Viewer")
+                        draw_sidebar_row(mut v, "nav_arch", "system-run-symbolic", "Reconciler & Metrics")
+                        draw_sidebar_row(mut v, "nav_about", "help-about-symbolic", "About")
+                    }
+                    v.css("navigation-sidebar")
+                }
+            }
+        }
+
+        v.content { mut v =>
+            v.toolbar_view("ct_tv", page_title(s.page), "Zero-unsafe Blood bindings") { mut v =>
+                v.header_button_end("ct_theme", theme_icon, theme_tip, Msg.SetDark { enabled: !s.dark })
+                v.header_button_end(
+                    "ct_toast",
+                    "star-new-symbolic",
+                    "Show Test Toast",
+                    Msg.ShowToast { text: "Native AdwToast from Blood!" },
+                )
+
+                match s.page {
+                    .Overview => draw_overview(s, mut v)
+                    .Logs => draw_logs(s, mut v)
+                    .Architecture => draw_architecture(s, mut v)
+                    .About => draw_about(mut v)
+                }
+            }
+        }
+    }
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
+    match move msg {
+        .SelectPage { index } => {
+            if index >= 0i32 {
+                s.page = page_from_index(index)
+            }
+        }
+        .SetDark { enabled } => {
+            s.dark = enabled
+            cmds.set_color_scheme(if enabled { .ForceDark } else { .ForceLight })
+        }
+        .SetBanner { revealed } => s.banner_revealed = revealed
+        .SetGreeting { text } => s.greeting = move text
+        .SetProgress { val } => s.progress = val
+        .ShowToast { text } => cmds.toast(text, 3u32)
+        .AskReset => {
+            cmds.alert(
+                "Reset Showcase State?",
+                "This restores the greeting, slider, filters, and counters to defaults.",
+                "Cancel",
+                "Reset",
+                .Destructive,
+                Msg.ConfirmReset,
+            )
+        }
+        .ConfirmReset => {
+            s.banner_revealed = true
+            s.greeting = "Hello from Blood + Libadwaita"
+            s.progress = 72.0
+            s.log_query = ""
+            s.log_level = "ALL"
+            s.fast_clicks = 0u64
+            rebuild_logs(mut s)
+            cmds.toast("Showcase state restored", 2u32)
+        }
+        .SetLogQuery { query } => {
+            s.log_query = move query
+            rebuild_logs(mut s)
+        }
+        .SetLogLevel { level } => {
+            s.log_level = move level
+            rebuild_logs(mut s)
+        }
+        .ActivateLogRow { pos } => {
+            cmds.toast("Selected virtual row #${pos}", 2u32)
+        }
+        .BumpFastCounter => s.fast_clicks += 1u64
+        .BumpMemoRev => s.memo_rev += 1u64
+    }
+}
+
+priv fn parse_page_arg(s: str) -> Page {
+    if s == "logs" { .Logs }
+    else if s == "arch" || s == "metrics" { .Architecture }
+    else if s == "about" { .About }
+    else { .Overview }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
+    let args = std.os.args()
+    let screenshot: Option<str> = .None
+    let dark = false
+    let page = Page.Overview
+    let query: str = ""
+    let width: i32 = 960i32
+    let height: i32 = 640i32
+    let log_total: u64 = 100000u64
+
+    let i: u64 = 0u64
+    while i < args.len() {
+        let a = args[i]
+        if a == "--screenshot" && i + 1u64 < args.len() {
+            screenshot = .Some(args[i + 1u64].clone())
+            i += 2u64
+        } else if a == "--dark" {
+            dark = true
+            i += 1u64
+        } else if a == "--light" {
+            dark = false
+            i += 1u64
+        } else if a == "--page" && i + 1u64 < args.len() {
+            page = parse_page_arg(args[i + 1u64])
+            i += 2u64
+        } else if a == "--query" && i + 1u64 < args.len() {
+            query = args[i + 1u64].clone()
+            i += 2u64
+        } else if a == "--width" && i + 1u64 < args.len() {
+            let w = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 960i64 }
+            width = w.to_i32()
+            i += 2u64
+        } else if a == "--height" && i + 1u64 < args.len() {
+            let h = try { std.num.parse_i64(args[i + 1u64])? } catch { _ => 640i64 }
+            height = h.to_i32()
+            i += 2u64
+        } else if a == "--rows" && i + 1u64 < args.len() {
+            log_total = try { std.num.parse_u64(args[i + 1u64])? } catch { _ => 100000u64 }
+            i += 2u64
+        } else {
+            i += 1u64
+        }
+    }
+
+    let is_shot = screenshot.is_some()
+    let state = initial_state(page, dark, log_total, query)
+    let cfg = adw.app.RunConfig {
+        app_id: "org.bloodlang.Showcase"
+        title: "blood-gtk Showcase"
+        width
+        height
+        resizable: !is_shot
+        color_scheme: if dark { .ForceDark } else { .ForceLight }
+        css: SHOWCASE_CSS
+        screenshot_path: move screenshot
+    }
+
+    provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys, adw.app.LiveBackend } {
+        try {
+            adw.app.run(cfg, move state, draw, on)?
+        } catch {
+            e => {
+                std.sys.Stdio.eprintln("showcase error: $e")
+                1u8
+            }
+        }
+    }
+}
+
+test "showcase_headless_navigation_logs_memo_and_alert" {
+    provide { adw.app.TestBackend } {
+        let st = initial_state(.Overview, false, 1000u64, "")
+        let runner = adw.app.TestRunner.open<State, Msg>(adw.app.RunConfig { title: "Showcase" }, move st)?
+        defer runner.close()
+
+        let _ = runner.render(draw)?
+        // Verify breakpoint registered for NavigationSplitView
+        assert adw.app.TestControl.breakpoints().len() == 1u64
+
+        // Toggle dark mode via SwitchRow
+        assert adw.app.TestControl.find_key("sw_dark") is .Some(_)
+        assert adw.app.TestControl.push_toggle("sw_dark", true)
+        let _ = runner.pump(draw, on)?
+        assert runner.state.dark
+        assert adw.app.TestControl.color_scheme() == adw.ColorScheme.ForceDark
+
+        // Trigger AlertDialog and confirm reset
+        assert adw.app.TestControl.push_click("act_reset")
+        let _ = runner.pump(draw, on)?
+        assert adw.app.TestControl.alerts().len() == 1u64
+        assert adw.app.TestControl.push_alert_response("confirm")
+        let _ = runner.pump(draw, on)?
+        assert adw.app.TestControl.toasts().len() == 1u64
+
+        // Switch to 100K Log Viewer and filter by ERR
+        assert adw.app.TestControl.push_select("sb_nav", 1i32)
+        let _ = runner.pump(draw, on)?
+        assert runner.state.page == .Logs
+        assert adw.app.TestControl.push_click("flt_err")
+        let _ = runner.pump(draw, on)?
+        assert runner.state.log_matched == 50u64
+
+        // Switch to Architecture page and verify memo hit skips subtree
+        assert adw.app.TestControl.push_select("sb_nav", 2i32)
+        let _ = runner.pump(draw, on)?
+        assert runner.state.page == .Architecture
+        let stats = runner.send(Msg.BumpFastCounter, draw, on)?
+        assert stats.nodes_memo_skipped > 0u64
+    }
+}

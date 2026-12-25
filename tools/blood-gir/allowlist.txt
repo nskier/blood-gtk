@@ -1,0 +1,74 @@
+# Curated allowlist for blood-gir (verified against Gtk-4.0.gir and Adw-1.gir)
+# Format: <namespace>.<kind> <GirName>
+
+# GTK4 enums (12) — avoids colliding with Orientation, Align, Policy, SelectionMode in pkg/gtk/gtk.blood
+gtk.enum Justification
+gtk.enum StackTransitionType
+gtk.enum WrapMode
+gtk.enum InputPurpose
+gtk.enum RevealerTransitionType
+gtk.enum ContentFit
+gtk.enum CornerType
+gtk.enum PositionType
+gtk.enum PackType
+gtk.enum BaselinePosition
+gtk.enum IconSize
+gtk.enum Overflow
+
+# Libadwaita enums (8) — avoids colliding with ColorScheme, ToolbarStyle, ResponseAppearance in pkg/adw/adw.blood
+adw.enum FoldThresholdPolicy
+adw.enum CenteringPolicy
+adw.enum NavigationDirection
+adw.enum LengthUnit
+adw.enum ToastPriority
+adw.enum DialogPresentationMode
+adw.enum AccentColor
+adw.enum ViewSwitcherPolicy
+
+# GTK4 classes (22) — 10 existing phantom structs in pkg/gtk/gtk.blood + 12 new widget structs
+gtk.class Window
+gtk.class Box
+gtk.class Label
+gtk.class Button
+gtk.class ToggleButton
+gtk.class Switch
+gtk.class Entry
+gtk.class Scale
+gtk.class ListBox
+gtk.class ListView
+gtk.class ApplicationWindow
+gtk.class Range
+gtk.class ListBase
+gtk.class ListBoxRow
+gtk.class ActionBar
+gtk.class CenterBox
+gtk.class Frame
+gtk.class Grid
+gtk.class Paned
+gtk.class Revealer
+gtk.class Popover
+gtk.class MenuButton
+
+# Libadwaita classes (22) — 10 existing phantom structs in pkg/adw/adw.blood + 12 new widget structs
+adw.class ApplicationWindow
+adw.class ToolbarView
+adw.class HeaderBar
+adw.class Clamp
+adw.class ToastOverlay
+adw.class PreferencesPage
+adw.class PreferencesGroup
+adw.class ActionRow
+adw.class SwitchRow
+adw.class EntryRow
+adw.class Window
+adw.class Bin
+adw.class Dialog
+adw.class AlertDialog
+adw.class AboutDialog
+adw.class PreferencesDialog
+adw.class PreferencesRow
+adw.class ComboRow
+adw.class SpinRow
+adw.class ExpanderRow
+adw.class NavigationView
+adw.class OverlaySplitView

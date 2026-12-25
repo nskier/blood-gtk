@@ -1,0 +1,901 @@
+/// Deterministic Blood 0.0.22 code generator for GTK4 and Libadwaita GIR metadata.
+/// Emits pure, zero-`std.Unsafe` enums and zero-cost `gobject.Owned<T>` hierarchy helpers
+/// matching the exact conventions of `pkg/gobject`, `pkg/gtk`, and `pkg/adw`.
+namespace blood_gir
+
+/// Summary statistics from generating one `.blood` file.
+@derive(Copy, Eq, Show)
+pub struct GenStats {
+    enums_emitted: u64 = 0u64
+    enum_variants: u64 = 0u64
+    classes_processed: u64 = 0u64
+    structs_emitted: u64 = 0u64
+    upcasts_emitted: u64 = 0u64
+}
+
+/// Generated file text plus summary statistics.
+@derive(Eq, Show)
+pub struct GenOutput {
+    content: str
+    stats: GenStats
+}
+
+/// Returns true if `ident` is a reserved Blood 0.0.22 keyword or contextual keyword
+/// that should be escaped when generating identifiers.
+pub fn is_blood_keyword(ident: str) -> bool {
+    ident == "type"
+        || ident == "match"
+        || ident == "in"
+        || ident == "loop"
+        || ident == "move"
+        || ident == "mut"
+        || ident == "ref"
+        || ident == "region"
+        || ident == "recur"
+        || ident == "let"
+        || ident == "fn"
+        || ident == "pub"
+        || ident == "priv"
+        || ident == "use"
+        || ident == "self"
+        || ident == "Self"
+        || ident == "none"
+        || ident == "struct"
+        || ident == "enum"
+        || ident == "trait"
+        || ident == "impl"
+        || ident == "if"
+        || ident == "else"
+        || ident == "for"
+        || ident == "while"
+        || ident == "break"
+        || ident == "continue"
+        || ident == "return"
+        || ident == "as"
+        || ident == "is"
+        || ident == "try"
+        || ident == "catch"
+        || ident == "fail"
+        || ident == "defer"
+        || ident == "errdefer"
+        || ident == "needs"
+        || ident == "fails"
+        || ident == "provide"
+        || ident == "service"
+        || ident == "layer"
+        || ident == "bundle"
+        || ident == "linear"
+        || ident == "namespace"
+        || ident == "const"
+        || ident == "static"
+        || ident == "extern"
+        || ident == "test"
+        || ident == "assert"
+        || ident == "true"
+        || ident == "false"
+        || ident == "where"
+        || ident == "requires"
+        || ident == "ensures"
+        || ident == "from"
+        || ident == "view"
+        || ident == "fork"
+}
+
+priv fn is_ascii_upper(b: u8) -> bool {
+    b >= 65u8 && b <= 90u8
+}
+
+priv fn is_ascii_lower(b: u8) -> bool {
+    b >= 97u8 && b <= 122u8
+}
+
+priv fn is_ascii_digit(b: u8) -> bool {
+    b >= 48u8 && b <= 57u8
+}
+
+priv fn is_ascii_alnum(b: u8) -> bool {
+    is_ascii_upper(b) || is_ascii_lower(b) || is_ascii_digit(b)
+}
+
+priv fn to_upper_ascii(b: u8) -> u8 {
+    if is_ascii_lower(b) { b - 32u8 } else { b }
+}
+
+priv fn to_lower_ascii(b: u8) -> u8 {
+    if is_ascii_upper(b) { b + 32u8 } else { b }
+}
+
+/// Convert a GIR identifier (snake_case, kebab-case, or PascalCase) to sanitized PascalCase.
+/// Leading digits are prefixed with `V`; `Self` is escaped as `Self_`.
+pub fn to_pascal_case(raw: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(raw.len() + 4u64)
+    let cap_next = true
+    let has_sep = false
+    let i: u64 = 0u64
+    let n = raw.len()
+    while i < n {
+        let ch = raw.byte(i)
+        if !is_ascii_alnum(ch) {
+            has_sep = true
+        }
+        i = i + 1u64
+    }
+
+    let j: u64 = 0u64
+    while j < n {
+        let ch = raw.byte(j)
+        if !is_ascii_alnum(ch) {
+            cap_next = true
+            j = j + 1u64
+            continue
+        }
+        if out.is_empty() && is_ascii_digit(ch) {
+            out.push_byte(86u8) // 'V'
+        }
+        if cap_next {
+            out.push_byte(to_upper_ascii(ch))
+            cap_next = false
+        } else if has_sep {
+            out.push_byte(to_lower_ascii(ch))
+        } else {
+            // Preserve internal camelCase/PascalCase boundaries when there are no separators.
+            out.push_byte(ch)
+        }
+        j = j + 1u64
+    }
+
+    let res = try { out.into_str()? } catch { std.Malformed { .. } => "Unknown" }
+    if res.is_empty() {
+        return "Unknown"
+    }
+    if res == "Self" {
+        return "Self_"
+    }
+    res
+}
+
+/// Convert a GIR type or member name to sanitized `snake_case`, escaping Blood keywords with `_`.
+pub fn to_snake_case(raw: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(raw.len() + 8u64)
+    let n = raw.len()
+    let i: u64 = 0u64
+    let prev_underscore = true
+    while i < n {
+        let ch = raw.byte(i)
+        if !is_ascii_alnum(ch) {
+            if !out.is_empty() && !prev_underscore {
+                out.push_byte(95u8) // '_'
+                prev_underscore = true
+            }
+            i = i + 1u64
+            continue
+        }
+        if is_ascii_upper(ch) {
+            let need_sep = false
+            if !out.is_empty() && !prev_underscore {
+                let prev = raw.byte(i - 1u64)
+                if is_ascii_lower(prev) || is_ascii_digit(prev) {
+                    need_sep = true
+                } else if is_ascii_upper(prev) && i + 1u64 < n && is_ascii_lower(raw.byte(i + 1u64)) {
+                    need_sep = true
+                }
+            }
+            if need_sep {
+                out.push_byte(95u8) // '_'
+            }
+            out.push_byte(to_lower_ascii(ch))
+            prev_underscore = false
+        } else {
+            if out.is_empty() && is_ascii_digit(ch) {
+                out.push_byte(95u8) // '_'
+            }
+            out.push_byte(ch)
+            prev_underscore = false
+        }
+        i = i + 1u64
+    }
+
+    // Trim trailing underscore if input ended with a separator.
+    let s = try { out.into_str()? } catch { std.Malformed { .. } => "unknown" }
+    let trimmed = trim_trailing_underscores(s)
+    if trimmed.is_empty() {
+        return "unknown"
+    }
+    if is_blood_keyword(trimmed) {
+        let escaped = trimmed.clone()
+        escaped.push("_")
+        return escaped
+    }
+    trimmed
+}
+
+priv fn trim_trailing_underscores(s: str) -> str {
+    let end = s.len()
+    while end > 0u64 && s.byte(end - 1u64) == 95u8 {
+        end = end - 1u64
+    }
+    s[0..end].clone()
+}
+
+/// Sanitize an arbitrary identifier into valid Blood `snake_case`, escaping keywords.
+pub fn sanitize_ident(raw: str) -> str {
+    to_snake_case(raw)
+}
+
+/// Returns true if `enum_name` is already hand-written in `pkg/gtk/gtk.blood`.
+priv fn is_existing_gtk_enum(name: str) -> bool {
+    name == "Orientation"
+        || name == "Align"
+        || name == "Policy"
+        || name == "PolicyType"
+        || name == "SelectionMode"
+}
+
+/// Returns true if `enum_name` is already hand-written in `pkg/adw/adw.blood`.
+priv fn is_existing_adw_enum(name: str) -> bool {
+    name == "ColorScheme"
+        || name == "ToolbarStyle"
+        || name == "ResponseAppearance"
+}
+
+/// Returns true if the Blood struct name is already hand-written in `pkg/gtk/gtk.blood`.
+priv fn is_existing_gtk_struct(blood_name: str) -> bool {
+    blood_name == "Widget"
+        || blood_name == "Window"
+        || blood_name == "BoxWidget"
+        || blood_name == "Label"
+        || blood_name == "Button"
+        || blood_name == "ToggleButton"
+        || blood_name == "Switch"
+        || blood_name == "CheckButton"
+        || blood_name == "Entry"
+        || blood_name == "SearchEntry"
+        || blood_name == "Scale"
+        || blood_name == "ProgressBar"
+        || blood_name == "Image"
+        || blood_name == "Separator"
+        || blood_name == "ScrolledWindow"
+        || blood_name == "Stack"
+        || blood_name == "ListBox"
+        || blood_name == "ListView"
+        || blood_name == "Builder"
+}
+
+/// Returns true if the Blood struct name is already hand-written in `pkg/adw/adw.blood`.
+priv fn is_existing_adw_struct(blood_name: str) -> bool {
+    blood_name == "Application"
+        || blood_name == "ApplicationWindow"
+        || blood_name == "ToolbarView"
+        || blood_name == "HeaderBar"
+        || blood_name == "WindowTitle"
+        || blood_name == "Clamp"
+        || blood_name == "ToastOverlay"
+        || blood_name == "PreferencesPage"
+        || blood_name == "PreferencesGroup"
+        || blood_name == "ActionRow"
+        || blood_name == "SwitchRow"
+        || blood_name == "EntryRow"
+        || blood_name == "StatusPage"
+        || blood_name == "NavigationSplitView"
+        || blood_name == "NavigationPage"
+        || blood_name == "Banner"
+}
+
+/// Map a GTK GIR class name to its Blood struct name (avoiding collision with prelude `Box<T>`).
+pub fn gtk_blood_struct_name(gir_name: str) -> str {
+    if gir_name == "Box" {
+        return "BoxWidget"
+    }
+    to_pascal_case(gir_name)
+}
+
+/// Map an Adw GIR class name to its Blood struct name.
+pub fn adw_blood_struct_name(gir_name: str) -> str {
+    to_pascal_case(gir_name)
+}
+
+priv fn push_header(mut out: std.bytes.Bytes, gir_filename: str, ns: GirNamespace, blood_ns: str) {
+    out.push_str("/// AUTO-GENERATED by blood_gir from ")
+    out.push_str(gir_filename)
+    out.push_str(" — DO NOT EDIT BY HAND.\n")
+    out.push_str("/// Source namespace: ")
+    out.push_str(ns.name)
+    out.push_str(" ")
+    out.push_str(ns.version)
+    if !ns.shared_library.is_empty() {
+        out.push_str(" (")
+        out.push_str(ns.shared_library)
+        out.push_str(")")
+    }
+    out.push_str("\nnamespace ")
+    out.push_str(blood_ns)
+    out.push_str("\n")
+}
+
+/// Emit `gtk_generated_enums.blood` or `adw_generated_enums.blood` for all allowlisted enums.
+pub fn generate_enums(
+    ns: GirNamespace,
+    blood_ns: str,
+    gir_filename: str,
+    allowlist: [str],
+) -> GenOutput {
+    let out = std.bytes.Bytes.with_capacity(16384u64)
+    let stats = GenStats {}
+    push_header(mut out, gir_filename, ns, blood_ns)
+
+    let i: u64 = 0u64
+    while i < allowlist.len() {
+        let req_name = allowlist[i]
+        let skip = if blood_ns == "gtk" {
+            is_existing_gtk_enum(req_name)
+        } else if blood_ns == "adw" {
+            is_existing_adw_enum(req_name)
+        } else {
+            false
+        }
+        if skip {
+            i = i + 1u64
+            continue
+        }
+        let .Some(idx) = ns.find_enum(req_name) else {
+            i = i + 1u64
+            continue
+        }
+
+        let en = ns.enums[idx]
+        if en.members.is_empty() {
+            i = i + 1u64
+            continue
+        }
+
+        let type_name = to_pascal_case(en.name)
+        let member_count = en.members.len()
+
+        out.push_str("\n/// `")
+        if !en.c_type.is_empty() {
+            out.push_str(en.c_type)
+        } else {
+            out.push_str(en.name)
+        }
+        out.push_str("` (")
+        out.push_u64(member_count)
+        out.push_str(" variants, from `")
+        out.push_str(gir_filename)
+        out.push_str("`).\n")
+        out.push_str("@derive(Copy, Eq, Hash, Show)\n")
+        out.push_str("pub enum ")
+        out.push_str(type_name)
+        out.push_str(" {\n")
+
+        // Collect unique variant names in deterministic GIR member order.
+        let variants: Vec<str> = []
+        let values: Vec<i64> = []
+        let m: u64 = 0u64
+        while m < member_count {
+            let vname = to_pascal_case(en.members[m].name)
+            let vval = en.members[m].value
+            if !variants.contains(vname) {
+                out.push_str("    ")
+                out.push_str(vname)
+                out.push_str("\n")
+                variants.push(move vname)
+                values.push(vval)
+            }
+            m = m + 1u64
+        }
+        out.push_str("}\n\n")
+
+        // Emit `.raw(v: T) -> i32`.
+        out.push_str("pub fn ")
+        out.push_str(type_name)
+        out.push_str(".raw(v: ")
+        out.push_str(type_name)
+        out.push_str(") -> i32 {\n    match v {\n")
+        let k: u64 = 0u64
+        while k < variants.len() {
+            out.push_str("        .")
+            out.push_str(variants[k])
+            out.push_str(" => ")
+            out.push_i64(values[k])
+            out.push_str("i32\n")
+            k = k + 1u64
+        }
+        out.push_str("    }\n}\n\n")
+
+        // Emit `.from_raw(raw: i32) -> Option<T>`, deduplicating any aliased C enum values.
+        out.push_str("pub fn ")
+        out.push_str(type_name)
+        out.push_str(".from_raw(raw: i32) -> Option<")
+        out.push_str(type_name)
+        out.push_str("> {\n    match raw {\n")
+        let seen_vals: Vec<i64> = []
+        let r: u64 = 0u64
+        while r < variants.len() {
+            let val = values[r]
+            if !seen_vals.contains(val) {
+                seen_vals.push(val)
+                out.push_str("        ")
+                out.push_i64(val)
+                out.push_str("i32 => .Some(.")
+                out.push_str(variants[r])
+                out.push_str(")\n")
+            }
+            r = r + 1u64
+        }
+        out.push_str("        _ => .None\n    }\n}\n")
+
+        stats.enums_emitted = stats.enums_emitted + 1u64
+        stats.enum_variants = stats.enum_variants + variants.len()
+        i = i + 1u64
+    }
+
+    let content = try { out.into_str()? } catch { std.Malformed { .. } => "" }
+    GenOutput { content, stats }
+}
+
+/// Resolve the full GIR parent chain for a GTK class (e.g. `["Button", "Widget"]`).
+priv fn gtk_ancestor_chain(gtk_ns: GirNamespace, start_parent: str) -> Vec<str> {
+    let chain: Vec<str> = []
+    let cur = start_parent.clone()
+    let guard: u64 = 0u64
+    while !cur.is_empty() && guard < 16u64 {
+        guard = guard + 1u64
+        if cur.contains(".") {
+            // Reached external namespace (e.g. GObject.InitiallyUnowned).
+            break
+        }
+        chain.push(cur.clone())
+        if cur == "Widget" {
+            break
+        }
+        if gtk_ns.find_class(cur) is .Some(idx) {
+            cur = gtk_ns.classes[idx].parent.clone()
+        } else {
+            break
+        }
+    }
+    chain
+}
+
+priv fn list_contains_str(xs: [str], needle: str) -> bool {
+    let i: u64 = 0u64
+    while i < xs.len() {
+        if xs[i] == needle {
+            return true
+        }
+        i = i + 1u64
+    }
+    false
+}
+
+/// Check if a GTK class name is declared either in `pkg/gtk/gtk.blood` or in `gtk_allowlist`.
+priv fn is_known_gtk_type(gir_name: str, gtk_allowlist: [str]) -> bool {
+    let bname = gtk_blood_struct_name(gir_name)
+    is_existing_gtk_struct(bname) || list_contains_str(gtk_allowlist, gir_name)
+}
+
+/// Check if an Adw class name is declared either in `pkg/adw/adw.blood` or in `adw_allowlist`.
+priv fn is_known_adw_type(gir_name: str, adw_allowlist: [str]) -> bool {
+    let bname = adw_blood_struct_name(gir_name)
+    is_existing_adw_struct(bname) || list_contains_str(adw_allowlist, gir_name)
+}
+
+/// Emit widget convenience helpers (`into_widget`, `as_widget`, `with_widget`,
+/// `set_visible`, `set_sensitive`, `add_css_class`, `remove_css_class`).
+priv fn emit_widget_helpers(
+    mut out: std.bytes.Bytes,
+    blood_type: str,
+    widget_type: str,
+    gtk_sys: str,
+) {
+    out.push_str("pub fn ")
+    out.push_str(blood_type)
+    out.push_str(".into_widget(move obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">) -> gobject.Owned<")
+    out.push_str(widget_type)
+    out.push_str("> {\n    gobject.upcast<")
+    out.push_str(blood_type)
+    out.push_str(", ")
+    out.push_str(widget_type)
+    out.push_str(">(move obj)\n}\n\n")
+
+    out.push_str("pub fn ")
+    out.push_str(blood_type)
+    out.push_str(".as_widget(obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">) -> gobject.Handle {\n    gobject.as_handle<")
+    out.push_str(blood_type)
+    out.push_str(">(obj)\n}\n\n")
+
+    out.push_str("@inline\npub fn ")
+    out.push_str(blood_type)
+    out.push_str(".with_widget<R: ?Discard>(\n    obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">,\n    f: |gobject.Handle| -> R from { f },\n) -> R {\n    f(gobject.as_handle<")
+    out.push_str(blood_type)
+    out.push_str(">(obj))\n}\n\n")
+
+    out.push_str("pub fn ")
+    out.push_str(blood_type)
+    out.push_str(".set_visible(obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">, visible: bool) needs { ")
+    out.push_str(gtk_sys)
+    out.push_str(" } {\n    ")
+    out.push_str(gtk_sys)
+    out.push_str(".widget_set_visible(gobject.as_handle<")
+    out.push_str(blood_type)
+    out.push_str(">(obj).raw(), if visible { 1i32 } else { 0i32 })\n}\n\n")
+
+    out.push_str("pub fn ")
+    out.push_str(blood_type)
+    out.push_str(".set_sensitive(obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">, sensitive: bool) needs { ")
+    out.push_str(gtk_sys)
+    out.push_str(" } {\n    ")
+    out.push_str(gtk_sys)
+    out.push_str(".widget_set_sensitive(gobject.as_handle<")
+    out.push_str(blood_type)
+    out.push_str(">(obj).raw(), if sensitive { 1i32 } else { 0i32 })\n}\n\n")
+
+    out.push_str("pub fn ")
+    out.push_str(blood_type)
+    out.push_str(".add_css_class(obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">, css_class: str) needs { ")
+    out.push_str(gtk_sys)
+    out.push_str(" } {\n    ")
+    out.push_str(gtk_sys)
+    out.push_str(".widget_add_css_class(gobject.as_handle<")
+    out.push_str(blood_type)
+    out.push_str(">(obj).raw(), css_class)\n}\n\n")
+
+    out.push_str("pub fn ")
+    out.push_str(blood_type)
+    out.push_str(".remove_css_class(obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">, css_class: str) needs { ")
+    out.push_str(gtk_sys)
+    out.push_str(" } {\n    ")
+    out.push_str(gtk_sys)
+    out.push_str(".widget_remove_css_class(gobject.as_handle<")
+    out.push_str(blood_type)
+    out.push_str(">(obj).raw(), css_class)\n}\n")
+}
+
+/// Emit typed upcasts `into_<parent>`, `as_<parent>`, and `with_<parent>` for an intermediate ancestor class.
+priv fn emit_parent_upcast(
+    mut out: std.bytes.Bytes,
+    blood_type: str,
+    parent_fn_suffix: str,
+    parent_blood_type: str,
+) {
+    out.push_str("\npub fn ")
+    out.push_str(blood_type)
+    out.push_str(".into_")
+    out.push_str(parent_fn_suffix)
+    out.push_str("(move obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">) -> gobject.Owned<")
+    out.push_str(parent_blood_type)
+    out.push_str("> {\n    gobject.upcast<")
+    out.push_str(blood_type)
+    out.push_str(", ")
+    out.push_str(parent_blood_type)
+    out.push_str(">(move obj)\n}\n\n")
+
+    out.push_str("pub fn ")
+    out.push_str(blood_type)
+    out.push_str(".as_")
+    out.push_str(parent_fn_suffix)
+    out.push_str("(obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">) -> gobject.Handle {\n    gobject.as_handle<")
+    out.push_str(blood_type)
+    out.push_str(">(obj)\n}\n\n")
+
+    out.push_str("@inline\npub fn ")
+    out.push_str(blood_type)
+    out.push_str(".with_")
+    out.push_str(parent_fn_suffix)
+    out.push_str("<R: ?Discard>(\n    obj: gobject.Owned<")
+    out.push_str(blood_type)
+    out.push_str(">,\n    f: |gobject.Handle| -> R from { f },\n) -> R {\n    f(gobject.as_handle<")
+    out.push_str(blood_type)
+    out.push_str(">(obj))\n}\n")
+}
+
+/// Generate `gtk_generated_hierarchy.blood` (`namespace gtk`).
+pub fn generate_gtk_hierarchy(
+    gtk_ns: GirNamespace,
+    gir_filename: str,
+    allowlist: [str],
+) -> GenOutput {
+    let out = std.bytes.Bytes.with_capacity(32768u64)
+    let stats = GenStats {}
+    push_header(mut out, gir_filename, gtk_ns, "gtk")
+
+    // Pass 1: emit phantom marker structs for allowlisted classes not already in `pkg/gtk/gtk.blood`.
+    let has_new_structs = false
+    let i: u64 = 0u64
+    while i < allowlist.len() {
+        let req = allowlist[i]
+        if gtk_ns.find_class(req) is .Some(idx) {
+            let cls = gtk_ns.classes[idx]
+            let bname = gtk_blood_struct_name(cls.name)
+            if !is_existing_gtk_struct(bname) {
+                if !has_new_structs {
+                    out.push_str("\n/// Generated phantom marker types for allowlisted GTK4 widgets.\n")
+                    has_new_structs = true
+                }
+                out.push_str("/// `")
+                out.push_str(cls.c_type)
+                out.push_str("` (parent: `")
+                out.push_str(cls.parent)
+                out.push_str("`, ")
+                out.push_u64(cls.constructor_count)
+                out.push_str(" constructors, ")
+                out.push_u64(cls.method_count)
+                out.push_str(" methods).\n")
+                out.push_str("@derive(Copy, Eq) pub struct ")
+                out.push_str(bname)
+                out.push_str(" {}\n")
+                stats.structs_emitted = stats.structs_emitted + 1u64
+            }
+        }
+        i = i + 1u64
+    }
+
+    // Pass 2: emit zero-cost typed upcasts and widget convenience helpers following the GIR parent chain.
+    let j: u64 = 0u64
+    while j < allowlist.len() {
+        let req = allowlist[j]
+        let .Some(idx) = gtk_ns.find_class(req) else {
+            j = j + 1u64
+            continue
+        }
+        let cls = gtk_ns.classes[idx]
+        let bname = gtk_blood_struct_name(cls.name)
+        let chain = gtk_ancestor_chain(gtk_ns, cls.parent)
+        let is_widget = chain.contains("Widget")
+
+        if !is_widget {
+            j = j + 1u64
+            continue
+        }
+
+        out.push_str("\n/// `")
+        out.push_str(cls.c_type)
+        out.push_str("` (parent chain: ")
+        let c_idx: u64 = 0u64
+        while c_idx < chain.len() {
+            if c_idx > 0u64 {
+                out.push_str(" -> ")
+            }
+            out.push_str("Gtk.")
+            out.push_str(chain[c_idx])
+            c_idx = c_idx + 1u64
+        }
+        out.push_str("; ")
+        out.push_u64(cls.constructor_count)
+        out.push_str(" constructors, ")
+        out.push_u64(cls.method_count)
+        out.push_str(" methods).\n")
+
+        emit_widget_helpers(mut out, bname, "Widget", "GtkSys")
+        stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+
+        // Emit direct upcasts to intermediate ancestors (e.g. ToggleButton -> Button, Scale -> Range).
+        let a: u64 = 0u64
+        while a < chain.len() {
+            let anc = chain[a]
+            if anc != "Widget" && is_known_gtk_type(anc, allowlist) {
+                let anc_blood = gtk_blood_struct_name(anc)
+                let suffix = to_snake_case(anc_blood)
+                emit_parent_upcast(mut out, bname, suffix, anc_blood)
+                stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+            }
+            a = a + 1u64
+        }
+
+        stats.classes_processed = stats.classes_processed + 1u64
+        j = j + 1u64
+    }
+
+    let content = try { out.into_str()? } catch { std.Malformed { .. } => "" }
+    GenOutput { content, stats }
+}
+
+/// Qualified ancestor entry along an Adw -> Gtk inheritance chain.
+@derive(Eq, Show)
+struct QualifiedAncestor {
+    ns: str
+    name: str
+}
+
+/// Resolve the full GIR parent chain for an Adw class across `Adw` and `Gtk` namespaces.
+priv fn adw_ancestor_chain(
+    adw_ns: GirNamespace,
+    gtk_ns: GirNamespace,
+    start_parent: str,
+) -> Vec<QualifiedAncestor> {
+    let chain: Vec<QualifiedAncestor> = []
+    let cur_ns = "Adw"
+    let cur_name = start_parent.clone()
+    let guard: u64 = 0u64
+
+    while !cur_name.is_empty() && guard < 16u64 {
+        guard = guard + 1u64
+        // Split qualified parent like `Gtk.Widget` or `Gtk.ListBoxRow`.
+        if cur_name.contains(".") {
+            let dot_idx = try { cur_name.find(".")? } catch { NotFound { .. } => 0u64 }
+            let prefix = cur_name[0..dot_idx].clone()
+            let rest = cur_name[dot_idx + 1u64..cur_name.len()].clone()
+            cur_ns = move prefix
+            cur_name = move rest
+        }
+
+        if cur_ns != "Adw" && cur_ns != "Gtk" {
+            break
+        }
+
+        chain.push(QualifiedAncestor { ns: cur_ns.clone(), name: cur_name.clone() })
+        if cur_ns == "Gtk" && cur_name == "Widget" {
+            break
+        }
+
+        if cur_ns == "Adw" {
+            if adw_ns.find_class(cur_name) is .Some(idx) {
+                cur_name = adw_ns.classes[idx].parent.clone()
+            } else {
+                break
+            }
+        } else {
+            if gtk_ns.find_class(cur_name) is .Some(idx) {
+                cur_name = gtk_ns.classes[idx].parent.clone()
+            } else {
+                break
+            }
+        }
+    }
+    chain
+}
+
+priv fn chain_has_gtk_widget(chain: [QualifiedAncestor]) -> bool {
+    let i: u64 = 0u64
+    while i < chain.len() {
+        if chain[i].ns == "Gtk" && chain[i].name == "Widget" {
+            return true
+        }
+        i = i + 1u64
+    }
+    false
+}
+
+/// Generate `adw_generated_hierarchy.blood` (`namespace adw`).
+pub fn generate_adw_hierarchy(
+    adw_ns: GirNamespace,
+    gtk_ns: GirNamespace,
+    gir_filename: str,
+    adw_allowlist: [str],
+    gtk_allowlist: [str],
+) -> GenOutput {
+    let out = std.bytes.Bytes.with_capacity(32768u64)
+    let stats = GenStats {}
+    push_header(mut out, gir_filename, adw_ns, "adw")
+
+    // Pass 1: emit phantom marker structs for allowlisted Adw classes not already in `pkg/adw/adw.blood`.
+    let has_new_structs = false
+    let i: u64 = 0u64
+    while i < adw_allowlist.len() {
+        let req = adw_allowlist[i]
+        if adw_ns.find_class(req) is .Some(idx) {
+            let cls = adw_ns.classes[idx]
+            let bname = adw_blood_struct_name(cls.name)
+            if !is_existing_adw_struct(bname) {
+                if !has_new_structs {
+                    out.push_str("\n/// Generated phantom marker types for allowlisted Libadwaita widgets.\n")
+                    has_new_structs = true
+                }
+                out.push_str("/// `")
+                out.push_str(cls.c_type)
+                out.push_str("` (parent: `")
+                out.push_str(cls.parent)
+                out.push_str("`, ")
+                out.push_u64(cls.constructor_count)
+                out.push_str(" constructors, ")
+                out.push_u64(cls.method_count)
+                out.push_str(" methods).\n")
+                out.push_str("@derive(Copy, Eq) pub struct ")
+                out.push_str(bname)
+                out.push_str(" {}\n")
+                stats.structs_emitted = stats.structs_emitted + 1u64
+            }
+        }
+        i = i + 1u64
+    }
+
+    // Pass 2: emit zero-cost typed upcasts to `gtk.Widget` and intermediate `adw.*` / `gtk.*` parents.
+    let j: u64 = 0u64
+    while j < adw_allowlist.len() {
+        let req = adw_allowlist[j]
+        let .Some(idx) = adw_ns.find_class(req) else {
+            j = j + 1u64
+            continue
+        }
+        let cls = adw_ns.classes[idx]
+        let bname = adw_blood_struct_name(cls.name)
+        let chain = adw_ancestor_chain(adw_ns, gtk_ns, cls.parent)
+        let is_widget = chain_has_gtk_widget(chain)
+
+        if !is_widget {
+            j = j + 1u64
+            continue
+        }
+
+        out.push_str("\n/// `")
+        out.push_str(cls.c_type)
+        out.push_str("` (parent chain: ")
+        let c_idx: u64 = 0u64
+        while c_idx < chain.len() {
+            if c_idx > 0u64 {
+                out.push_str(" -> ")
+            }
+            out.push_str(chain[c_idx].ns)
+            out.push_str(".")
+            out.push_str(chain[c_idx].name)
+            c_idx = c_idx + 1u64
+        }
+        out.push_str("; ")
+        out.push_u64(cls.constructor_count)
+        out.push_str(" constructors, ")
+        out.push_u64(cls.method_count)
+        out.push_str(" methods).\n")
+
+        emit_widget_helpers(mut out, bname, "gtk.Widget", "gtk.GtkSys")
+        stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+
+        // Emit typed upcasts to intermediate `adw.*` and `gtk.*` parent classes.
+        let emitted_suffixes: Vec<str> = []
+        let a: u64 = 0u64
+        while a < chain.len() {
+            let anc = chain[a]
+            if anc.ns == "Gtk" && anc.name == "Widget" {
+                a = a + 1u64
+                continue
+            }
+            if anc.ns == "Adw" && is_known_adw_type(anc.name, adw_allowlist) {
+                let anc_blood = adw_blood_struct_name(anc.name)
+                let suffix = to_snake_case(anc_blood)
+                if !emitted_suffixes.contains(suffix) {
+                    emit_parent_upcast(mut out, bname, suffix, anc_blood)
+                    emitted_suffixes.push(move suffix)
+                    stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+                }
+            } else if anc.ns == "Gtk" && is_known_gtk_type(anc.name, gtk_allowlist) {
+                let anc_blood = gtk_blood_struct_name(anc.name)
+                let qual_type = "gtk.${anc_blood}"
+                let base_suffix = to_snake_case(anc_blood)
+                let suffix = if anc.name == cls.name {
+                    "gtk_${base_suffix}"
+                } else {
+                    move base_suffix
+                }
+                if !emitted_suffixes.contains(suffix) {
+                    emit_parent_upcast(mut out, bname, suffix, qual_type)
+                    emitted_suffixes.push(move suffix)
+                    stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+                }
+            }
+            a = a + 1u64
+        }
+
+        stats.classes_processed = stats.classes_processed + 1u64
+        j = j + 1u64
+    }
+
+    let content = try { out.into_str()? } catch { std.Malformed { .. } => "" }
+    GenOutput { content, stats }
+}

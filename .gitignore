@@ -1,0 +1,13 @@
+# Blood build & cache artifacts
+/target/
+/.blood/
+*.db
+*.db-shm
+*.db-wal
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+/dist/
+/screenshots/*.tmp.png
