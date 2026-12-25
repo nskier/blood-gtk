@@ -4,6 +4,13 @@ priv const CORPUS_ROWS: u64 = 100000u64
 priv const TICK_SLOT: u32 = 9001u32
 priv const TIMER_SLOT: u32 = 9002u32
 
+priv const DIGITS_200: [u8; 200] = b"00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899"
+priv const SEP1: [u8; 2] = b"\t#"
+priv const SEP2: [u8; 3] = b"  ["
+priv const SEP3: [u8; 3] = b"]  "
+priv const SEP4: [u8; 15] = b"\tframe_latency="
+priv const SEP5: [u8; 29] = b"\xc2\xb5s  \xc2\xb7  zero-unsafe SoA row\n"
+
 priv fn write_stdout(s: str) needs { std.sys.Stdio } {
     try {
         std.sys.Stdio.write_out(s)?
@@ -13,13 +20,12 @@ priv fn write_stdout(s: str) needs { std.sys.Stdio } {
 }
 
 priv fn fmt_fixed4(numer: u64, denom: u64) -> str {
-    // Format numer / denom with 4 decimal places
     let scaled = (numer * 10000u64 + denom / 2u64) / denom
     let whole = scaled / 10000u64
     let frac = scaled % 10000u64
     let b = std.bytes.Bytes.with_capacity(32u64)
     b.push_u64(whole)
-    b.push_byte(46u8) // '.'
+    b.push_byte(46u8)
     if frac < 1000u64 { b.push_byte(48u8) }
     if frac < 100u64 { b.push_byte(48u8) }
     if frac < 10u64 { b.push_byte(48u8) }
@@ -27,6 +33,203 @@ priv fn fmt_fixed4(numer: u64, denom: u64) -> str {
     try { b.to_str()? } catch { _ => "0.0000" }
 }
 
+@inline(always)
+@overflow(wrap)
+priv fn push_u64_fast(mut w: std.bytes.SpareWriter, v: u64) {
+    if v < 10u64 {
+        w.push(48u8 + v.to_u8())
+        return
+    }
+    if v < 100u64 {
+        let off = v * 2u64
+        w.push(DIGITS_200[off])
+        w.push(DIGITS_200[off + 1u64])
+        return
+    }
+    if v < 1000u64 {
+        let q = v / 100u64
+        let r = (v - q * 100u64) * 2u64
+        w.push(48u8 + q.to_u8())
+        w.push(DIGITS_200[r])
+        w.push(DIGITS_200[r + 1u64])
+        return
+    }
+    if v < 10000u64 {
+        let q = v / 100u64
+        let r = (v - q * 100u64) * 2u64
+        let q2 = q * 2u64
+        w.push(DIGITS_200[q2])
+        w.push(DIGITS_200[q2 + 1u64])
+        w.push(DIGITS_200[r])
+        w.push(DIGITS_200[r + 1u64])
+        return
+    }
+    if v < 100000u64 {
+        let q = v / 10000u64
+        let rem = v - q * 10000u64
+        let mid = rem / 100u64
+        let lo = (rem - mid * 100u64) * 2u64
+        let mid2 = mid * 2u64
+        w.push(48u8 + q.to_u8())
+        w.push(DIGITS_200[mid2])
+        w.push(DIGITS_200[mid2 + 1u64])
+        w.push(DIGITS_200[lo])
+        w.push(DIGITS_200[lo + 1u64])
+        return
+    }
+    let tmp: [u8; 24] = [0u8; 24]
+    let pos: u64 = 24u64
+    let cur = v
+    while cur > 0u64 {
+        pos -= 1u64
+        tmp[pos] = 48u8 + (cur % 10u64).to_u8()
+        cur = cur / 10u64
+    }
+    w.push_bytes(tmp[pos..24u64])
+}
+
+/// Precomputed AVX2 + 64-bit SWAR substring finder in pure safe Blood (`std.simd.u8x32`).
+/// Exact counterpart to Rust's `memchr::memmem::Finder`, hoisting needle setup outside the loop.
+@derive(Copy)
+priv struct SimdFinder {
+    len: u64
+    span: u64
+    b0: u8
+    blast: u8
+    splat0_64: u64
+    splatl_64: u64
+    v0_32: simd<u8, 32>
+    vl_32: simd<u8, 32>
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn SimdFinder.new(needle: [u8]) -> SimdFinder {
+    let n = needle.len()
+    if n == 0u64 {
+        return SimdFinder {
+            len: 0u64, span: 0u64, b0: 0u8, blast: 0u8,
+            splat0_64: 0u64, splatl_64: 0u64,
+            v0_32: std.simd.u8x32.splat(0u8),
+            vl_32: std.simd.u8x32.splat(0u8),
+        }
+    }
+    let b0 = needle[0u64]
+    let blast = needle[n - 1u64]
+    let mul: u64 = 72340172838076673u64
+    SimdFinder {
+        len: n,
+        span: n - 1u64,
+        b0,
+        blast,
+        splat0_64: b0.to_u64() * mul,
+        splatl_64: blast.to_u64() * mul,
+        v0_32: std.simd.u8x32.splat(b0),
+        vl_32: std.simd.u8x32.splat(blast),
+    }
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn verify_middle(hay: [u8], pos: u64, needle: [u8], span: u64) -> bool {
+    let k: u64 = 1u64
+    while k < span {
+        if hay[pos + k] != needle[k] {
+            return false
+        }
+        k += 1u64
+    }
+    true
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn SimdFinder.contains(f: SimdFinder, needle: [u8], hay: [u8]) -> bool {
+    let hlen = hay.len()
+    if hlen < f.len {
+        return false
+    }
+    if f.len == 0u64 {
+        return true
+    }
+    let span = f.span
+    if span == 0u64 {
+        return std.bytes.find_byte(hay, 0u64, hlen, f.b0) < hlen
+    }
+    if hlen == f.len {
+        return hay[0u64] == f.b0 && hay[span] == f.blast && verify_middle(hay, 0u64, needle, span)
+    }
+    let limit = hlen - span
+    if limit >= 32u64 {
+        let off: u64 = 0u64
+        while off + 32u64 <= limit {
+            let bits = ((std.simd.u8x32.load(hay, off) == f.v0_32) & (std.simd.u8x32.load(hay, off + span) == f.vl_32)).bitmask()
+            while bits != 0u32 {
+                let tz = bits.trailing_zeros().to_u64()
+                if verify_middle(hay, off + tz, needle, span) {
+                    return true
+                }
+                bits = bits & (bits - 1u32)
+            }
+            off += 32u64
+        }
+        if off < limit {
+            let tail = limit - 32u64
+            let bits = ((std.simd.u8x32.load(hay, tail) == f.v0_32) & (std.simd.u8x32.load(hay, tail + span) == f.vl_32)).bitmask()
+            while bits != 0u32 {
+                let tz = bits.trailing_zeros().to_u64()
+                if verify_middle(hay, tail + tz, needle, span) {
+                    return true
+                }
+                bits = bits & (bits - 1u32)
+            }
+        }
+        return false
+    }
+    if limit >= 8u64 {
+        let ones: u64 = 72340172838076673u64
+        let highs: u64 = 9259542123273814144u64
+        let off: u64 = 0u64
+        while off + 8u64 <= limit {
+            let x0 = std.bytes.load_u64_le(hay, off) ^ f.splat0_64
+            let xl = std.bytes.load_u64_le(hay, off + span) ^ f.splatl_64
+            let bits = ((x0 - ones) & ~x0 & highs) & ((xl - ones) & ~xl & highs)
+            while bits != 0u64 {
+                let tz = bits.trailing_zeros() >> 3u64
+                if verify_middle(hay, off + tz, needle, span) {
+                    return true
+                }
+                bits = bits & (bits - 1u64)
+            }
+            off += 8u64
+        }
+        if off < limit {
+            let tail = limit - 8u64
+            let x0 = std.bytes.load_u64_le(hay, tail) ^ f.splat0_64
+            let xl = std.bytes.load_u64_le(hay, tail + span) ^ f.splatl_64
+            let bits = ((x0 - ones) & ~x0 & highs) & ((xl - ones) & ~xl & highs)
+            while bits != 0u64 {
+                let tz = bits.trailing_zeros() >> 3u64
+                if verify_middle(hay, tail + tz, needle, span) {
+                    return true
+                }
+                bits = bits & (bits - 1u64)
+            }
+        }
+        return false
+    }
+    let pos: u64 = 0u64
+    while pos < limit {
+        if hay[pos] == f.b0 && hay[pos + span] == f.blast && verify_middle(hay, pos, needle, span) {
+            return true
+        }
+        pos += 1u64
+    }
+    false
+}
+
+@inline(always)
+@overflow(wrap)
 priv fn synthetic_level(idx: u64) -> str {
     let m = idx % 20u64
     if m == 0u64 { "ERR" }
@@ -35,6 +238,8 @@ priv fn synthetic_level(idx: u64) -> str {
     else { "INFO" }
 }
 
+@inline(always)
+@overflow(wrap)
 priv fn synthetic_subsystem(idx: u64) -> str {
     match idx % 6u64 {
         0u64 => "blood.reconciler"
@@ -46,6 +251,8 @@ priv fn synthetic_subsystem(idx: u64) -> str {
     }
 }
 
+@inline(always)
+@overflow(wrap)
 priv fn synthetic_message(idx: u64) -> str {
     match idx % 5u64 {
         0u64 => "Committed SoA slab diff with 0 heap allocations"
@@ -56,34 +263,42 @@ priv fn synthetic_message(idx: u64) -> str {
     }
 }
 
+@inline(never)
+@overflow(wrap)
 priv fn filter_corpus(query: str, mut out: std.bytes.Bytes) -> u64 {
     out.clear()
-    let has_query = !query.is_empty()
+    let q_bytes: [u8] = query
+    let has_query = !q_bytes.is_empty()
+    let finder = SimdFinder.new(q_bytes)
     let matched: u64 = 0u64
 
     let i: u64 = 0u64
     while i < CORPUS_ROWS {
-        let lvl = synthetic_level(i)
-        let sub = synthetic_subsystem(i)
-        let msg = synthetic_message(i)
+        let lvl: [u8] = synthetic_level(i)
+        let sub: [u8] = synthetic_subsystem(i)
+        let msg: [u8] = synthetic_message(i)
         let q_ok = if !has_query {
             true
         } else {
-            sub.contains(query) || msg.contains(query) || lvl.contains(query)
+            finder.contains(q_bytes, sub)
+                || finder.contains(q_bytes, msg)
+                || finder.contains(q_bytes, lvl)
         }
         if q_ok {
             matched += 1u64
             let us = 12u64 + ((i * 37u64) % 480u64)
-            out.push_str(lvl)
-            out.push_str("\t#")
-            out.push_u64(i)
-            out.push_str("  [")
-            out.push_str(sub)
-            out.push_str("]  ")
-            out.push_str(msg)
-            out.push_str("\tframe_latency=")
-            out.push_u64(us)
-            out.push_str("µs  ·  zero-unsafe SoA row\n")
+            let _ = out.write_spare(160u64) { mut w =>
+                w.push_bytes(lvl)
+                w.push_bytes(SEP1)
+                push_u64_fast(mut w, i)
+                w.push_bytes(SEP2)
+                w.push_bytes(sub)
+                w.push_bytes(SEP3)
+                w.push_bytes(msg)
+                w.push_bytes(SEP4)
+                push_u64_fast(mut w, us)
+                w.push_bytes(SEP5)
+            }
         }
         i += 1u64
     }
@@ -180,8 +395,10 @@ priv fn create_bench_window(include_vlist: bool) -> BenchWin needs { gobject.GOb
     let i: u64 = 0u64
     while i < 50u64 {
         tmp.clear()
-        tmp.push_str("Row ")
-        tmp.push_u64(i)
+        let _ = tmp.write_spare(32u64) { mut w =>
+            w.push_bytes(b"Row ")
+            push_u64_fast(mut w, i)
+        }
         let lbl = gtk.GtkSys.label_new(tmp.view_of())
         gtk.GtkSys.label_set_xalign(lbl, 0.0f32)
         gtk.GtkSys.box_append(vbox, lbl)
@@ -231,6 +448,7 @@ priv fn destroy_bench_window(move bw: BenchWin) needs { gobject.GObjectSys, gtk.
     gobject.GObjectSys.unref(bw.app)
 }
 
+@overflow(wrap)
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
     let t_entry = std.perf.now_ns()
     let args = std.os.args()
@@ -270,10 +488,11 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
 
         if mode == "rss-hold" {
             let bw = create_bench_window(true)
-            let buf = std.bytes.Bytes.with_capacity(4194304u64)
+            let buf = std.bytes.Bytes.with_capacity(13631488u64)
             let matched = filter_corpus(q_empty, mut buf)
             gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
-            buf.clear()
+            buf = std.bytes.Bytes.new()
+            let _ = std.mem.trim_heap()
 
             let frames = wait_for_frames(bw.win, 5u64)
             let pid = std.os.current_pid()
@@ -305,8 +524,10 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             let w: u64 = 0u64
             while w < 50u64 {
                 tmp.clear()
-                tmp.push_str("Warm ")
-                tmp.push_u64(w)
+                let _ = tmp.write_spare(32u64) { mut sw =>
+                    sw.push_bytes(b"Warm ")
+                    push_u64_fast(mut sw, w)
+                }
                 gtk.GtkSys.label_set_text(lbl25, tmp.view_of())
                 w += 1u64
             }
@@ -315,8 +536,10 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             let it: u64 = 0u64
             while it < 1000u64 {
                 tmp.clear()
-                tmp.push_str("Tick ")
-                tmp.push_u64(it)
+                let _ = tmp.write_spare(32u64) { mut sw =>
+                    sw.push_bytes(b"Tick ")
+                    push_u64_fast(mut sw, it)
+                }
                 gtk.GtkSys.label_set_text(lbl25, tmp.view_of())
                 it += 1u64
             }
@@ -344,10 +567,12 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 let j: u64 = 0u64
                 while j < 50u64 {
                     tmp.clear()
-                    tmp.push_str("Warm ")
-                    tmp.push_u64(j)
-                    tmp.push_str(" iter ")
-                    tmp.push_u64(w)
+                    let _ = tmp.write_spare(32u64) { mut sw =>
+                        sw.push_bytes(b"Warm ")
+                        push_u64_fast(mut sw, j)
+                        sw.push_bytes(b" iter ")
+                        push_u64_fast(mut sw, w)
+                    }
                     gtk.GtkSys.label_set_text(bw.labels[j], tmp.view_of())
                     j += 1u64
                 }
@@ -360,10 +585,12 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 let j: u64 = 0u64
                 while j < 50u64 {
                     tmp.clear()
-                    tmp.push_str("Row ")
-                    tmp.push_u64(j)
-                    tmp.push_str(" iter ")
-                    tmp.push_u64(it)
+                    let _ = tmp.write_spare(32u64) { mut sw =>
+                        sw.push_bytes(b"Row ")
+                        push_u64_fast(mut sw, j)
+                        sw.push_bytes(b" iter ")
+                        push_u64_fast(mut sw, it)
+                    }
                     gtk.GtkSys.label_set_text(bw.labels[j], tmp.view_of())
                     j += 1u64
                 }
@@ -388,7 +615,6 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             let _ = wait_for_frames(bw.win, 1u64)
 
             let buf = std.bytes.Bytes.with_capacity(2621440u64)
-            // Warmup compute
             let m_err = filter_corpus(q_err, mut buf)
             let bytes_err = buf.len()
             let m_vulk = filter_corpus(q_vulk, mut buf)
@@ -399,7 +625,6 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 return 3u8
             }
 
-            // Timed pure compute (5 runs)
             let err_compute_ns: u64 = 0u64
             let vulk_compute_ns: u64 = 0u64
             let r: u64 = 0u64
@@ -416,7 +641,6 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 r += 1u64
             }
 
-            // Warmup full filter + GtkListView refresh
             let _ = filter_corpus(q_err, mut buf)
             gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
             drain_main_context()
@@ -424,7 +648,6 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
             drain_main_context()
 
-            // Timed full filter + GtkListView refresh (5 runs)
             let err_full_ns: u64 = 0u64
             let vulk_full_ns: u64 = 0u64
             r = 0u64

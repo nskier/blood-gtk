@@ -174,12 +174,16 @@ def build_rust(name: str, subdir: str, bin_name: str) -> dict[str, Any]:
 
 
 def build_blood(name: str, subdir: str, entry: str, bin_name: str, include_adw_app: bool) -> dict[str, Any]:
-    print(f"[build] Blood {name} (blood build --release --opt 3 --lto full)...", flush=True)
+    print(f"[build] Blood {name} (BLOOD_CPU=native BLOOD_USE_MOLD=1 blood build --release --opt 3 --lto full)...", flush=True)
     b_dir = BENCH_DIR / subdir
     bin_unstripped = b_dir / bin_name
     bin_stripped = b_dir / f"{bin_name}_stripped"
     ws_dir = Path(f"/tmp/blood-bench-ws-{subdir}")
     db_dir = Path(f"/tmp/blood-db-bench-{subdir}")
+    blood_env = BASE_ENV.copy()
+    blood_env["BLOOD_CPU"] = "native"
+    if shutil.which("mold"):
+        blood_env["BLOOD_USE_MOLD"] = "1"
 
     for p in (ws_dir, db_dir):
         if p.exists():
@@ -216,7 +220,7 @@ def build_blood(name: str, subdir: str, entry: str, bin_name: str, include_adw_a
             (ws_dir / "pkg").mkdir(parents=True, exist_ok=True)
             for pkg in pkgs:
                 shutil.copytree(REPO_DIR / "pkg" / pkg, ws_dir / "pkg" / pkg)
-        rc, last_out, last_err, clean_s = run_cmd(build_cmd, cwd=ws_dir, timeout=600)
+        rc, last_out, last_err, clean_s = run_cmd(build_cmd, cwd=ws_dir, env=blood_env, timeout=600)
         if rc == 0:
             break
     if rc != 0:
@@ -234,14 +238,14 @@ def build_blood(name: str, subdir: str, entry: str, bin_name: str, include_adw_a
     old_lit = '"Benchmark Blood Direct"' if subdir == "blood-direct" else '"Benchmark Blood adw.app"'
     orig = toggle_code_edit(staged_src, old_lit, old_lit[:-1] + ' v2"')
     try:
-        rc, out, err, incr_s = run_cmd(build_cmd, cwd=ws_dir, timeout=600)
+        rc, out, err, incr_s = run_cmd(build_cmd, cwd=ws_dir, env=blood_env, timeout=600)
         if rc != 0:
             raise RuntimeError(f"Blood {name} incremental build failed:\n{out}\n{err}")
     finally:
         staged_src.write_text(orig, encoding="utf-8")
 
     # Rebuild final unstripped + stripped cleanly
-    run_cmd(build_cmd, cwd=ws_dir, timeout=600)
+    run_cmd(build_cmd, cwd=ws_dir, env=blood_env, timeout=600)
     shutil.copy2(bin_unstripped, bin_stripped)
     run_cmd(["strip", str(bin_stripped)])
 

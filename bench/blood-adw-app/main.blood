@@ -4,6 +4,13 @@ priv const CORPUS_ROWS: u64 = 100000u64
 priv const TICK_SLOT: u32 = 9001u32
 priv const TIMER_SLOT: u32 = 9002u32
 
+priv const DIGITS_200: [u8; 200] = b"00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899"
+priv const SEP1: [u8; 2] = b"\t#"
+priv const SEP2: [u8; 3] = b"  ["
+priv const SEP3: [u8; 3] = b"]  "
+priv const SEP4: [u8; 15] = b"\tframe_latency="
+priv const SEP5: [u8; 29] = b"\xc2\xb5s  \xc2\xb7  zero-unsafe SoA row\n"
+
 @derive(Eq, Show)
 pub enum Msg {
     Noop
@@ -17,16 +24,214 @@ pub struct State {
     include_vlist: bool = false
     use_memo: bool = false
     static_rev: u64 = 1u64
-    labels: Vec<str> = []
+    labels: Vec<std.bytes.Bytes> = []
     keys: Vec<str> = []
 }
 
+@inline(always)
+@overflow(wrap)
+priv fn push_u64_fast(mut w: std.bytes.SpareWriter, v: u64) {
+    if v < 10u64 {
+        w.push(48u8 + v.to_u8())
+        return
+    }
+    if v < 100u64 {
+        let off = v * 2u64
+        w.push(DIGITS_200[off])
+        w.push(DIGITS_200[off + 1u64])
+        return
+    }
+    if v < 1000u64 {
+        let q = v / 100u64
+        let r = (v - q * 100u64) * 2u64
+        w.push(48u8 + q.to_u8())
+        w.push(DIGITS_200[r])
+        w.push(DIGITS_200[r + 1u64])
+        return
+    }
+    if v < 10000u64 {
+        let q = v / 100u64
+        let r = (v - q * 100u64) * 2u64
+        let q2 = q * 2u64
+        w.push(DIGITS_200[q2])
+        w.push(DIGITS_200[q2 + 1u64])
+        w.push(DIGITS_200[r])
+        w.push(DIGITS_200[r + 1u64])
+        return
+    }
+    if v < 100000u64 {
+        let q = v / 10000u64
+        let rem = v - q * 10000u64
+        let mid = rem / 100u64
+        let lo = (rem - mid * 100u64) * 2u64
+        let mid2 = mid * 2u64
+        w.push(48u8 + q.to_u8())
+        w.push(DIGITS_200[mid2])
+        w.push(DIGITS_200[mid2 + 1u64])
+        w.push(DIGITS_200[lo])
+        w.push(DIGITS_200[lo + 1u64])
+        return
+    }
+    let tmp: [u8; 24] = [0u8; 24]
+    let pos: u64 = 24u64
+    let cur = v
+    while cur > 0u64 {
+        pos -= 1u64
+        tmp[pos] = 48u8 + (cur % 10u64).to_u8()
+        cur = cur / 10u64
+    }
+    w.push_bytes(tmp[pos..24u64])
+}
+
+@derive(Copy)
+priv struct SimdFinder {
+    len: u64
+    span: u64
+    b0: u8
+    blast: u8
+    splat0_64: u64
+    splatl_64: u64
+    v0_32: simd<u8, 32>
+    vl_32: simd<u8, 32>
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn SimdFinder.new(needle: [u8]) -> SimdFinder {
+    let n = needle.len()
+    if n == 0u64 {
+        return SimdFinder {
+            len: 0u64, span: 0u64, b0: 0u8, blast: 0u8,
+            splat0_64: 0u64, splatl_64: 0u64,
+            v0_32: std.simd.u8x32.splat(0u8),
+            vl_32: std.simd.u8x32.splat(0u8),
+        }
+    }
+    let b0 = needle[0u64]
+    let blast = needle[n - 1u64]
+    let mul: u64 = 72340172838076673u64
+    SimdFinder {
+        len: n,
+        span: n - 1u64,
+        b0,
+        blast,
+        splat0_64: b0.to_u64() * mul,
+        splatl_64: blast.to_u64() * mul,
+        v0_32: std.simd.u8x32.splat(b0),
+        vl_32: std.simd.u8x32.splat(blast),
+    }
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn verify_middle(hay: [u8], pos: u64, needle: [u8], span: u64) -> bool {
+    let k: u64 = 1u64
+    while k < span {
+        if hay[pos + k] != needle[k] {
+            return false
+        }
+        k += 1u64
+    }
+    true
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn SimdFinder.contains(f: SimdFinder, needle: [u8], hay: [u8]) -> bool {
+    let hlen = hay.len()
+    if hlen < f.len {
+        return false
+    }
+    if f.len == 0u64 {
+        return true
+    }
+    let span = f.span
+    if span == 0u64 {
+        return std.bytes.find_byte(hay, 0u64, hlen, f.b0) < hlen
+    }
+    if hlen == f.len {
+        return hay[0u64] == f.b0 && hay[span] == f.blast && verify_middle(hay, 0u64, needle, span)
+    }
+    let limit = hlen - span
+    if limit >= 32u64 {
+        let off: u64 = 0u64
+        while off + 32u64 <= limit {
+            let bits = ((std.simd.u8x32.load(hay, off) == f.v0_32) & (std.simd.u8x32.load(hay, off + span) == f.vl_32)).bitmask()
+            while bits != 0u32 {
+                let tz = bits.trailing_zeros().to_u64()
+                if verify_middle(hay, off + tz, needle, span) {
+                    return true
+                }
+                bits = bits & (bits - 1u32)
+            }
+            off += 32u64
+        }
+        if off < limit {
+            let tail = limit - 32u64
+            let bits = ((std.simd.u8x32.load(hay, tail) == f.v0_32) & (std.simd.u8x32.load(hay, tail + span) == f.vl_32)).bitmask()
+            while bits != 0u32 {
+                let tz = bits.trailing_zeros().to_u64()
+                if verify_middle(hay, tail + tz, needle, span) {
+                    return true
+                }
+                bits = bits & (bits - 1u32)
+            }
+        }
+        return false
+    }
+    if limit >= 8u64 {
+        let ones: u64 = 72340172838076673u64
+        let highs: u64 = 9259542123273814144u64
+        let off: u64 = 0u64
+        while off + 8u64 <= limit {
+            let x0 = std.bytes.load_u64_le(hay, off) ^ f.splat0_64
+            let xl = std.bytes.load_u64_le(hay, off + span) ^ f.splatl_64
+            let bits = ((x0 - ones) & ~x0 & highs) & ((xl - ones) & ~xl & highs)
+            while bits != 0u64 {
+                let tz = bits.trailing_zeros() >> 3u64
+                if verify_middle(hay, off + tz, needle, span) {
+                    return true
+                }
+                bits = bits & (bits - 1u64)
+            }
+            off += 8u64
+        }
+        if off < limit {
+            let tail = limit - 8u64
+            let x0 = std.bytes.load_u64_le(hay, tail) ^ f.splat0_64
+            let xl = std.bytes.load_u64_le(hay, tail + span) ^ f.splatl_64
+            let bits = ((x0 - ones) & ~x0 & highs) & ((xl - ones) & ~xl & highs)
+            while bits != 0u64 {
+                let tz = bits.trailing_zeros() >> 3u64
+                if verify_middle(hay, tail + tz, needle, span) {
+                    return true
+                }
+                bits = bits & (bits - 1u64)
+            }
+        }
+        return false
+    }
+    let pos: u64 = 0u64
+    while pos < limit {
+        if hay[pos] == f.b0 && hay[pos + span] == f.blast && verify_middle(hay, pos, needle, span) {
+            return true
+        }
+        pos += 1u64
+    }
+    false
+}
+
 priv fn make_initial_state(include_vlist: bool, use_memo: bool) -> State {
-    let labels: Vec<str> = Vec.with_capacity<str>(50u64)
+    let labels: Vec<std.bytes.Bytes> = Vec.with_capacity<std.bytes.Bytes>(50u64)
     let keys: Vec<str> = Vec.with_capacity<str>(50u64)
     let i: u64 = 0u64
     while i < 50u64 {
-        labels.push("Row ${i}")
+        let lb = std.bytes.Bytes.with_capacity(32u64)
+        let _ = lb.write_spare(32u64) { mut w =>
+            w.push_bytes(b"Row ")
+            push_u64_fast(mut w, i)
+        }
+        labels.push(move lb)
         keys.push("lbl_${i}")
         i += 1u64
     }
@@ -61,6 +266,8 @@ priv fn fmt_fixed4(numer: u64, denom: u64) -> str {
     try { b.to_str()? } catch { _ => "0.0000" }
 }
 
+@inline(always)
+@overflow(wrap)
 priv fn synthetic_level(idx: u64) -> str {
     let m = idx % 20u64
     if m == 0u64 { "ERR" }
@@ -69,6 +276,8 @@ priv fn synthetic_level(idx: u64) -> str {
     else { "INFO" }
 }
 
+@inline(always)
+@overflow(wrap)
 priv fn synthetic_subsystem(idx: u64) -> str {
     match idx % 6u64 {
         0u64 => "blood.reconciler"
@@ -80,6 +289,8 @@ priv fn synthetic_subsystem(idx: u64) -> str {
     }
 }
 
+@inline(always)
+@overflow(wrap)
 priv fn synthetic_message(idx: u64) -> str {
     match idx % 5u64 {
         0u64 => "Committed SoA slab diff with 0 heap allocations"
@@ -90,40 +301,49 @@ priv fn synthetic_message(idx: u64) -> str {
     }
 }
 
+@inline(never)
+@overflow(wrap)
 priv fn filter_corpus(query: str, mut out: std.bytes.Bytes) -> u64 {
     out.clear()
-    let has_query = !query.is_empty()
+    let q_bytes: [u8] = query
+    let has_query = !q_bytes.is_empty()
+    let finder = SimdFinder.new(q_bytes)
     let matched: u64 = 0u64
 
     let i: u64 = 0u64
     while i < CORPUS_ROWS {
-        let lvl = synthetic_level(i)
-        let sub = synthetic_subsystem(i)
-        let msg = synthetic_message(i)
+        let lvl: [u8] = synthetic_level(i)
+        let sub: [u8] = synthetic_subsystem(i)
+        let msg: [u8] = synthetic_message(i)
         let q_ok = if !has_query {
             true
         } else {
-            sub.contains(query) || msg.contains(query) || lvl.contains(query)
+            finder.contains(q_bytes, sub)
+                || finder.contains(q_bytes, msg)
+                || finder.contains(q_bytes, lvl)
         }
         if q_ok {
             matched += 1u64
             let us = 12u64 + ((i * 37u64) % 480u64)
-            out.push_str(lvl)
-            out.push_str("\t#")
-            out.push_u64(i)
-            out.push_str("  [")
-            out.push_str(sub)
-            out.push_str("]  ")
-            out.push_str(msg)
-            out.push_str("\tframe_latency=")
-            out.push_u64(us)
-            out.push_str("µs  ·  zero-unsafe SoA row\n")
+            let _ = out.write_spare(160u64) { mut w =>
+                w.push_bytes(lvl)
+                w.push_bytes(SEP1)
+                push_u64_fast(mut w, i)
+                w.push_bytes(SEP2)
+                w.push_bytes(sub)
+                w.push_bytes(SEP3)
+                w.push_bytes(msg)
+                w.push_bytes(SEP4)
+                push_u64_fast(mut w, us)
+                w.push_bytes(SEP5)
+            }
         }
         i += 1u64
     }
     matched
 }
 
+@overflow(wrap)
 pub fn draw(s: State, mut v: adw.app.View<Msg>) {
     v.toolbar_view("tv", "Benchmark Blood adw.app", "GTK4 + Libadwaita") { mut v =>
         if s.include_vlist {
@@ -184,16 +404,27 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
     }
 }
 
+@overflow(wrap)
 pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
     match move msg {
         .Noop => {}
         .Tick { iter } => {
-            s.labels[25u64] = "Tick ${iter}"
+            s.labels[25u64].clear()
+            let _ = s.labels[25u64].write_spare(32u64) { mut w =>
+                w.push_bytes(b"Tick ")
+                push_u64_fast(mut w, iter)
+            }
         }
         .Batch50 { iter } => {
             let j: u64 = 0u64
             while j < 50u64 {
-                s.labels[j] = "Row ${j} iter ${iter}"
+                s.labels[j].clear()
+                let _ = s.labels[j].write_spare(32u64) { mut w =>
+                    w.push_bytes(b"Row ")
+                    push_u64_fast(mut w, j)
+                    w.push_bytes(b" iter ")
+                    push_u64_fast(mut w, iter)
+                }
                 j += 1u64
             }
         }
@@ -282,6 +513,8 @@ priv fn open_session(include_vlist: bool, use_memo: bool) -> AppSession needs { 
     }
 }
 
+@inline
+@overflow(wrap)
 priv fn render_session(mut sess: AppSession) -> adw.app.ReconcileStats needs { adw.app.Backend } fails { gobject.GError } {
     let decl = std.mem.replace(mut sess.decl, adw.app.Decl.empty<Msg>())
     decl.clear_frame()
@@ -293,6 +526,8 @@ priv fn render_session(mut sess: AppSession) -> adw.app.ReconcileStats needs { a
     stats
 }
 
+@inline
+@overflow(wrap)
 priv fn step_session(mut sess: AppSession, move msg: Msg) -> adw.app.ReconcileStats needs { adw.app.Backend } fails { gobject.GError } {
     sess.cmds.clear()
     on(mut sess.state, move msg, mut sess.cmds)
@@ -317,9 +552,9 @@ priv fn step_session(mut sess: AppSession, move msg: Msg) -> adw.app.ReconcileSt
 }
 
 priv fn load_corpus_into_session(mut sess: AppSession, query: str) -> u64 needs { adw.app.Backend } fails { gobject.GError } {
-    let buf = std.bytes.Bytes.with_capacity(4194304u64)
+    let buf = std.bytes.Bytes.with_capacity(13631488u64)
     let matched = filter_corpus(query, mut buf)
-    let tsv = try { buf.to_str()? } catch { _ => "" }
+    let tsv = try { buf.into_str()? } catch { _ => "" }
     let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move tsv })?
     matched
 }
@@ -336,6 +571,7 @@ priv fn close_session(mut sess: AppSession) needs { gobject.GObjectSys, adw.app.
     adw.app.Backend.release_app(sess.app)
 }
 
+@overflow(wrap)
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
     let t_entry = std.perf.now_ns()
     let args = std.os.args()
@@ -422,7 +658,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                     it += 1u64
                 }
                 let dt_ns = std.perf.now_ns() - t0
-                let final_txt = sess.state.labels[25u64].clone()
+                let final_txt = try { sess.state.labels[25u64].to_str()? } catch { _ => "" }
                 if final_txt != "Tick 999" || last_stats.prop_mutations != 1u64 {
                     std.sys.Stdio.eprintln("Verification failed: txt=${final_txt} muts=${last_stats.prop_mutations}")
                     return 2u8
@@ -453,7 +689,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                     it += 1u64
                 }
                 let dt_ns = std.perf.now_ns() - t0
-                let final_txt = sess.state.labels[49u64].clone()
+                let final_txt = try { sess.state.labels[49u64].to_str()? } catch { _ => "" }
                 if final_txt != "Row 49 iter 999" || last_stats.prop_mutations != 50u64 {
                     std.sys.Stdio.eprintln("Verification failed: txt=${final_txt} muts=${last_stats.prop_mutations}")
                     return 2u8
@@ -480,7 +716,6 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                     return 3u8
                 }
 
-                // Timed pure compute (5 runs)
                 let err_compute_ns: u64 = 0u64
                 let vulk_compute_ns: u64 = 0u64
                 let r: u64 = 0u64
@@ -497,32 +732,35 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                     r += 1u64
                 }
 
-                // Warmup full filter + adw.app reconcile + GtkListView refresh
-                let _ = filter_corpus(q_err, mut buf)
-                let tsv1 = try { std.text.from_utf8_slice(buf.view_of())? } catch { _ => "" }
+                let w1 = std.bytes.Bytes.with_capacity(700000u64)
+                let _ = filter_corpus(q_err, mut w1)
+                let tsv1 = try { w1.into_str()? } catch { _ => "" }
                 let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move tsv1 })?
                 drain_main_context()
-                let _ = filter_corpus(q_vulk, mut buf)
-                let tsv2 = try { std.text.from_utf8_slice(buf.view_of())? } catch { _ => "" }
+
+                let w2 = std.bytes.Bytes.with_capacity(2200000u64)
+                let _ = filter_corpus(q_vulk, mut w2)
+                let tsv2 = try { w2.into_str()? } catch { _ => "" }
                 let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move tsv2 })?
                 drain_main_context()
 
-                // Timed full filter + adw.app reconcile + GtkListView refresh (5 runs)
                 let err_full_ns: u64 = 0u64
                 let vulk_full_ns: u64 = 0u64
                 r = 0u64
                 while r < 5u64 {
                     let t0 = std.perf.now_ns()
-                    let c1 = filter_corpus(q_err, mut buf)
-                    let s1 = try { std.text.from_utf8_slice(buf.view_of())? } catch { _ => "" }
+                    let b1 = std.bytes.Bytes.with_capacity(700000u64)
+                    let c1 = filter_corpus(q_err, mut b1)
+                    let s1 = try { b1.into_str()? } catch { _ => "" }
                     let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move s1 })?
                     drain_main_context()
                     err_full_ns += std.perf.now_ns() - t0
                     if c1 != 5000u64 { return 3u8 }
 
                     let t1 = std.perf.now_ns()
-                    let c2 = filter_corpus(q_vulk, mut buf)
-                    let s2 = try { std.text.from_utf8_slice(buf.view_of())? } catch { _ => "" }
+                    let b2 = std.bytes.Bytes.with_capacity(2200000u64)
+                    let c2 = filter_corpus(q_vulk, mut b2)
+                    let s2 = try { b2.into_str()? } catch { _ => "" }
                     let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move s2 })?
                     drain_main_context()
                     vulk_full_ns += std.perf.now_ns() - t1
