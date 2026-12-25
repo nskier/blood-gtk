@@ -1,4 +1,4 @@
-/// Safe, zero-`std.Unsafe` GTK4 bindings over the headerless C23 shim (`pkg/gtk`).
+/// Safe, zero-`std.Unsafe` GTK4 bindings over direct GTK4 FFI + minimal C23 callback/SWAR shim (`pkg/gtk`).
 namespace gtk
 
 /// Box/Scale/Separator layout orientation (`GtkOrientation`).
@@ -71,6 +71,15 @@ pub fn SelectionMode.raw(m: SelectionMode) -> i32 {
     }
 }
 
+/// Signal kind constants for `GtkSys.connect_widget`.
+pub const CONN_TOGGLE_BUTTON: u32 = 1u32
+pub const CONN_SWITCH: u32 = 2u32
+pub const CONN_CHECK_BUTTON: u32 = 3u32
+pub const CONN_EDITABLE: u32 = 4u32
+pub const CONN_SEARCH_ENTRY: u32 = 5u32
+pub const CONN_SCALE: u32 = 6u32
+pub const CONN_LISTBOX: u32 = 7u32
+
 /// Phantom marker types for compile-time typed `gobject.Owned<T>` widgets.
 @derive(Copy, Eq) pub struct Application {}
 @derive(Copy, Eq) pub struct Widget {}
@@ -95,107 +104,117 @@ pub fn SelectionMode.raw(m: SelectionMode) -> i32 {
 @derive(Copy, Eq) pub struct Canvas {}
 @derive(Copy, Eq) pub struct Builder {}
 
-/// Low-level C ABI for GTK4 widgets and GSK screenshot capture.
+/// Low-level C ABI for GTK4 widgets (1:1 direct libgtk-4 symbols + minimal C callback/SWAR shims).
+/// Uncalled direct `"gtk_*"` symbols are 100% dead-code-stripped by LLVM LTO (0 bytes `.text`/`.plt`).
+/// Uses zero-Arena `@ptr [u8]` / `@ptr Option<[u8]>` NUL-terminated slices for direct C string parameters.
 pub extern service GtkSys {
-    fn init() = "blood_gtk_init"
+    fn init() = "gtk_init"
 
-    // Widget
-    fn widget_set_visible(w: u64, vis: i32) = "blood_gtk_widget_set_visible"
-    fn widget_get_visible(w: u64) -> i32 = "blood_gtk_widget_get_visible"
-    fn widget_set_sensitive(w: u64, sens: i32) = "blood_gtk_widget_set_sensitive"
+    // Widget (1:1 direct GTK4 FFI)
+    fn widget_set_visible(w: u64, vis: i32) = "gtk_widget_set_visible"
+    fn widget_get_visible(w: u64) -> i32 = "gtk_widget_get_visible"
+    fn widget_set_sensitive(w: u64, sens: i32) = "gtk_widget_set_sensitive"
     fn widget_add_css_class(w: u64, cls: [u8]) = "blood_gtk_widget_add_css_class"
     fn widget_remove_css_class(w: u64, cls: [u8]) = "blood_gtk_widget_remove_css_class"
-    fn widget_set_margins(w: u64, top: i32, bottom: i32, start: i32, end: i32) = "blood_gtk_widget_set_margins"
+    fn widget_add_css_class_raw(w: u64, @ptr cls: [u8]) = "gtk_widget_add_css_class"
+    fn widget_remove_css_class_raw(w: u64, @ptr cls: [u8]) = "gtk_widget_remove_css_class"
+    fn widget_set_margin_top(w: u64, m: i32) = "gtk_widget_set_margin_top"
+    fn widget_set_margin_bottom(w: u64, m: i32) = "gtk_widget_set_margin_bottom"
+    fn widget_set_margin_start(w: u64, m: i32) = "gtk_widget_set_margin_start"
+    fn widget_set_margin_end(w: u64, m: i32) = "gtk_widget_set_margin_end"
     fn widget_set_expand(w: u64, hexpand: i32, vexpand: i32) = "blood_gtk_widget_set_expand"
-    fn widget_set_align(w: u64, halign: i32, valign: i32) = "blood_gtk_widget_set_align"
-    fn widget_set_size_request(w: u64, width: i32, height: i32) = "blood_gtk_widget_set_size_request"
-    fn widget_set_tooltip(w: u64, text: [u8]) = "blood_gtk_widget_set_tooltip"
-    fn widget_get_width(w: u64) -> i32 = "blood_gtk_widget_get_width"
-    fn widget_get_height(w: u64) -> i32 = "blood_gtk_widget_get_height"
-    fn widget_unparent(w: u64) = "blood_gtk_widget_unparent"
+    fn widget_set_halign(w: u64, align: i32) = "gtk_widget_set_halign"
+    fn widget_set_valign(w: u64, align: i32) = "gtk_widget_set_valign"
+    fn widget_set_size_request(w: u64, width: i32, height: i32) = "gtk_widget_set_size_request"
+    fn widget_set_tooltip_raw(w: u64, @ptr text: Option<[u8]>) = "gtk_widget_set_tooltip_text"
+    fn widget_get_width(w: u64) -> i32 = "gtk_widget_get_width"
+    fn widget_get_height(w: u64) -> i32 = "gtk_widget_get_height"
+    fn widget_get_first_child(w: u64) -> u64 = "gtk_widget_get_first_child"
+    fn widget_get_next_sibling(w: u64) -> u64 = "gtk_widget_get_next_sibling"
+    fn widget_unparent(w: u64) = "gtk_widget_unparent"
     fn widget_add_tick(w: u64, slot: u32) -> u32 = "blood_gtk_widget_add_tick"
-    fn widget_remove_tick(w: u64, tick_id: u32) = "blood_gtk_widget_remove_tick"
+    fn widget_remove_tick(w: u64, tick_id: u32) = "gtk_widget_remove_tick_callback"
 
     // Window
-    fn window_new() -> u64 = "blood_gtk_window_new"
+    fn window_new_raw() -> u64 = "gtk_window_new"
     fn window_set_title(win: u64, title: [u8]) = "blood_gtk_window_set_title"
-    fn window_set_default_size(win: u64, w: i32, h: i32) = "blood_gtk_window_set_default_size"
-    fn window_set_resizable(win: u64, resizable: i32) = "blood_gtk_window_set_resizable"
-    fn window_set_child(win: u64, child: u64) = "blood_gtk_window_set_child"
-    fn window_present(win: u64) = "blood_gtk_window_present"
-    fn window_close(win: u64) = "blood_gtk_window_close"
+    fn window_set_default_size(win: u64, w: i32, h: i32) = "gtk_window_set_default_size"
+    fn window_set_resizable(win: u64, resizable: i32) = "gtk_window_set_resizable"
+    fn window_set_child(win: u64, child: u64) = "gtk_window_set_child"
+    fn window_present(win: u64) = "gtk_window_present"
+    fn window_close(win: u64) = "gtk_window_close"
     fn window_connect_close(win: u64, slot: u32) -> u64 = "blood_gtk_window_connect_close"
 
     // Box
     fn box_new(orientation: i32, spacing: i32) -> u64 = "blood_gtk_box_new"
-    fn box_append(box_h: u64, child: u64) = "blood_gtk_box_append"
-    fn box_remove(box_h: u64, child: u64) = "blood_gtk_box_remove"
-    fn box_set_spacing(box_h: u64, spacing: i32) = "blood_gtk_box_set_spacing"
-    fn box_set_homogeneous(box_h: u64, homo: i32) = "blood_gtk_box_set_homogeneous"
-    fn box_clear(box_h: u64) = "blood_gtk_box_clear"
+    fn box_append(box_h: u64, child: u64) = "gtk_box_append"
+    fn box_remove(box_h: u64, child: u64) = "gtk_box_remove"
+    fn box_set_spacing(box_h: u64, spacing: i32) = "gtk_box_set_spacing"
+    fn box_set_homogeneous(box_h: u64, homo: i32) = "gtk_box_set_homogeneous"
 
-    // Label
+    // Label (hot SWAR blood_gtk_label_set_text preserved)
     fn label_new(text: [u8]) -> u64 = "blood_gtk_label_new"
+    fn label_new_raw(@ptr text: [u8]) -> u64 = "gtk_label_new"
     fn label_set_text(lbl: u64, text: [u8]) = "blood_gtk_label_set_text"
-    fn label_set_xalign(lbl: u64, xalign: f32) = "blood_gtk_label_set_xalign"
-    fn label_set_wrap(lbl: u64, wrap: i32) = "blood_gtk_label_set_wrap"
-    fn label_set_selectable(lbl: u64, sel: i32) = "blood_gtk_label_set_selectable"
-    fn label_set_ellipsize(lbl: u64, mode: i32) = "blood_gtk_label_set_ellipsize"
+    fn label_set_xalign(lbl: u64, xalign: f32) = "gtk_label_set_xalign"
+    fn label_set_wrap(lbl: u64, wrap: i32) = "gtk_label_set_wrap"
+    fn label_set_selectable(lbl: u64, sel: i32) = "gtk_label_set_selectable"
+    fn label_set_ellipsize(lbl: u64, mode: i32) = "gtk_label_set_ellipsize"
 
     // Button / Toggle / Switch / Check
-    fn button_new(label: [u8]) -> u64 = "blood_gtk_button_new"
-    fn button_set_label(btn: u64, label: [u8]) = "blood_gtk_button_set_label"
-    fn button_set_icon_name(btn: u64, icon: [u8]) = "blood_gtk_button_set_icon_name"
-    fn button_set_child(btn: u64, child: u64) = "blood_gtk_button_set_child"
+    fn button_new_raw() -> u64 = "gtk_button_new"
+    fn button_new_with_label_raw(@ptr label: [u8]) -> u64 = "gtk_button_new_with_label"
+    fn button_set_label_raw(btn: u64, @ptr label: [u8]) = "gtk_button_set_label"
+    fn button_set_icon_name_raw(btn: u64, @ptr icon: [u8]) = "gtk_button_set_icon_name"
+    fn button_set_child(btn: u64, child: u64) = "gtk_button_set_child"
     fn button_connect_clicked(btn: u64, slot: u32) -> u64 = "blood_gtk_button_connect_clicked"
-    fn toggle_button_new(label: [u8]) -> u64 = "blood_gtk_toggle_button_new"
-    fn toggle_button_set_active(btn: u64, active: i32) = "blood_gtk_toggle_button_set_active"
-    fn toggle_button_connect_toggled(btn: u64, slot: u32) -> u64 = "blood_gtk_toggle_button_connect_toggled"
-    fn switch_new() -> u64 = "blood_gtk_switch_new"
-    fn switch_set_active(sw: u64, active: i32) = "blood_gtk_switch_set_active"
-    fn switch_connect_active(sw: u64, slot: u32) -> u64 = "blood_gtk_switch_connect_active"
-    fn check_button_new(label: [u8]) -> u64 = "blood_gtk_check_button_new"
-    fn check_button_set_active(btn: u64, active: i32) = "blood_gtk_check_button_set_active"
-    fn check_button_connect_toggled(btn: u64, slot: u32) -> u64 = "blood_gtk_check_button_connect_toggled"
+    fn toggle_button_new_raw(@ptr label: [u8]) -> u64 = "gtk_toggle_button_new_with_label"
+    fn toggle_button_set_active(btn: u64, active: i32) = "gtk_toggle_button_set_active"
+    fn switch_new_raw() -> u64 = "gtk_switch_new"
+    fn switch_set_active(sw: u64, active: i32) = "gtk_switch_set_active"
+    fn check_button_new_raw(@ptr label: [u8]) -> u64 = "gtk_check_button_new_with_label"
+    fn check_button_set_active(btn: u64, active: i32) = "gtk_check_button_set_active"
+    fn connect_widget(obj: u64, kind: u32, slot: u32) -> u64 = "blood_gtk_connect_widget"
 
-    // Entry & SearchEntry
-    fn entry_new() -> u64 = "blood_gtk_entry_new"
-    fn entry_set_placeholder(ed: u64, text: [u8]) = "blood_gtk_entry_set_placeholder"
-    fn search_entry_new() -> u64 = "blood_gtk_search_entry_new"
-    fn search_entry_set_placeholder(ed: u64, text: [u8]) = "blood_gtk_search_entry_set_placeholder"
+    // Entry & SearchEntry & Editable
+    fn entry_new_raw() -> u64 = "gtk_entry_new"
+    fn entry_set_placeholder_raw(ed: u64, @ptr text: [u8]) = "gtk_entry_set_placeholder_text"
+    fn search_entry_new_raw() -> u64 = "gtk_search_entry_new"
+    fn search_entry_set_placeholder_raw(ed: u64, @ptr text: [u8]) = "gtk_search_entry_set_placeholder_text"
     fn editable_set_text(ed: u64, text: [u8]) = "blood_gtk_editable_set_text"
-    fn editable_connect_changed(ed: u64, slot: u32) -> u64 = "blood_gtk_editable_connect_changed"
-    fn search_entry_connect_changed(ed: u64, slot: u32) -> u64 = "blood_gtk_search_entry_connect_changed"
 
     // Scale, ProgressBar, Image, Separator, ScrolledWindow, Stack, ListBox
-    fn scale_new(orientation: i32, min: f64, max: f64, step: f64) -> u64 = "blood_gtk_scale_new"
-    fn scale_set_value(scale: u64, val: f64) = "blood_gtk_scale_set_value"
-    fn scale_set_draw_value(scale: u64, draw: i32) = "blood_gtk_scale_set_draw_value"
-    fn scale_connect_changed(scale: u64, slot: u32) -> u64 = "blood_gtk_scale_connect_changed"
-    fn progress_bar_new() -> u64 = "blood_gtk_progress_bar_new"
-    fn progress_bar_set_fraction(pbar: u64, frac: f64) = "blood_gtk_progress_bar_set_fraction"
-    fn progress_bar_set_text(pbar: u64, text: [u8]) = "blood_gtk_progress_bar_set_text"
-    fn image_new_icon(icon: [u8], pixel_size: i32) -> u64 = "blood_gtk_image_new_icon"
-    fn image_set_icon(img: u64, icon: [u8], pixel_size: i32) = "blood_gtk_image_set_icon"
-    fn separator_new(orientation: i32) -> u64 = "blood_gtk_separator_new"
+    fn scale_new_raw(orientation: i32, min: f64, max: f64, step: f64) -> u64 = "gtk_scale_new_with_range"
+    fn scale_set_value(scale: u64, val: f64) = "gtk_range_set_value"
+    fn scale_set_draw_value(scale: u64, draw: i32) = "gtk_scale_set_draw_value"
+    fn progress_bar_new_raw() -> u64 = "gtk_progress_bar_new"
+    fn progress_bar_set_fraction(pbar: u64, frac: f64) = "gtk_progress_bar_set_fraction"
+    fn progress_bar_set_show_text(pbar: u64, show: i32) = "gtk_progress_bar_set_show_text"
+    fn progress_bar_set_text_raw(pbar: u64, @ptr text: [u8]) = "gtk_progress_bar_set_text"
+    fn image_new_icon_raw(@ptr icon: [u8]) -> u64 = "gtk_image_new_from_icon_name"
+    fn image_set_icon_raw(img: u64, @ptr icon: [u8]) = "gtk_image_set_from_icon_name"
+    fn image_set_pixel_size(img: u64, size: i32) = "gtk_image_set_pixel_size"
+    fn separator_new_raw(orientation: i32) -> u64 = "gtk_separator_new"
     fn scrolled_window_new() -> u64 = "blood_gtk_scrolled_window_new"
-    fn scrolled_window_set_child(sw: u64, child: u64) = "blood_gtk_scrolled_window_set_child"
-    fn scrolled_window_set_policy(sw: u64, hp: i32, vp: i32) = "blood_gtk_scrolled_window_set_policy"
-    fn scrolled_window_set_min_height(sw: u64, h: i32) = "blood_gtk_scrolled_window_set_min_height"
-    fn stack_new() -> u64 = "blood_gtk_stack_new"
-    fn stack_add_named(stack: u64, child: u64, name: [u8]) = "blood_gtk_stack_add_named"
-    fn stack_set_visible(stack: u64, name: [u8]) = "blood_gtk_stack_set_visible"
-    fn stack_set_transition(stack: u64, transition_type: i32) = "blood_gtk_stack_set_transition"
-    fn listbox_new() -> u64 = "blood_gtk_listbox_new"
-    fn listbox_append(lb: u64, child: u64) = "blood_gtk_listbox_append"
-    fn listbox_clear(lb: u64) = "blood_gtk_listbox_clear"
-    fn listbox_set_selection_mode(lb: u64, mode: i32) = "blood_gtk_listbox_set_selection_mode"
-    fn listbox_select_index(lb: u64, idx: i32) = "blood_gtk_listbox_select_index"
-    fn listbox_connect_selected(lb: u64, slot: u32) -> u64 = "blood_gtk_listbox_connect_selected"
+    fn scrolled_window_set_child(sw: u64, child: u64) = "gtk_scrolled_window_set_child"
+    fn scrolled_window_set_policy(sw: u64, hp: i32, vp: i32) = "gtk_scrolled_window_set_policy"
+    fn scrolled_window_set_min_height(sw: u64, h: i32) = "gtk_scrolled_window_set_min_content_height"
+    fn stack_new_raw() -> u64 = "gtk_stack_new"
+    fn stack_add_named_raw(stack: u64, child: u64, @ptr name: [u8]) = "gtk_stack_add_named"
+    fn stack_set_visible_raw(stack: u64, @ptr name: [u8]) = "gtk_stack_set_visible_child_name"
+    fn stack_set_transition(stack: u64, transition_type: i32) = "gtk_stack_set_transition_type"
+    fn listbox_new_raw() -> u64 = "gtk_list_box_new"
+    fn listbox_append(lb: u64, child: u64) = "gtk_list_box_append"
+    fn listbox_remove(lb: u64, child: u64) = "gtk_list_box_remove"
+    fn listbox_set_selection_mode(lb: u64, mode: i32) = "gtk_list_box_set_selection_mode"
+    fn listbox_get_row_at_index(lb: u64, idx: i32) -> u64 = "gtk_list_box_get_row_at_index"
+    fn listbox_select_row(lb: u64, row: u64) = "gtk_list_box_select_row"
+    fn string_list_new_raw(strings: u64) -> u64 = "gtk_string_list_new"
+    fn string_list_append_raw(sl: u64, @ptr s: [u8]) = "gtk_string_list_append"
 
     // CSS, Builder, Virtualized ListView, Screenshot
     fn apply_css(css: [u8]) = "blood_gtk_apply_css"
-    fn builder_from_string(ui_xml: [u8]) -> u64 = "blood_gtk_builder_from_string"
+    fn builder_from_string(ui_xml: [u8]) -> u64 = "gtk_builder_new_from_string"
     fn builder_get_object(builder: u64, name: [u8]) -> u64 = "blood_gtk_builder_get_object"
     fn vlist_new(slot: u32) -> u64 = "blood_gtk_vlist_new"
     fn vlist_set_rows(lv: u64, rows_tsv: [u8]) = "blood_gtk_vlist_set_rows"
@@ -204,23 +223,28 @@ pub extern service GtkSys {
     // Plain GTK4 Application, HeaderBar, MenuButton, Shortcuts, FileDialog
     fn app_new(app_id: [u8], flags: i32) -> u64 = "blood_gtk_app_new"
     fn app_release(app: u64) = "blood_gtk_app_release"
-    fn app_window_new(app: u64) -> u64 = "blood_gtk_app_window_new"
+    fn app_window_new_raw(app: u64) -> u64 = "gtk_application_window_new"
     fn app_set_accel(app: u64, detailed_action: [u8], accel: [u8]) = "blood_gtk_app_set_accel"
-    fn window_set_titlebar(win: u64, bar: u64) = "blood_gtk_window_set_titlebar"
-    fn header_bar_new() -> u64 = "blood_gtk_header_bar_new"
-    fn header_bar_pack_start(hb: u64, child: u64) = "blood_gtk_header_bar_pack_start"
-    fn header_bar_pack_end(hb: u64, child: u64) = "blood_gtk_header_bar_pack_end"
-    fn header_bar_set_title_widget(hb: u64, w: u64) = "blood_gtk_header_bar_set_title_widget"
-    fn menu_button_new() -> u64 = "blood_gtk_menu_button_new"
-    fn menu_button_set_icon(mb: u64, icon: [u8]) = "blood_gtk_menu_button_set_icon"
-    fn menu_button_set_menu(mb: u64, menu_model: u64) = "blood_gtk_menu_button_set_menu"
-    fn file_dialog_open(parent_win: u64, title: [u8], slot: u32) = "blood_gtk_file_dialog_open"
-    fn file_dialog_save(parent_win: u64, title: [u8], initial_name: [u8], slot: u32) = "blood_gtk_file_dialog_save"
-    fn file_dialog_select_folder(parent_win: u64, title: [u8], slot: u32) = "blood_gtk_file_dialog_select_folder"
+    fn window_set_titlebar(win: u64, bar: u64) = "gtk_window_set_titlebar"
+    fn header_bar_new_raw() -> u64 = "gtk_header_bar_new"
+    fn header_bar_pack_start(hb: u64, child: u64) = "gtk_header_bar_pack_start"
+    fn header_bar_pack_end(hb: u64, child: u64) = "gtk_header_bar_pack_end"
+    fn header_bar_set_title_widget(hb: u64, w: u64) = "gtk_header_bar_set_title_widget"
+    fn menu_button_new_raw() -> u64 = "gtk_menu_button_new"
+    fn menu_button_set_icon_raw(mb: u64, @ptr icon: [u8]) = "gtk_menu_button_set_icon_name"
+    fn menu_button_set_menu(mb: u64, menu_model: u64) = "gtk_menu_button_set_menu_model"
+    fn file_dialog(
+        parent_win: u64,
+        mode: u32,
+        title: [u8],
+        initial_name: [u8],
+        slot: u32,
+    ) = "blood_gtk_file_dialog"
 
     // Phase 4 Vector Canvas (GtkDrawingArea + flat CanvasCmd buffer)
     fn canvas_new(content_w: i32, content_h: i32) -> u64 = "blood_gtk_canvas_new"
-    fn canvas_set_size(canvas: u64, content_w: i32, content_h: i32) = "blood_gtk_canvas_set_size"
+    fn canvas_set_content_width(canvas: u64, content_w: i32) = "gtk_drawing_area_set_content_width"
+    fn canvas_set_content_height(canvas: u64, content_h: i32) = "gtk_drawing_area_set_content_height"
     fn canvas_set_cmds(canvas: u64, cmds: [CanvasCmd]) = "blood_gtk_canvas_set_cmds"
 }
 
@@ -228,17 +252,104 @@ pub extern service GtkSys {
 pub const APP_DEFAULT_FLAGS: i32 = 0i32
 pub const APP_NON_UNIQUE: i32 = 32i32
 
+/// Zero-Arena NUL-terminated UTF-8 byte buffer builder with optional Pango markup escaping (`&`, `<`, `>`).
+/// Shared across `gtk`, `adw`, and `adw.app` to avoid pulling `std.mem.Arena` / `std.ffi.CStr` into release binaries.
+@inline(never)
+@overflow(wrap)
+pub fn to_cstr_bytes(s: str, escape_markup: bool) -> std.bytes.Bytes {
+    let bs: [u8] = s
+    let n = bs.len()
+    let out = std.bytes.Bytes.with_capacity(n + 1u64)
+    let i: u64 = 0u64
+    while i < n {
+        let c = bs[i]
+        let rep: [u8] = if c == 0u8 {
+            b" "
+        } else if escape_markup && c == 38u8 {
+            b"&amp;"
+        } else if escape_markup && c == 60u8 {
+            b"&lt;"
+        } else if escape_markup && c == 62u8 {
+            b"&gt;"
+        } else {
+            bs[i..i + 1u64]
+        }
+        out.push_bytes(rep)
+        i += 1u64
+    }
+    out.push_byte(0u8)
+    out
+}
+
+/// Pure-Blood GTK4 container/widget helpers (100% LTO dead-code-stripped when unused).
+@inline(never)
+pub fn box_clear(box_h: u64) needs { GtkSys } {
+    if box_h == 0u64 { return }
+    let child = GtkSys.widget_get_first_child(box_h)
+    while child != 0u64 {
+        let next = GtkSys.widget_get_next_sibling(child)
+        GtkSys.box_remove(box_h, child)
+        child = next
+    }
+}
+
+@inline(never)
+pub fn listbox_clear(lb: u64) needs { GtkSys } {
+    if lb == 0u64 { return }
+    let child = GtkSys.widget_get_first_child(lb)
+    while child != 0u64 {
+        let next = GtkSys.widget_get_next_sibling(child)
+        GtkSys.listbox_remove(lb, child)
+        child = next
+    }
+}
+
+@inline(never)
+pub fn listbox_select_index(lb: u64, idx: i32) needs { GtkSys } {
+    if lb == 0u64 { return }
+    let row = GtkSys.listbox_get_row_at_index(lb, idx)
+    if row != 0u64 {
+        GtkSys.listbox_select_row(lb, row)
+    }
+}
+
+@inline(never)
+pub fn widget_set_margins(w: u64, top: i32, bottom: i32, start: i32, end: i32) needs { GtkSys } {
+    if w == 0u64 { return }
+    GtkSys.widget_set_margin_top(w, top)
+    GtkSys.widget_set_margin_bottom(w, bottom)
+    GtkSys.widget_set_margin_start(w, start)
+    GtkSys.widget_set_margin_end(w, end)
+}
+
+@inline(never)
+pub fn widget_set_align(w: u64, halign: i32, valign: i32) needs { GtkSys } {
+    if w == 0u64 { return }
+    GtkSys.widget_set_halign(w, halign)
+    GtkSys.widget_set_valign(w, valign)
+}
+
+@inline(never)
+pub fn canvas_set_size(canvas: u64, content_w: i32, content_h: i32) needs { GtkSys } {
+    if canvas == 0u64 { return }
+    if content_w > 0i32 { GtkSys.canvas_set_content_width(canvas, content_w) }
+    if content_h > 0i32 { GtkSys.canvas_set_content_height(canvas, content_h) }
+}
+
 /// Safe typed plain-GTK4 application & window constructors (zero Libadwaita dependency).
 pub fn app_new(app_id: str, flags: i32) -> gobject.Owned<Application> needs { GtkSys } fails { gobject.GError } {
     gobject.adopt_full<Application>(GtkSys.app_new(app_id, flags), "GtkApplication")?
 }
 
-pub fn app_window_new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<ApplicationWindow>(GtkSys.app_window_new(app.raw()), "GtkApplicationWindow")?
+pub fn app_window_new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
+    if app.is_null() {
+        fail gobject.GError.NullObject { what: "GtkApplicationWindow" }
+    }
+    gobject.adopt_floating<ApplicationWindow>(GtkSys.app_window_new_raw(app.raw()), "GtkApplicationWindow")?
 }
 
-pub fn header_bar_new() -> gobject.Owned<HeaderBar> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<HeaderBar>(GtkSys.header_bar_new(), "GtkHeaderBar")?
+pub fn header_bar_new() -> gobject.Owned<HeaderBar> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
+    gobject.adopt_floating<HeaderBar>(GtkSys.header_bar_new_raw(), "GtkHeaderBar")?
 }
 
 /// Safe typed constructors returning leak-checked `gobject.Owned<T>`.
@@ -250,20 +361,26 @@ pub fn label_new(text: str) -> gobject.Owned<Label> needs { GtkSys } fails { gob
     gobject.adopt_full<Label>(GtkSys.label_new(text), "GtkLabel")?
 }
 
-pub fn button_new(label: str) -> gobject.Owned<Button> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<Button>(GtkSys.button_new(label), "GtkButton")?
+pub fn button_new(label: str) -> gobject.Owned<Button> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
+    let raw = if label.is_empty() {
+        GtkSys.button_new_raw()
+    } else {
+        let buf = to_cstr_bytes(label, false)
+        GtkSys.button_new_with_label_raw(buf.view_of())
+    }
+    gobject.adopt_floating<Button>(raw, "GtkButton")?
 }
 
-pub fn switch_new() -> gobject.Owned<Switch> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<Switch>(GtkSys.switch_new(), "GtkSwitch")?
+pub fn switch_new() -> gobject.Owned<Switch> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
+    gobject.adopt_floating<Switch>(GtkSys.switch_new_raw(), "GtkSwitch")?
 }
 
-pub fn entry_new() -> gobject.Owned<Entry> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<Entry>(GtkSys.entry_new(), "GtkEntry")?
+pub fn entry_new() -> gobject.Owned<Entry> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
+    gobject.adopt_floating<Entry>(GtkSys.entry_new_raw(), "GtkEntry")?
 }
 
-pub fn search_entry_new() -> gobject.Owned<SearchEntry> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<SearchEntry>(GtkSys.search_entry_new(), "GtkSearchEntry")?
+pub fn search_entry_new() -> gobject.Owned<SearchEntry> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
+    gobject.adopt_floating<SearchEntry>(GtkSys.search_entry_new_raw(), "GtkSearchEntry")?
 }
 
 pub fn scrolled_window_new() -> gobject.Owned<ScrolledWindow> needs { GtkSys } fails { gobject.GError } {
@@ -271,6 +388,9 @@ pub fn scrolled_window_new() -> gobject.Owned<ScrolledWindow> needs { GtkSys } f
 }
 
 pub fn builder_from_string(ui_xml: str) -> gobject.Owned<Builder> needs { GtkSys } fails { gobject.GError } {
+    if ui_xml.is_empty() {
+        fail gobject.GError.NullObject { what: "GtkBuilder" }
+    }
     gobject.adopt_full<Builder>(GtkSys.builder_from_string(ui_xml), "GtkBuilder")?
 }
 

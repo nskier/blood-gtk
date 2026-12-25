@@ -1,4 +1,4 @@
-/// Safe, zero-`std.Unsafe` Libadwaita 1.x bindings (`pkg/adw`).
+/// Safe, zero-`std.Unsafe` Libadwaita 1.x bindings over direct libadwaita-1 FFI (`pkg/adw`).
 namespace adw
 
 /// System or forced light/dark color scheme (`AdwColorScheme`).
@@ -57,6 +57,15 @@ pub fn ResponseAppearance.raw(a: ResponseAppearance) -> i32 {
 pub const APP_DEFAULT_FLAGS: i32 = 0i32
 pub const APP_NON_UNIQUE: i32 = 32i32
 
+/// Signal kind constants for `AdwSys.connect_widget`.
+pub const CONN_SWITCH_ROW: u32 = 1u32
+pub const CONN_BANNER: u32 = 2u32
+pub const CONN_COMBO_ROW: u32 = 3u32
+pub const CONN_SPIN_ROW: u32 = 4u32
+pub const CONN_EXPANDER_ROW: u32 = 5u32
+pub const CONN_VIEW_STACK: u32 = 6u32
+pub const CONN_BOTTOM_SHEET: u32 = 7u32
+
 /// Phantom marker types for compile-time typed `gobject.Owned<T>` Libadwaita widgets.
 @derive(Copy, Eq) pub struct Application {}
 @derive(Copy, Eq) pub struct ApplicationWindow {}
@@ -75,92 +84,93 @@ pub const APP_NON_UNIQUE: i32 = 32i32
 @derive(Copy, Eq) pub struct NavigationPage {}
 @derive(Copy, Eq) pub struct Banner {}
 
-/// Low-level C ABI for Libadwaita widgets, breakpoints, toasts, and style manager.
+/// Low-level C ABI for Libadwaita widgets (1:1 direct libadwaita-1 symbols + minimal C callback/GValue shims).
+/// Uncalled direct `"adw_*"` symbols are 100% dead-code-stripped by LLVM LTO (0 bytes `.text`/`.plt`).
+/// Uses zero-Arena `@ptr [u8]` / `@ptr Option<[u8]>` NUL-terminated slices for direct C string parameters.
 pub extern service AdwSys {
-    fn init() = "blood_adw_init"
+    fn init() = "adw_init"
     fn app_new(app_id: [u8], flags: i32) -> u64 = "blood_adw_app_new"
     fn app_release(app: u64) = "blood_adw_app_release"
     fn app_window_new(app: u64) -> u64 = "blood_adw_app_window_new"
-    fn app_window_set_content(win: u64, content: u64) = "blood_adw_app_window_set_content"
-    fn app_window_add_bool_breakpoint(
+    fn app_window_set_content(win: u64, content: u64) = "adw_application_window_set_content"
+    fn app_window_add_max_width_breakpoint(
         win: u64,
-        cond: [u8],
+        max_width_sp: i32,
         target: u64,
-        prop: [u8],
-        val: i32,
-    ) = "blood_adw_app_window_add_bool_breakpoint"
+    ) = "blood_adw_app_window_add_max_width_breakpoint"
 
-    fn set_color_scheme(scheme: i32) = "blood_adw_set_color_scheme"
-    fn get_dark() -> i32 = "blood_adw_get_dark"
+    fn style_manager_get_default() -> u64 = "adw_style_manager_get_default"
+    fn style_manager_set_color_scheme(sm: u64, scheme: i32) = "adw_style_manager_set_color_scheme"
+    fn style_manager_get_dark(sm: u64) -> i32 = "adw_style_manager_get_dark"
 
     fn toolbar_view_new() -> u64 = "blood_adw_toolbar_view_new"
-    fn toolbar_view_add_top_bar(tv: u64, bar: u64) = "blood_adw_toolbar_view_add_top_bar"
-    fn toolbar_view_add_bottom_bar(tv: u64, bar: u64) = "blood_adw_toolbar_view_add_bottom_bar"
-    fn toolbar_view_set_content(tv: u64, content: u64) = "blood_adw_toolbar_view_set_content"
-    fn toolbar_view_set_top_style(tv: u64, style: i32) = "blood_adw_toolbar_view_set_top_style"
+    fn toolbar_view_add_top_bar(tv: u64, bar: u64) = "adw_toolbar_view_add_top_bar"
+    fn toolbar_view_add_bottom_bar(tv: u64, bar: u64) = "adw_toolbar_view_add_bottom_bar"
+    fn toolbar_view_set_content(tv: u64, content: u64) = "adw_toolbar_view_set_content"
+    fn toolbar_view_set_top_style(tv: u64, style: i32) = "adw_toolbar_view_set_top_bar_style"
 
     fn header_bar_new() -> u64 = "blood_adw_header_bar_new"
-    fn header_bar_pack_start(hb: u64, child: u64) = "blood_adw_header_bar_pack_start"
-    fn header_bar_pack_end(hb: u64, child: u64) = "blood_adw_header_bar_pack_end"
-    fn header_bar_set_title_widget(hb: u64, w: u64) = "blood_adw_header_bar_set_title_widget"
-    fn header_bar_set_title_buttons(hb: u64, start: i32, end: i32) = "blood_adw_header_bar_set_title_buttons"
+    fn header_bar_pack_start(hb: u64, child: u64) = "adw_header_bar_pack_start"
+    fn header_bar_pack_end(hb: u64, child: u64) = "adw_header_bar_pack_end"
+    fn header_bar_set_title_widget(hb: u64, w: u64) = "adw_header_bar_set_title_widget"
+    fn header_bar_set_show_start_title_buttons(hb: u64, show: i32) = "adw_header_bar_set_show_start_title_buttons"
+    fn header_bar_set_show_end_title_buttons(hb: u64, show: i32) = "adw_header_bar_set_show_end_title_buttons"
 
     fn window_title_new(title: [u8], subtitle: [u8]) -> u64 = "blood_adw_window_title_new"
-    fn window_title_set(wt: u64, title: [u8], subtitle: [u8]) = "blood_adw_window_title_set"
+    fn window_title_set_title_raw(wt: u64, @ptr title: [u8]) = "adw_window_title_set_title"
+    fn window_title_set_subtitle_raw(wt: u64, @ptr subtitle: [u8]) = "adw_window_title_set_subtitle"
 
-    fn clamp_new() -> u64 = "blood_adw_clamp_new"
-    fn clamp_set_child(clamp: u64, child: u64) = "blood_adw_clamp_set_child"
-    fn clamp_set_max_size(clamp: u64, max_size: i32) = "blood_adw_clamp_set_max_size"
+    fn clamp_new_raw() -> u64 = "adw_clamp_new"
+    fn clamp_set_child(clamp: u64, child: u64) = "adw_clamp_set_child"
+    fn clamp_set_max_size(clamp: u64, max_size: i32) = "adw_clamp_set_maximum_size"
 
-    fn toast_overlay_new() -> u64 = "blood_adw_toast_overlay_new"
-    fn toast_overlay_set_child(to: u64, child: u64) = "blood_adw_toast_overlay_set_child"
-    fn toast_overlay_show(to: u64, title: [u8], timeout_sec: u32) = "blood_adw_toast_overlay_show"
+    fn toast_overlay_new_raw() -> u64 = "adw_toast_overlay_new"
+    fn toast_overlay_set_child(to: u64, child: u64) = "adw_toast_overlay_set_child"
+    fn toast_new_raw(@ptr title: [u8]) -> u64 = "adw_toast_new"
+    fn toast_set_timeout(toast: u64, timeout_sec: u32) = "adw_toast_set_timeout"
+    fn toast_overlay_add_toast(to: u64, toast: u64) = "adw_toast_overlay_add_toast"
 
-    fn prefs_page_new() -> u64 = "blood_adw_prefs_page_new"
-    fn prefs_page_add(page: u64, group: u64) = "blood_adw_prefs_page_add"
-    fn prefs_group_new() -> u64 = "blood_adw_prefs_group_new"
-    fn prefs_group_set_title(g: u64, title: [u8]) = "blood_adw_prefs_group_set_title"
-    fn prefs_group_set_desc(g: u64, desc: [u8]) = "blood_adw_prefs_group_set_desc"
-    fn prefs_group_add(g: u64, row: u64) = "blood_adw_prefs_group_add"
-    fn prefs_group_remove(g: u64, row: u64) = "blood_adw_prefs_group_remove"
-    fn prefs_row_set_title(row: u64, title: [u8]) = "blood_adw_prefs_row_set_title"
+    fn prefs_page_new_raw() -> u64 = "adw_preferences_page_new"
+    fn prefs_page_add(page: u64, group: u64) = "adw_preferences_page_add"
+    fn prefs_group_new_raw() -> u64 = "adw_preferences_group_new"
+    fn prefs_group_set_title_raw(g: u64, @ptr title: [u8]) = "adw_preferences_group_set_title"
+    fn prefs_group_set_desc_raw(g: u64, @ptr desc: Option<[u8]>) = "adw_preferences_group_set_description"
+    fn prefs_group_add(g: u64, row: u64) = "adw_preferences_group_add"
+    fn prefs_group_remove(g: u64, row: u64) = "adw_preferences_group_remove"
+    fn prefs_row_set_title_raw(row: u64, @ptr title: [u8]) = "adw_preferences_row_set_title"
 
-    fn action_row_new() -> u64 = "blood_adw_action_row_new"
-    fn action_row_set_subtitle(row: u64, subtitle: [u8]) = "blood_adw_action_row_set_subtitle"
-    fn action_row_add_prefix(row: u64, child: u64) = "blood_adw_action_row_add_prefix"
-    fn action_row_add_suffix(row: u64, child: u64) = "blood_adw_action_row_add_suffix"
-    fn action_row_set_activatable(row: u64, widget: u64) = "blood_adw_action_row_set_activatable"
-    fn action_row_connect_activated(row: u64, slot: u32) -> u64 = "blood_adw_action_row_connect_activated"
+    fn action_row_new_raw() -> u64 = "adw_action_row_new"
+    fn action_row_set_subtitle_raw(row: u64, @ptr subtitle: Option<[u8]>) = "adw_action_row_set_subtitle"
+    fn action_row_add_prefix(row: u64, child: u64) = "adw_action_row_add_prefix"
+    fn action_row_add_suffix(row: u64, child: u64) = "adw_action_row_add_suffix"
+    fn action_row_set_activatable(row: u64, widget: u64) = "adw_action_row_set_activatable_widget"
 
-    fn switch_row_new() -> u64 = "blood_adw_switch_row_new"
-    fn switch_row_set_active(row: u64, active: i32) = "blood_adw_switch_row_set_active"
-    fn switch_row_connect_active(row: u64, slot: u32) -> u64 = "blood_adw_switch_row_connect_active"
+    fn switch_row_new_raw() -> u64 = "adw_switch_row_new"
+    fn switch_row_set_active(row: u64, active: i32) = "adw_switch_row_set_active"
 
-    fn entry_row_new() -> u64 = "blood_adw_entry_row_new"
-    fn entry_row_set_text(row: u64, text: [u8]) = "blood_adw_entry_row_set_text"
-    fn entry_row_set_show_apply(row: u64, show: i32) = "blood_adw_entry_row_set_show_apply"
-    fn entry_row_connect_changed(row: u64, slot: u32) -> u64 = "blood_adw_entry_row_connect_changed"
+    fn entry_row_new_raw() -> u64 = "adw_entry_row_new"
+    fn entry_row_set_show_apply(row: u64, show: i32) = "adw_entry_row_set_show_apply_button"
 
-    fn status_page_new() -> u64 = "blood_adw_status_page_new"
-    fn status_page_set_title(sp: u64, title: [u8]) = "blood_adw_status_page_set_title"
-    fn status_page_set_desc(sp: u64, desc: [u8]) = "blood_adw_status_page_set_desc"
-    fn status_page_set_icon(sp: u64, icon: [u8]) = "blood_adw_status_page_set_icon"
-    fn status_page_set_child(sp: u64, child: u64) = "blood_adw_status_page_set_child"
+    fn status_page_new_raw() -> u64 = "adw_status_page_new"
+    fn status_page_set_title_raw(sp: u64, @ptr title: [u8]) = "adw_status_page_set_title"
+    fn status_page_set_desc_raw(sp: u64, @ptr desc: Option<[u8]>) = "adw_status_page_set_description"
+    fn status_page_set_icon_raw(sp: u64, @ptr icon: Option<[u8]>) = "adw_status_page_set_icon_name"
+    fn status_page_set_child(sp: u64, child: u64) = "adw_status_page_set_child"
 
-    fn split_view_new() -> u64 = "blood_adw_split_view_new"
-    fn split_view_set_sidebar(sv: u64, page: u64) = "blood_adw_split_view_set_sidebar"
-    fn split_view_set_content(sv: u64, page: u64) = "blood_adw_split_view_set_content"
-    fn split_view_set_collapsed(sv: u64, collapsed: i32) = "blood_adw_split_view_set_collapsed"
-    fn split_view_set_show_content(sv: u64, show: i32) = "blood_adw_split_view_set_show_content"
-    fn split_view_set_sidebar_bounds(sv: u64, min_w: f64, max_w: f64) = "blood_adw_split_view_set_sidebar_bounds"
-    fn nav_page_new(child: u64, title: [u8]) -> u64 = "blood_adw_nav_page_new"
-    fn nav_page_set_title(page: u64, title: [u8]) = "blood_adw_nav_page_set_title"
+    fn split_view_new_raw() -> u64 = "adw_navigation_split_view_new"
+    fn split_view_set_sidebar(sv: u64, page: u64) = "adw_navigation_split_view_set_sidebar"
+    fn split_view_set_content(sv: u64, page: u64) = "adw_navigation_split_view_set_content"
+    fn split_view_set_collapsed(sv: u64, collapsed: i32) = "adw_navigation_split_view_set_collapsed"
+    fn split_view_set_show_content(sv: u64, show: i32) = "adw_navigation_split_view_set_show_content"
+    fn split_view_set_min_sidebar_width(sv: u64, w: f64) = "adw_navigation_split_view_set_min_sidebar_width"
+    fn split_view_set_max_sidebar_width(sv: u64, w: f64) = "adw_navigation_split_view_set_max_sidebar_width"
+    fn nav_page_new_raw(child: u64, @ptr title: [u8]) -> u64 = "adw_navigation_page_new"
+    fn nav_page_set_title_raw(page: u64, @ptr title: [u8]) = "adw_navigation_page_set_title"
 
-    fn banner_new(title: [u8]) -> u64 = "blood_adw_banner_new"
-    fn banner_set_title(b: u64, title: [u8]) = "blood_adw_banner_set_title"
-    fn banner_set_button_label(b: u64, label: [u8]) = "blood_adw_banner_set_button_label"
-    fn banner_set_revealed(b: u64, rev: i32) = "blood_adw_banner_set_revealed"
-    fn banner_connect_clicked(b: u64, slot: u32) -> u64 = "blood_adw_banner_connect_clicked"
+    fn banner_new_raw(@ptr title: [u8]) -> u64 = "adw_banner_new"
+    fn banner_set_title_raw(b: u64, @ptr title: [u8]) = "adw_banner_set_title"
+    fn banner_set_button_label_raw(b: u64, @ptr label: Option<[u8]>) = "adw_banner_set_button_label"
+    fn banner_set_revealed(b: u64, rev: i32) = "adw_banner_set_revealed"
 
     fn present_alert(
         parent_win: u64,
@@ -173,39 +183,114 @@ pub extern service AdwSys {
     ) = "blood_adw_present_alert"
 
     // v2 Libadwaita widgets: ComboRow, SpinRow, ExpanderRow, ViewStack/Switcher, BottomSheet, PreferencesDialog
-    fn combo_row_new() -> u64 = "blood_adw_combo_row_new"
-    fn combo_row_set_items(row: u64, items_nl: [u8]) = "blood_adw_combo_row_set_items"
-    fn combo_row_set_selected(row: u64, pos: u32) = "blood_adw_combo_row_set_selected"
-    fn combo_row_connect_selected(row: u64, slot: u32) -> u64 = "blood_adw_combo_row_connect_selected"
+    fn combo_row_new_raw() -> u64 = "adw_combo_row_new"
+    fn combo_row_set_model(row: u64, model: u64) = "adw_combo_row_set_model"
+    fn combo_row_set_selected(row: u64, pos: u32) = "adw_combo_row_set_selected"
 
-    fn spin_row_new(min_val: f64, max_val: f64, step: f64) -> u64 = "blood_adw_spin_row_new"
-    fn spin_row_set_value(row: u64, val: f64) = "blood_adw_spin_row_set_value"
-    fn spin_row_connect_changed(row: u64, slot: u32) -> u64 = "blood_adw_spin_row_connect_changed"
+    fn spin_row_new_raw(min_val: f64, max_val: f64, step: f64) -> u64 = "adw_spin_row_new_with_range"
+    fn spin_row_set_value(row: u64, val: f64) = "adw_spin_row_set_value"
 
-    fn expander_row_new() -> u64 = "blood_adw_expander_row_new"
-    fn expander_row_set_subtitle(row: u64, subtitle: [u8]) = "blood_adw_expander_row_set_subtitle"
-    fn expander_row_add_row(row: u64, child: u64) = "blood_adw_expander_row_add_row"
-    fn expander_row_remove(row: u64, child: u64) = "blood_adw_expander_row_remove"
-    fn expander_row_set_expanded(row: u64, expanded: i32) = "blood_adw_expander_row_set_expanded"
-    fn expander_row_connect_expanded(row: u64, slot: u32) -> u64 = "blood_adw_expander_row_connect_expanded"
+    fn expander_row_new_raw() -> u64 = "adw_expander_row_new"
+    fn expander_row_set_subtitle_raw(row: u64, @ptr subtitle: Option<[u8]>) = "adw_expander_row_set_subtitle"
+    fn expander_row_add_row(row: u64, child: u64) = "adw_expander_row_add_row"
+    fn expander_row_remove(row: u64, child: u64) = "adw_expander_row_remove"
+    fn expander_row_set_expanded(row: u64, expanded: i32) = "adw_expander_row_set_expanded"
 
-    fn view_stack_new() -> u64 = "blood_adw_view_stack_new"
-    fn view_stack_add_page(stack: u64, child: u64, name: [u8], title: [u8], icon: [u8]) = "blood_adw_view_stack_add_page"
-    fn view_stack_set_visible(stack: u64, name: [u8]) = "blood_adw_view_stack_set_visible"
-    fn view_stack_connect_visible(stack: u64, slot: u32) -> u64 = "blood_adw_view_stack_connect_visible"
-    fn view_switcher_new() -> u64 = "blood_adw_view_switcher_new"
-    fn view_switcher_set_stack(sw: u64, stack: u64) = "blood_adw_view_switcher_set_stack"
-    fn view_switcher_set_policy(sw: u64, policy: i32) = "blood_adw_view_switcher_set_policy"
+    fn view_stack_new_raw() -> u64 = "adw_view_stack_new"
+    fn view_stack_add_page_raw(
+        stack: u64,
+        child: u64,
+        @ptr name: [u8],
+        @ptr title: [u8],
+        @ptr icon: Option<[u8]>,
+    ) -> u64 = "adw_view_stack_add_titled_with_icon"
+    fn view_stack_set_visible_raw(stack: u64, @ptr name: [u8]) = "adw_view_stack_set_visible_child_name"
+    fn view_switcher_new_raw() -> u64 = "adw_view_switcher_new"
+    fn view_switcher_set_stack(sw: u64, stack: u64) = "adw_view_switcher_set_stack"
+    fn view_switcher_set_policy(sw: u64, policy: i32) = "adw_view_switcher_set_policy"
 
-    fn bottom_sheet_new() -> u64 = "blood_adw_bottom_sheet_new"
-    fn bottom_sheet_set_content(bs: u64, content: u64) = "blood_adw_bottom_sheet_set_content"
-    fn bottom_sheet_set_sheet(bs: u64, sheet: u64) = "blood_adw_bottom_sheet_set_sheet"
-    fn bottom_sheet_set_open(bs: u64, open: i32) = "blood_adw_bottom_sheet_set_open"
-    fn bottom_sheet_connect_open(bs: u64, slot: u32) -> u64 = "blood_adw_bottom_sheet_connect_open"
+    fn bottom_sheet_new_raw() -> u64 = "adw_bottom_sheet_new"
+    fn bottom_sheet_set_content(bs: u64, content: u64) = "adw_bottom_sheet_set_content"
+    fn bottom_sheet_set_sheet(bs: u64, sheet: u64) = "adw_bottom_sheet_set_sheet"
+    fn bottom_sheet_set_open(bs: u64, open: i32) = "adw_bottom_sheet_set_open"
 
-    fn prefs_dialog_new() -> u64 = "blood_adw_prefs_dialog_new"
-    fn prefs_dialog_add(dlg: u64, page: u64) = "blood_adw_prefs_dialog_add"
-    fn dialog_present(dlg: u64, parent_win: u64) = "blood_adw_dialog_present"
+    fn prefs_dialog_new_raw() -> u64 = "adw_preferences_dialog_new"
+    fn prefs_dialog_add(dlg: u64, page: u64) = "adw_preferences_dialog_add"
+    fn dialog_present(dlg: u64, parent_win: u64) = "adw_dialog_present"
+
+    fn connect_widget(obj: u64, kind: u32, slot: u32) -> u64 = "blood_adw_connect_widget"
+}
+
+/// Pure-Blood Libadwaita helpers (100% LTO dead-code-stripped when unused).
+pub fn set_color_scheme(scheme: ColorScheme) needs { AdwSys } {
+    let sm = AdwSys.style_manager_get_default()
+    if sm != 0u64 {
+        AdwSys.style_manager_set_color_scheme(sm, scheme.raw())
+    }
+}
+
+pub fn get_dark() -> bool needs { AdwSys } {
+    let sm = AdwSys.style_manager_get_default()
+    sm != 0u64 && AdwSys.style_manager_get_dark(sm) != 0i32
+}
+
+@inline(never)
+pub fn toast_overlay_show(to: u64, title: str, timeout_sec: u32) needs { AdwSys } {
+    if to == 0u64 { return }
+    let tb = gtk.to_cstr_bytes(title, false)
+    let toast = AdwSys.toast_new_raw(tb.view_of())
+    if toast == 0u64 { return }
+    if timeout_sec > 0u32 {
+        AdwSys.toast_set_timeout(toast, timeout_sec)
+    }
+    AdwSys.toast_overlay_add_toast(to, toast)
+}
+
+@inline(never)
+pub fn window_title_set(wt: u64, title: str, subtitle: str) needs { AdwSys } {
+    if wt == 0u64 { return }
+    let tb = gtk.to_cstr_bytes(title, false)
+    let sb = gtk.to_cstr_bytes(subtitle, false)
+    AdwSys.window_title_set_title_raw(wt, tb.view_of())
+    AdwSys.window_title_set_subtitle_raw(wt, sb.view_of())
+}
+
+@inline(never)
+@overflow(wrap)
+pub fn combo_row_set_items(row: u64, items_nl: str) needs { AdwSys, gtk.GtkSys, gobject.GObjectSys } {
+    if row == 0u64 { return }
+    let sl = gtk.GtkSys.string_list_new_raw(0u64)
+    if sl == 0u64 { return }
+    let bs: [u8] = items_nl
+    let n = bs.len()
+    if n > 0u64 {
+        let buf = std.bytes.Bytes.with_capacity(64u64)
+        let i: u64 = 0u64
+        while i <= n {
+            if i == n || bs[i] == 10u8 {
+                if i < n || buf.len() > 0u64 {
+                    buf.push_byte(0u8)
+                    gtk.GtkSys.string_list_append_raw(sl, buf.view_of())
+                    buf.clear()
+                }
+            } else {
+                buf.push_byte(if bs[i] == 0u8 { 32u8 } else { bs[i] })
+            }
+            i += 1u64
+        }
+    }
+    AdwSys.combo_row_set_model(row, sl)
+    gobject.GObjectSys.unref(sl)
+}
+
+@inline(never)
+pub fn view_stack_add_page(stack: u64, child: u64, name: str, title: str, icon: str) needs { AdwSys } {
+    if stack == 0u64 || child == 0u64 { return }
+    let nb = gtk.to_cstr_bytes(name, false)
+    let tb = gtk.to_cstr_bytes(title, false)
+    let ib = gtk.to_cstr_bytes(icon, false)
+    let icon_opt: Option<[u8]> = if icon.is_empty() { .None } else { .Some(ib.view_of()) }
+    let _ = AdwSys.view_stack_add_page_raw(stack, child, nb.view_of(), tb.view_of(), icon_opt)
 }
 
 /// Safe typed constructors returning leak-checked `gobject.Owned<T>`.
@@ -229,14 +314,10 @@ pub fn window_title_new(title: str, subtitle: str) -> gobject.Owned<WindowTitle>
     gobject.adopt_full<WindowTitle>(AdwSys.window_title_new(title, subtitle), "AdwWindowTitle")?
 }
 
-pub fn clamp_new() -> gobject.Owned<Clamp> needs { AdwSys } fails { gobject.GError } {
-    gobject.adopt_full<Clamp>(AdwSys.clamp_new(), "AdwClamp")?
+pub fn clamp_new() -> gobject.Owned<Clamp> needs { AdwSys, gobject.GObjectSys } fails { gobject.GError } {
+    gobject.adopt_floating<Clamp>(AdwSys.clamp_new_raw(), "AdwClamp")?
 }
 
-pub fn toast_overlay_new() -> gobject.Owned<ToastOverlay> needs { AdwSys } fails { gobject.GError } {
-    gobject.adopt_full<ToastOverlay>(AdwSys.toast_overlay_new(), "AdwToastOverlay")?
-}
-
-pub fn set_color_scheme(scheme: ColorScheme) needs { AdwSys } {
-    AdwSys.set_color_scheme(scheme.raw())
+pub fn toast_overlay_new() -> gobject.Owned<ToastOverlay> needs { AdwSys, gobject.GObjectSys } fails { gobject.GError } {
+    gobject.adopt_floating<ToastOverlay>(AdwSys.toast_overlay_new_raw(), "AdwToastOverlay")?
 }
