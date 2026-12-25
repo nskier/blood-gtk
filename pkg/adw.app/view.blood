@@ -66,8 +66,16 @@ pub struct SizeReq {
 }
 
 @inline(never)
+@overflow(wrap)
 priv fn mix_key_hash_long(h: u64, key: str) -> u64 {
-    std.hash.xxh64(key, h) | 1u64
+    let b: [u8] = key
+    let acc = h ^ (b.len() * 11400714819323198485u64)
+    let i: u64 = 0u64
+    while i < b.len() {
+        acc = (acc ^ b[i].to_u64()) * 1099511628211u64
+        i += 1u64
+    }
+    ((acc ^ (acc >> 33u64)) * 14029467366897019727u64 ^ (acc >> 29u64)) | 1u64
 }
 
 /// Hierarchical 64-bit key hash (fast inline 64-bit mix for <=16B keys, cold xxh64 fallback).
@@ -276,7 +284,7 @@ priv struct DeclCold<Msg: Discard> {
     vlist_payloads: Vec<str> = []
     canvas_prev_rev: Map<u64, u64> = Map.new<u64, u64>()
     canvas_cmd_pool: Vec<gtk.CanvasCmd> = []
-    canvas_ranges: Vec<(u32, u32)> = []
+    canvas_ranges: Vec<u64> = []
     probe_kind: u32 = 0u32
     probe_slot: u32 = 0u32
     probe_a: i64 = 0i64
@@ -291,10 +299,10 @@ pub struct Decl<Msg: Discard> {
     text_pool: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4096u64)
     nodes: Vec<DeclNode> = []
 
-    // Retained slot -> click Msg table (Map<u64, u64> shares monomorphization with memo_prev/key_to_idx)
+    // Retained slot -> click Msg table (shares Vec<u64> & Map<u64, u64> monomorphizations)
     key_to_slot: Map<u64, u64> = Map.new<u64, u64>()
     slot_msgs: Vec<Option<Msg>> = []
-    slot_free: Vec<u32> = []
+    slot_free: Vec<u64> = []
 
     // Maintained in-place by Reconciler so `View.memo` can check hits with zero Map lookups & zero clones.
     memo_prev: Map<u64, u64> = Map.new<u64, u64>()
@@ -520,37 +528,50 @@ priv fn View.link_node<Msg>(mut v: View<Msg>, idx: u32) {
 }
 
 @inline(never)
-priv fn View.alloc_or_get_slot<Msg>(mut v: View<Msg>, kh: u64) -> u32 {
-    match v.decl.key_to_slot.lookup(kh) {
+@overflow(wrap)
+priv fn Decl.alloc_or_get_slot<Msg>(mut d: Decl<Msg>, kh: u64) -> u32 {
+    match d.key_to_slot.lookup(kh) {
         .Some(existing) => existing.to_u32()
         .None => {
-            let fresh = if !v.decl.slot_free.is_empty() {
-                try { v.decl.slot_free.pop()? } catch { std.NotFound => 0u32 }
+            let fresh = if !d.slot_free.is_empty() {
+                (try { d.slot_free.pop()? } catch { std.NotFound => 0u64 }).to_u32()
             } else {
-                let ns = v.decl.slot_msgs.len().to_u32()
-                v.decl.slot_msgs.push(.None)
+                let ns = d.slot_msgs.len().to_u32()
+                d.slot_msgs.push(.None)
                 ns
             }
-            v.decl.key_to_slot.insert(kh, fresh.to_u64())
+            d.key_to_slot.insert(kh, fresh.to_u64())
             fresh
         }
     }
 }
 
 @inline(never)
+@overflow(wrap)
 priv fn View.match_probe<Msg>(mut v: View<Msg>, key: str, want_kind: u32) -> bool {
     if !v.decl.probing || v.decl.probe_done || v.decl.cold.is_empty() {
         return false
     }
-    let ps = v.decl.cold[0u64].probe_slot
-    if ps == 0u32 || v.decl.cold[0u64].probe_kind != want_kind {
+    match_probe_cold(v.decl.key_to_slot, mut v.decl.probe_done, mut v.decl.cold[0u64], mix_key_hash(v.cur_key_hash, key), want_kind)
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn match_probe_cold<Msg>(
+    key_to_slot: std.Map<u64, u64>,
+    mut probe_done: bool,
+    mut c: DeclCold<Msg>,
+    kh: u64,
+    want_kind: u32,
+) -> bool {
+    let ps = c.probe_slot
+    if ps == 0u32 || c.probe_kind != want_kind {
         return false
     }
-    let kh = mix_key_hash(v.cur_key_hash, key)
-    if v.decl.key_to_slot.lookup(kh) is .Some(s) {
+    if key_to_slot.lookup(kh) is .Some(s) {
         if s.to_u32() == ps {
-            v.decl.probe_done = true
-            v.decl.cold[0u64].probe_slot = 0u32
+            probe_done = true
+            c.probe_slot = 0u32
             return true
         }
     }
@@ -559,16 +580,29 @@ priv fn View.match_probe<Msg>(mut v: View<Msg>, key: str, want_kind: u32) -> boo
 
 @inline(never)
 @overflow(wrap)
+priv fn push_extra_cold<Msg>(mut c: DeclCold<Msg>, move ex: DeclExtra) -> u32 {
+    let idx = c.extras.len().to_u32()
+    c.extras.push(move ex)
+    idx
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn ensure_extra_cold<Msg>(mut c: DeclCold<Msg>, mut node: DeclNode) -> u64 {
+    if node.extra_idx != NO_NODE {
+        return node.extra_idx.to_u64()
+    }
+    let fresh = c.extras.len().to_u32()
+    c.extras.push(DeclExtra {})
+    node.extra_idx = fresh
+    fresh.to_u64()
+}
+
+@inline(never)
+@overflow(wrap)
 priv fn View.ensure_extra<Msg>(mut v: View<Msg>, idx: u64) -> u64 {
     v.decl.ensure_cold()
-    let ex = v.decl.nodes[idx].extra_idx
-    if ex != NO_NODE {
-        return ex.to_u64()
-    }
-    let fresh = v.decl.cold[0u64].extras.len().to_u32()
-    v.decl.cold[0u64].extras.push(DeclExtra {})
-    v.decl.nodes[idx].extra_idx = fresh
-    fresh.to_u64()
+    ensure_extra_cold(mut v.decl.cold[0u64], mut v.decl.nodes[idx])
 }
 
 @inline(never)
@@ -622,7 +656,7 @@ priv fn View.push_node<Msg>(
     }
 
     let slot: u32 = if has_signal || click_msg.is_some() {
-        let s = v.alloc_or_get_slot(kh)
+        let s = v.decl.alloc_or_get_slot(kh)
         if s != 0u32 && s.to_u64() < v.decl.slot_msgs.len() {
             v.decl.slot_msgs[s.to_u64()] = move click_msg
         }
@@ -643,8 +677,7 @@ priv fn View.push_node<Msg>(
         || f4 != 0.0
     let extra_idx: u32 = if needs_extra {
         v.decl.ensure_cold()
-        let ex_i = v.decl.cold[0u64].extras.len().to_u32()
-        v.decl.cold[0u64].extras.push(DeclExtra {
+        push_extra_cold(mut v.decl.cold[0u64], DeclExtra {
             str2: sp2,
             str3: sp3,
             tooltip_span: spt,
@@ -655,7 +688,6 @@ priv fn View.push_node<Msg>(
             f64_3: f3,
             f64_4: f4,
         })
-        ex_i
     } else {
         NO_NODE
     }
@@ -1707,7 +1739,7 @@ pub fn View.canvas<Msg>(
             i += 1u64
         }
         range_idx = v.decl.cold[0u64].canvas_ranges.len().to_i32()
-        v.decl.cold[0u64].canvas_ranges.push((start, n.to_u32()))
+        v.decl.cold[0u64].canvas_ranges.push((start.to_u64() << 32u64) | (n & 4294967295u64))
     }
     let _ = v.push_node(
         .Canvas, key, .None, "", "", "", false, "", range_idx, .Horizontal, .None,

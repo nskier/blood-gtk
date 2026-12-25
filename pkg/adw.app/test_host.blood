@@ -257,6 +257,25 @@ priv fn remove_shortcuts_for_slot(mut xs: Vec<TestShortcut>, slot: u32) {
     }
 }
 
+priv fn align_from_raw(raw: i32) -> gtk.Align {
+    match raw {
+        1i32 => .Start
+        2i32 => .End
+        3i32 => .Center
+        4i32 => .BaselineFill
+        _ => .Fill
+    }
+}
+
+priv fn sel_mode_from_raw(raw: i32) -> gtk.SelectionMode {
+    match raw {
+        1i32 => .Single
+        2i32 => .Browse
+        3i32 => .Multiple
+        _ => .None
+    }
+}
+
 priv fn test_strip_app_prefix(action: str) -> str {
     let b: [u8] = action
     if b.len() >= 4u64 && b[0u64] == 97u8 && b[1u64] == 112u8 && b[2u64] == 112u8 && b[3u64] == 46u8 {
@@ -389,14 +408,14 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
-    fn window_add_bool_breakpoint(win: u64, cond: str, target: u64, prop: str, val: bool) {
+    fn window_add_max_width_breakpoint(win: u64, max_width_sp: i32, target: u64) {
         with_st(shared) { mut st =>
             st.breakpoints.push(TestBreakpoint {
                 win,
-                cond: cond.clone(),
+                cond: "max-width: ${max_width_sp}sp",
                 target,
-                prop: prop.clone(),
-                val,
+                prop: "collapsed",
+                val: true,
             })
         }
     }
@@ -462,21 +481,21 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
-    fn register_shortcut(_app: u64, action: str, accel: str, slot: u32) {
-        if action.is_empty() {
-            return
-        }
-        let short_act = test_strip_app_prefix(action)
-        with_st(shared) { mut st =>
-            upsert_shortcut_vec(mut st.actions, short_act, accel, slot)
-            upsert_shortcut_vec(mut st.shortcuts, short_act, accel, slot)
-        }
-    }
-
-    fn unregister_shortcut(_app: u64, _action: str, slot: u32) {
-        with_st(shared) { mut st =>
-            remove_shortcuts_for_slot(mut st.actions, slot)
-            remove_shortcuts_for_slot(mut st.shortcuts, slot)
+    fn set_shortcut(_app: u64, action: str, accel: str, slot: u32, register: bool) {
+        if register {
+            if action.is_empty() {
+                return
+            }
+            let short_act = test_strip_app_prefix(action)
+            with_st(shared) { mut st =>
+                upsert_shortcut_vec(mut st.actions, short_act, accel, slot)
+                upsert_shortcut_vec(mut st.shortcuts, short_act, accel, slot)
+            }
+        } else {
+            with_st(shared) { mut st =>
+                remove_shortcuts_for_slot(mut st.actions, slot)
+                remove_shortcuts_for_slot(mut st.shortcuts, slot)
+            }
         }
     }
 
@@ -694,111 +713,6 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
-    fn set_visible(h: u64, vis: bool) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].visible = vis
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_sensitive(h: u64, sens: bool) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].sensitive = sens
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn add_css_class(h: u64, cls: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                if !st.widgets[idx].css_classes.contains(cls) {
-                    st.widgets[idx].css_classes.push(cls.clone())
-                }
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn remove_css_class(h: u64, cls: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                let i: u64 = 0u64
-                while i < st.widgets[idx].css_classes.len() {
-                    if st.widgets[idx].css_classes[i] == cls {
-                        let _ = st.widgets[idx].css_classes.remove(i) ?? ""
-                        break
-                    }
-                    i += 1u64
-                }
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_margins(h: u64, top: i32, bottom: i32, start: i32, end: i32) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].margin_top = top
-                st.widgets[idx].margin_bottom = bottom
-                st.widgets[idx].margin_start = start
-                st.widgets[idx].margin_end = end
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_expand(h: u64, hexpand: bool, vexpand: bool) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].hexpand = hexpand
-                st.widgets[idx].vexpand = vexpand
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_align(h: u64, halign: gtk.Align, valign: gtk.Align) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].halign = halign
-                st.widgets[idx].valign = valign
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_size_request(h: u64, width: i32, height: i32) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].req_w = width
-                st.widgets[idx].req_h = height
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_tooltip(h: u64, text: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].tooltip = text.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_box_spacing(h: u64, spacing: i32) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].spacing = spacing
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
     fn set_label_text(h: u64, text: [u8]) {
         let s = try { std.text.from_utf8_slice(text)? } catch { std.Malformed { .. } => std.text.from_utf8_lossy(text) }
         with_st(shared) { mut st =>
@@ -822,185 +736,133 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
-    fn set_label_wrap(h: u64, wrap: bool) {
+    fn set_bool_prop(op: PropOp, h: u64, val: bool) {
         with_st(shared) { mut st =>
             if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].wrap = wrap
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_label_selectable(h: u64, sel: bool) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].selectable = sel
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_button_label(h: u64, label: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].text = label.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_button_icon(h: u64, icon: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].icon = icon.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_toggle_active(_kind: NodeKind, h: u64, active: bool) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].active = active
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_entry_placeholder(_kind: NodeKind, h: u64, placeholder: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].placeholder = placeholder.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_entry_text(_kind: NodeKind, h: u64, text: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].text = text.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_scale_value(h: u64, val: f64) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].value = val
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_progress(h: u64, fraction: f64, text: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].fraction = fraction
-                st.widgets[idx].text = text.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_image_icon(h: u64, icon: str, pixel_size: i32) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].icon = icon.clone()
-                st.widgets[idx].pixel_size = pixel_size
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_clamp_max_size(h: u64, max_size: i32) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].max_size = max_size
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_prefs_group(h: u64, title: str, desc: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].title = title.clone()
-                st.widgets[idx].desc = desc.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_row_title(h: u64, title: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].title = title.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_action_row_subtitle(h: u64, subtitle: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].subtitle = subtitle.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_window_title(wt_h: u64, title: str, subtitle: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, wt_h) is .Some(idx) {
-                st.widgets[idx].title = title.clone()
-                st.widgets[idx].subtitle = subtitle.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_nav_page_title(page_h: u64, title: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, page_h) is .Some(idx) {
-                if st.widgets[idx].aux1 == page_h {
-                    st.widgets[idx].sidebar_title = title.clone()
-                } else {
-                    st.widgets[idx].content_title = title.clone()
+                match op {
+                    .Visible => st.widgets[idx].visible = val
+                    .Sensitive => st.widgets[idx].sensitive = val
+                    .LabelWrap => st.widgets[idx].wrap = val
+                    .LabelSelectable => st.widgets[idx].selectable = val
+                    .ToggleButtonActive | .SwitchActive | .CheckButtonActive | .SwitchRowActive => st.widgets[idx].active = val
+                    .BannerRevealed => st.widgets[idx].revealed = val
+                    .ExpanderRowExpanded => {
+                        st.widgets[idx].active = val
+                        st.widgets[idx].expanded = val
+                    }
+                    .BottomSheetOpen => {
+                        st.widgets[idx].active = val
+                        st.widgets[idx].sheet_open = val
+                    }
+                    .ViewStackSwitcher => st.widgets[idx].with_switcher = val
+                    _ => {}
                 }
                 st.counters.prop_mutations += 1u64
             }
         }
     }
 
-    fn set_status_page(h: u64, icon: str, title: str, desc: str) {
+    fn set_str_prop(op: PropOp, h: u64, s: str) {
         with_st(shared) { mut st =>
             if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].icon = icon.clone()
-                st.widgets[idx].title = title.clone()
-                st.widgets[idx].desc = desc.clone()
+                match op {
+                    .AddCssClass => {
+                        if !st.widgets[idx].css_classes.contains(s) {
+                            st.widgets[idx].css_classes.push(s.clone())
+                        }
+                    }
+                    .RemoveCssClass => {
+                        let i: u64 = 0u64
+                        while i < st.widgets[idx].css_classes.len() {
+                            if st.widgets[idx].css_classes[i] == s {
+                                let _ = st.widgets[idx].css_classes.remove(i) ?? ""
+                                break
+                            }
+                            i += 1u64
+                        }
+                    }
+                    .Tooltip => st.widgets[idx].tooltip = s.clone()
+                    .ButtonLabel | .EditableText | .ProgressText => st.widgets[idx].text = s.clone()
+                    .ButtonIcon | .ImageIcon | .MenuButtonIcon | .StatusPageIcon => st.widgets[idx].icon = s.clone()
+                    .EntryPlaceholder | .SearchEntryPlaceholder => st.widgets[idx].placeholder = s.clone()
+                    .PrefsGroupTitle | .RowTitle | .WindowTitle | .StatusPageTitle | .BannerTitle => st.widgets[idx].title = s.clone()
+                    .PrefsGroupDesc | .StatusPageDesc => st.widgets[idx].desc = s.clone()
+                    .ActionRowSubtitle | .WindowSubtitle | .ExpanderRowSubtitle => st.widgets[idx].subtitle = s.clone()
+                    .NavPageTitle => {
+                        if st.widgets[idx].aux1 == h {
+                            st.widgets[idx].sidebar_title = s.clone()
+                        } else {
+                            st.widgets[idx].content_title = s.clone()
+                        }
+                    }
+                    .BannerButtonLabel => st.widgets[idx].button_label = s.clone()
+                    .ComboRowItems => st.widgets[idx].items_nl = s.clone()
+                    .ViewStackVisible => st.widgets[idx].visible_page = s.clone()
+                    _ => {}
+                }
                 st.counters.prop_mutations += 1u64
             }
         }
     }
 
-    fn set_banner(h: u64, title: str, button_label: str, revealed: bool) {
+    fn set_i32_prop(op: PropOp, h: u64, a: i32, b: i32) {
         with_st(shared) { mut st =>
             if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].title = title.clone()
-                st.widgets[idx].button_label = button_label.clone()
-                st.widgets[idx].revealed = revealed
+                match op {
+                    .BoxSpacing => st.widgets[idx].spacing = a
+                    .Expand => {
+                        st.widgets[idx].hexpand = a != 0i32
+                        st.widgets[idx].vexpand = b != 0i32
+                    }
+                    .Align => {
+                        st.widgets[idx].halign = align_from_raw(a)
+                        st.widgets[idx].valign = align_from_raw(b)
+                    }
+                    .SizeRequest => {
+                        st.widgets[idx].req_w = a
+                        st.widgets[idx].req_h = b
+                    }
+                    .ImagePixelSize => st.widgets[idx].pixel_size = a
+                    .ClampMaxSize => st.widgets[idx].max_size = a
+                    .ListBoxSelection => {
+                        st.widgets[idx].selection_mode = sel_mode_from_raw(a)
+                        st.widgets[idx].selected_idx = b
+                    }
+                    .ComboRowSelected => {
+                        st.widgets[idx].selected_u32 = a.to_u32()
+                        st.widgets[idx].selected_idx = a
+                    }
+                    .CanvasSize => {
+                        st.widgets[idx].canvas_w = a
+                        st.widgets[idx].canvas_h = b
+                    }
+                    _ => {}
+                }
                 st.counters.prop_mutations += 1u64
             }
         }
     }
 
-    fn set_listbox_selection(h: u64, mode: gtk.SelectionMode, selected_idx: i32) {
+    fn set_f64_prop(op: PropOp, h: u64, val: f64) {
         with_st(shared) { mut st =>
             if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].selection_mode = mode
-                st.widgets[idx].selected_idx = selected_idx
+                match op {
+                    .ScaleValue | .SpinRowValue => st.widgets[idx].value = val
+                    .ProgressFraction => st.widgets[idx].fraction = val
+                    _ => {}
+                }
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_margins(h: u64, top: i32, bottom: i32, start: i32, end: i32) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].margin_top = top
+                st.widgets[idx].margin_bottom = bottom
+                st.widgets[idx].margin_start = start
+                st.widgets[idx].margin_end = end
                 st.counters.prop_mutations += 1u64
             }
         }
@@ -1012,15 +874,6 @@ pub layer TestBackend(): Backend, TestControl {
                 st.widgets[idx].vlist_rows = rows_tsv.clone()
                 st.counters.prop_mutations += 1u64
                 st.counters.vlist_uploads += 1u64
-            }
-        }
-    }
-
-    fn set_menu_button_icon(h: u64, icon: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].icon = icon.clone()
-                st.counters.prop_mutations += 1u64
             }
         }
     }
@@ -1049,63 +902,6 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
-    fn set_combo_row_items(h: u64, items_nl: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].items_nl = items_nl.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_combo_row_selected(h: u64, pos: u32) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].selected_u32 = pos
-                st.widgets[idx].selected_idx = pos.to_i32()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_spin_row_value(h: u64, val: f64) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].value = val
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_expander_row_subtitle(h: u64, subtitle: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].subtitle = subtitle.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_expander_row_expanded(h: u64, expanded: bool) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].active = expanded
-                st.widgets[idx].expanded = expanded
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_bottom_sheet_open(h: u64, open: bool) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].active = open
-                st.widgets[idx].sheet_open = open
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
     fn view_stack_add_page(handles: WidgetHandles, child: u64, name: str, title: str, icon: str) {
         with_st(shared) { mut st =>
             if resolve_main_idx(st, handles.main) is .Some(idx) {
@@ -1113,34 +909,6 @@ pub layer TestBackend(): Backend, TestControl {
                 st.widgets[idx].page_names.push(name.clone())
                 st.widgets[idx].page_titles.push(title.clone())
                 st.widgets[idx].page_icons.push(icon.clone())
-            }
-        }
-    }
-
-    fn set_view_stack_visible(handles: WidgetHandles, name: str) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, handles.main) is .Some(idx) {
-                st.widgets[idx].visible_page = name.clone()
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_view_stack_switcher(handles: WidgetHandles, show: bool) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, handles.main) is .Some(idx) {
-                st.widgets[idx].with_switcher = show
-                st.counters.prop_mutations += 1u64
-            }
-        }
-    }
-
-    fn set_canvas_size(h: u64, width: i32, height: i32) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, h) is .Some(idx) {
-                st.widgets[idx].canvas_w = width
-                st.widgets[idx].canvas_h = height
-                st.counters.prop_mutations += 1u64
             }
         }
     }
@@ -1155,17 +923,17 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
-    fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
-        if child == 0u64 { return }
+    fn container_op(op: u8, parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
+        if op != CONTAINER_CLEAR && child == 0u64 { return }
         with_st(shared) { mut st =>
             if resolve_main_idx(st, parent.main) is .Some(idx) {
-                match parent_kind {
-                    .Clamp | .Scroll => {
-                        st.widgets[idx].children.clear()
-                        st.widgets[idx].children.push(child)
-                    }
-                    .ToolbarView => {
-                        match slot_role {
+                if op == CONTAINER_ATTACH {
+                    match parent_kind {
+                        .Clamp | .Scroll => {
+                            st.widgets[idx].children.clear()
+                            st.widgets[idx].children.push(child)
+                        }
+                        .ToolbarView => match slot_role {
                             .HeaderStart => st.widgets[idx].header_start.push(child)
                             .HeaderEnd => st.widgets[idx].header_end.push(child)
                             _ => {
@@ -1173,15 +941,11 @@ pub layer TestBackend(): Backend, TestControl {
                                 st.widgets[idx].children.push(child)
                             }
                         }
-                    }
-                    .SplitView => {
-                        match slot_role {
+                        .SplitView => match slot_role {
                             .Sidebar => st.widgets[idx].sidebar_children.push(child)
                             _ => st.widgets[idx].content_children.push(child)
                         }
-                    }
-                    .BottomSheet => {
-                        match slot_role {
+                        .BottomSheet => match slot_role {
                             .Sheet => {
                                 st.widgets[idx].sheet_children.clear()
                                 st.widgets[idx].sheet_children.push(child)
@@ -1191,67 +955,42 @@ pub layer TestBackend(): Backend, TestControl {
                                 st.widgets[idx].content_children.push(child)
                             }
                         }
+                        _ => st.widgets[idx].children.push(child)
                     }
-                    _ => st.widgets[idx].children.push(child)
-                }
-            }
-        }
-    }
-
-    fn container_detach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
-        if child == 0u64 { return }
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, parent.main) is .Some(idx) {
-                match parent_kind {
-                    .ToolbarView => {
-                        match slot_role {
+                } else if op == CONTAINER_DETACH {
+                    match parent_kind {
+                        .ToolbarView => match slot_role {
                             .HeaderStart => remove_u64(mut st.widgets[idx].header_start, child)
                             .HeaderEnd => remove_u64(mut st.widgets[idx].header_end, child)
                             _ => remove_u64(mut st.widgets[idx].children, child)
                         }
-                    }
-                    .SplitView => {
-                        match slot_role {
+                        .SplitView => match slot_role {
                             .Sidebar => remove_u64(mut st.widgets[idx].sidebar_children, child)
                             _ => remove_u64(mut st.widgets[idx].content_children, child)
                         }
-                    }
-                    .BottomSheet => {
-                        match slot_role {
+                        .BottomSheet => match slot_role {
                             .Sheet => remove_u64(mut st.widgets[idx].sheet_children, child)
                             _ => remove_u64(mut st.widgets[idx].content_children, child)
                         }
+                        _ => remove_u64(mut st.widgets[idx].children, child)
                     }
-                    _ => remove_u64(mut st.widgets[idx].children, child)
-                }
-            }
-        }
-    }
-
-    fn container_clear(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot) {
-        with_st(shared) { mut st =>
-            if resolve_main_idx(st, parent.main) is .Some(idx) {
-                match parent_kind {
-                    .ToolbarView => {
-                        match slot_role {
+                } else {
+                    match parent_kind {
+                        .ToolbarView => match slot_role {
                             .HeaderStart => st.widgets[idx].header_start.clear()
                             .HeaderEnd => st.widgets[idx].header_end.clear()
                             _ => st.widgets[idx].children.clear()
                         }
-                    }
-                    .SplitView => {
-                        match slot_role {
+                        .SplitView => match slot_role {
                             .Sidebar => st.widgets[idx].sidebar_children.clear()
                             _ => st.widgets[idx].content_children.clear()
                         }
-                    }
-                    .BottomSheet => {
-                        match slot_role {
+                        .BottomSheet => match slot_role {
                             .Sheet => st.widgets[idx].sheet_children.clear()
                             _ => st.widgets[idx].content_children.clear()
                         }
+                        _ => st.widgets[idx].children.clear()
                     }
-                    _ => st.widgets[idx].children.clear()
                 }
             }
         }

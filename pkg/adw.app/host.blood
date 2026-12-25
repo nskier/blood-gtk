@@ -10,6 +10,11 @@ pub const ALERT_SLOT_BASE: u32 = 3221225472u32   // 0xC000_0000
 pub const FILE_SLOT_BASE: u32 = 3758096384u32    // 0xE000_0000
 pub const FRAME_TICK_SLOT: u32 = 4294967294u32   // 0xFFFF_FFFE
 
+/// Container mutation opcodes for `Backend.container_op`.
+pub const CONTAINER_ATTACH: u8 = 0u8
+pub const CONTAINER_DETACH: u8 = 1u8
+pub const CONTAINER_CLEAR: u8 = 2u8
+
 /// Declarative item inside a `v.menu_button` (`GMenu` + `GSimpleAction` + optional accelerator).
 @derive(Eq, Show)
 pub struct MenuItem {
@@ -109,6 +114,68 @@ pub enum ChildSlot {
     Sheet
 }
 
+/// Compact property discriminator for consolidated cold `Backend` setters.
+@derive(Copy, Eq, Hash, Show)
+pub enum PropOp {
+    // Bool props (`set_bool_prop`)
+    Visible
+    Sensitive
+    LabelWrap
+    LabelSelectable
+    ToggleButtonActive
+    SwitchActive
+    CheckButtonActive
+    SwitchRowActive
+    BannerRevealed
+    ExpanderRowExpanded
+    BottomSheetOpen
+    ViewStackSwitcher
+
+    // String props (`set_str_prop`)
+    AddCssClass
+    RemoveCssClass
+    Tooltip
+    ButtonLabel
+    ButtonIcon
+    EntryPlaceholder
+    SearchEntryPlaceholder
+    EditableText
+    ProgressText
+    ImageIcon
+    MenuButtonIcon
+    PrefsGroupTitle
+    PrefsGroupDesc
+    RowTitle
+    ActionRowSubtitle
+    WindowTitle
+    WindowSubtitle
+    NavPageTitle
+    StatusPageIcon
+    StatusPageTitle
+    StatusPageDesc
+    BannerTitle
+    BannerButtonLabel
+    ComboRowItems
+    ExpanderRowSubtitle
+    ViewStackVisible
+
+    // Int-pair props (`set_i32_prop`)
+    BoxSpacing
+    Expand
+    Align
+    SizeRequest
+    ImagePixelSize
+    ClampMaxSize
+    ListBoxSelection
+    ComboRowSelected
+    CanvasSize
+
+    // Float props (`set_f64_prop`)
+    ScaleValue
+    ProgressFraction
+    SpinRowValue
+}
+
 /// Owned widget handles for a single committed node.
 /// Composite widgets (e.g. `ToolbarView`, `SplitView`, `ActionRow`) keep auxiliary handles
 /// here so updates and clean teardown require zero side tables.
@@ -150,7 +217,7 @@ pub service Backend {
     fn window_set_root(toast_overlay: u64, root: u64)
     fn window_present(win: u64)
     fn window_close(win: u64)
-    fn window_add_bool_breakpoint(win: u64, cond: str, target: u64, prop: str, val: bool)
+    fn window_add_max_width_breakpoint(win: u64, max_width_sp: i32, target: u64)
     fn apply_css(css: str)
     fn set_color_scheme(scheme: adw.ColorScheme)
     fn show_toast(toast_overlay: u64, title: str, timeout_sec: u32)
@@ -171,13 +238,16 @@ pub service Backend {
         initial_name: str,
         slot: u32,
     )
-    fn register_shortcut(app: u64, action: str, accel: str, slot: u32)
-    fn unregister_shortcut(app: u64, action: str, slot: u32)
+    fn set_shortcut(app: u64, action: str, accel: str, slot: u32, register: bool)
     fn screenshot_widget(win: u64, path: str) fails { gobject.GError }
 
-    // Batching, event polling, and timers
+    // Hot steady-frame operations (inlined directly into reconciler fast path)
     fn begin_batch()
     fn end_batch()
+    fn set_label_text(h: u64, text: [u8])
+    fn set_label_xalign(h: u64, xalign: f32)
+
+    // Event polling and timers
     fn poll_events(
         may_block: bool,
         mut out_events: [gobject.RawEvent],
@@ -202,57 +272,17 @@ pub service Backend {
     ) -> WidgetHandles fails { gobject.GError }
     fn destroy_widget(kind: NodeKind, handles: WidgetHandles)
 
-    // Common widget properties
-    fn set_visible(h: u64, vis: bool)
-    fn set_sensitive(h: u64, sens: bool)
-    fn add_css_class(h: u64, cls: str)
-    fn remove_css_class(h: u64, cls: str)
+    // Consolidated cold widget property setters (zero per-property vtable / blame bloat)
+    fn set_bool_prop(op: PropOp, h: u64, val: bool)
+    fn set_str_prop(op: PropOp, h: u64, s: str)
+    fn set_i32_prop(op: PropOp, h: u64, a: i32, b: i32)
+    fn set_f64_prop(op: PropOp, h: u64, val: f64)
     fn set_margins(h: u64, top: i32, bottom: i32, start: i32, end: i32)
-    fn set_expand(h: u64, hexpand: bool, vexpand: bool)
-    fn set_align(h: u64, halign: gtk.Align, valign: gtk.Align)
-    fn set_size_request(h: u64, width: i32, height: i32)
-    fn set_tooltip(h: u64, text: str)
-
-    // Widget-specific properties
-    fn set_box_spacing(h: u64, spacing: i32)
-    fn set_label_text(h: u64, text: [u8])
-    fn set_label_xalign(h: u64, xalign: f32)
-    fn set_label_wrap(h: u64, wrap: bool)
-    fn set_label_selectable(h: u64, sel: bool)
-    fn set_button_label(h: u64, label: str)
-    fn set_button_icon(h: u64, icon: str)
-    fn set_toggle_active(kind: NodeKind, h: u64, active: bool)
-    fn set_entry_placeholder(kind: NodeKind, h: u64, placeholder: str)
-    fn set_entry_text(kind: NodeKind, h: u64, text: str)
-    fn set_scale_value(h: u64, val: f64)
-    fn set_progress(h: u64, fraction: f64, text: str)
-    fn set_image_icon(h: u64, icon: str, pixel_size: i32)
-    fn set_clamp_max_size(h: u64, max_size: i32)
-    fn set_prefs_group(h: u64, title: str, desc: str)
-    fn set_row_title(h: u64, title: str)
-    fn set_action_row_subtitle(h: u64, subtitle: str)
-    fn set_window_title(wt_h: u64, title: str, subtitle: str)
-    fn set_nav_page_title(page_h: u64, title: str)
-    fn set_status_page(h: u64, icon: str, title: str, desc: str)
-    fn set_banner(h: u64, title: str, button_label: str, revealed: bool)
-    fn set_listbox_selection(h: u64, mode: gtk.SelectionMode, selected_idx: i32)
     fn set_vlist_rows(h: u64, rows_tsv: str)
-    fn set_menu_button_icon(h: u64, icon: str)
     fn set_menu_button_items(app: u64, mb: u64, menu: u64, slot: u32, items: [MenuItem])
-    fn set_combo_row_items(h: u64, items_nl: str)
-    fn set_combo_row_selected(h: u64, pos: u32)
-    fn set_spin_row_value(h: u64, val: f64)
-    fn set_expander_row_subtitle(h: u64, subtitle: str)
-    fn set_expander_row_expanded(h: u64, expanded: bool)
-    fn set_bottom_sheet_open(h: u64, open: bool)
     fn view_stack_add_page(handles: WidgetHandles, child: u64, name: str, title: str, icon: str)
-    fn set_view_stack_visible(handles: WidgetHandles, name: str)
-    fn set_view_stack_switcher(handles: WidgetHandles, show: bool)
-    fn set_canvas_size(h: u64, width: i32, height: i32)
     fn set_canvas_cmds(h: u64, cmds: [gtk.CanvasCmd])
 
-    // Container operations
-    fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64)
-    fn container_detach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64)
-    fn container_clear(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot)
+    // Container operations (`CONTAINER_ATTACH`, `CONTAINER_DETACH`, `CONTAINER_CLEAR`)
+    fn container_op(op: u8, parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64)
 }
