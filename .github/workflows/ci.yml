@@ -57,6 +57,7 @@ jobs:
 
       - name: Verify external Git consumer (adw.app & plain GTK4)
         run: |
+          git config --global --add safe.directory "$PWD"
           SHA=$(git rev-parse HEAD)
           REPO_URL="file://$PWD"
           rm -rf /tmp/ext-ci
