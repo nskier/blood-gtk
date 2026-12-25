@@ -69,9 +69,9 @@ pub const BreakpointBin.PROP_CURRENT_BREAKPOINT: str = "current-breakpoint"
 
 // ---- AdwBreakpoint (`Breakpoint`) ----
 pub const Breakpoint.SIGNAL_APPLY: str = "apply"
-pub fn Breakpoint.connect_apply(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "apply", slot) }
+pub fn Breakpoint.connect_apply(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "apply", slot) }
 pub const Breakpoint.SIGNAL_UNAPPLY: str = "unapply"
-pub fn Breakpoint.connect_unapply(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "unapply", slot) }
+pub fn Breakpoint.connect_unapply(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "unapply", slot) }
 pub const Breakpoint.PROP_CONDITION: str = "condition"
 
 // ---- AdwToastOverlay (`ToastOverlay`) ----
@@ -79,9 +79,9 @@ pub const ToastOverlay.PROP_CHILD: str = "child"
 
 // ---- AdwToast (`Toast`) ----
 pub const Toast.SIGNAL_BUTTON_CLICKED: str = "button-clicked"
-pub fn Toast.connect_button_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "button-clicked", slot) }
+pub fn Toast.connect_button_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "button-clicked", slot) }
 pub const Toast.SIGNAL_DISMISSED: str = "dismissed"
-pub fn Toast.connect_dismissed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "dismissed", slot) }
+pub fn Toast.connect_dismissed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "dismissed", slot) }
 pub const Toast.PROP_ACTION_NAME: str = "action-name"
 pub const Toast.PROP_ACTION_TARGET: str = "action-target"
 pub const Toast.PROP_BUTTON_LABEL: str = "button-label"
@@ -100,7 +100,7 @@ pub const StatusPage.PROP_TITLE: str = "title"
 
 // ---- AdwBanner (`Banner`) ----
 pub const Banner.SIGNAL_BUTTON_CLICKED: str = "button-clicked"
-pub fn Banner.connect_button_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "button-clicked", slot) }
+pub fn Banner.connect_button_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "button-clicked", slot) }
 pub const Banner.PROP_BUTTON_LABEL: str = "button-label"
 pub const Banner.PROP_BUTTON_STYLE: str = "button-style"
 pub const Banner.PROP_REVEALED: str = "revealed"
@@ -176,7 +176,7 @@ pub const PreferencesDialog.PROP_VISIBLE_PAGE_NAME: str = "visible-page-name"
 
 // ---- AdwActionRow (`ActionRow`) ----
 pub const ActionRow.SIGNAL_ACTIVATED: str = "activated"
-pub fn ActionRow.connect_activated(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activated", slot) }
+pub fn ActionRow.connect_activated(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "activated", slot) }
 pub const ActionRow.PROP_ACTIVATABLE_WIDGET: str = "activatable-widget"
 pub const ActionRow.PROP_SUBTITLE: str = "subtitle"
 pub const ActionRow.PROP_SUBTITLE_LINES: str = "subtitle-lines"
@@ -188,9 +188,9 @@ pub const SwitchRow.PROP_ACTIVE: str = "active"
 
 // ---- AdwEntryRow (`EntryRow`) ----
 pub const EntryRow.SIGNAL_APPLY: str = "apply"
-pub fn EntryRow.connect_apply(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "apply", slot) }
+pub fn EntryRow.connect_apply(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "apply", slot) }
 pub const EntryRow.SIGNAL_ENTRY_ACTIVATED: str = "entry-activated"
-pub fn EntryRow.connect_entry_activated(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "entry-activated", slot) }
+pub fn EntryRow.connect_entry_activated(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "entry-activated", slot) }
 pub const EntryRow.PROP_ACTIVATES_DEFAULT: str = "activates-default"
 pub const EntryRow.PROP_ATTRIBUTES: str = "attributes"
 pub const EntryRow.PROP_ENABLE_EMOJI_COMPLETION: str = "enable-emoji-completion"
@@ -216,7 +216,7 @@ pub const ComboRow.PROP_USE_SUBTITLE: str = "use-subtitle"
 pub const SpinRow.SIGNAL_INPUT: str = "input"
 pub const SpinRow.SIGNAL_OUTPUT: str = "output"
 pub const SpinRow.SIGNAL_WRAPPED: str = "wrapped"
-pub fn SpinRow.connect_wrapped(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "wrapped", slot) }
+pub fn SpinRow.connect_wrapped(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "wrapped", slot) }
 pub const SpinRow.PROP_ADJUSTMENT: str = "adjustment"
 pub const SpinRow.PROP_CLIMB_RATE: str = "climb-rate"
 pub const SpinRow.PROP_DIGITS: str = "digits"
@@ -236,7 +236,7 @@ pub const ExpanderRow.PROP_TITLE_LINES: str = "title-lines"
 
 // ---- AdwButtonRow (`ButtonRow`) ----
 pub const ButtonRow.SIGNAL_ACTIVATED: str = "activated"
-pub fn ButtonRow.connect_activated(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activated", slot) }
+pub fn ButtonRow.connect_activated(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "activated", slot) }
 pub const ButtonRow.PROP_END_ICON_NAME: str = "end-icon-name"
 pub const ButtonRow.PROP_START_ICON_NAME: str = "start-icon-name"
 
@@ -255,9 +255,9 @@ pub const NavigationSplitView.PROP_SIDEBAR_WIDTH_UNIT: str = "sidebar-width-unit
 pub const NavigationView.SIGNAL_GET_NEXT_PAGE: str = "get-next-page"
 pub const NavigationView.SIGNAL_POPPED: str = "popped"
 pub const NavigationView.SIGNAL_PUSHED: str = "pushed"
-pub fn NavigationView.connect_pushed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "pushed", slot) }
+pub fn NavigationView.connect_pushed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "pushed", slot) }
 pub const NavigationView.SIGNAL_REPLACED: str = "replaced"
-pub fn NavigationView.connect_replaced(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "replaced", slot) }
+pub fn NavigationView.connect_replaced(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "replaced", slot) }
 pub const NavigationView.PROP_ANIMATE_TRANSITIONS: str = "animate-transitions"
 pub const NavigationView.PROP_HHOMOGENEOUS: str = "hhomogeneous"
 pub const NavigationView.PROP_NAVIGATION_STACK: str = "navigation-stack"
@@ -268,13 +268,13 @@ pub const NavigationView.PROP_VISIBLE_PAGE_TAG: str = "visible-page-tag"
 
 // ---- AdwNavigationPage (`NavigationPage`) ----
 pub const NavigationPage.SIGNAL_HIDDEN: str = "hidden"
-pub fn NavigationPage.connect_hidden(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "hidden", slot) }
+pub fn NavigationPage.connect_hidden(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "hidden", slot) }
 pub const NavigationPage.SIGNAL_HIDING: str = "hiding"
-pub fn NavigationPage.connect_hiding(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "hiding", slot) }
+pub fn NavigationPage.connect_hiding(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "hiding", slot) }
 pub const NavigationPage.SIGNAL_SHOWING: str = "showing"
-pub fn NavigationPage.connect_showing(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "showing", slot) }
+pub fn NavigationPage.connect_showing(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "showing", slot) }
 pub const NavigationPage.SIGNAL_SHOWN: str = "shown"
-pub fn NavigationPage.connect_shown(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "shown", slot) }
+pub fn NavigationPage.connect_shown(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "shown", slot) }
 pub const NavigationPage.PROP_CAN_POP: str = "can-pop"
 pub const NavigationPage.PROP_CHILD: str = "child"
 pub const NavigationPage.PROP_TAG: str = "tag"
@@ -331,7 +331,7 @@ pub const ViewSwitcherBar.PROP_STACK: str = "stack"
 
 // ---- AdwViewSwitcherSidebar (`ViewSwitcherSidebar`) ----
 pub const ViewSwitcherSidebar.SIGNAL_ACTIVATED: str = "activated"
-pub fn ViewSwitcherSidebar.connect_activated(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activated", slot) }
+pub fn ViewSwitcherSidebar.connect_activated(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "activated", slot) }
 pub const ViewSwitcherSidebar.PROP_FILTER: str = "filter"
 pub const ViewSwitcherSidebar.PROP_MODE: str = "mode"
 pub const ViewSwitcherSidebar.PROP_PLACEHOLDER: str = "placeholder"
@@ -386,9 +386,9 @@ pub const SidebarSection.PROP_TITLE: str = "title"
 
 // ---- AdwDialog (`Dialog`) ----
 pub const Dialog.SIGNAL_CLOSE_ATTEMPT: str = "close-attempt"
-pub fn Dialog.connect_close_attempt(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "close-attempt", slot) }
+pub fn Dialog.connect_close_attempt(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "close-attempt", slot) }
 pub const Dialog.SIGNAL_CLOSED: str = "closed"
-pub fn Dialog.connect_closed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "closed", slot) }
+pub fn Dialog.connect_closed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "closed", slot) }
 pub const Dialog.PROP_CAN_CLOSE: str = "can-close"
 pub const Dialog.PROP_CHILD: str = "child"
 pub const Dialog.PROP_CONTENT_HEIGHT: str = "content-height"
@@ -438,7 +438,7 @@ pub const AboutDialog.PROP_WEBSITE: str = "website"
 
 // ---- AdwBottomSheet (`BottomSheet`) ----
 pub const BottomSheet.SIGNAL_CLOSE_ATTEMPT: str = "close-attempt"
-pub fn BottomSheet.connect_close_attempt(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "close-attempt", slot) }
+pub fn BottomSheet.connect_close_attempt(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "close-attempt", slot) }
 pub const BottomSheet.PROP_ALIGN: str = "align"
 pub const BottomSheet.PROP_BOTTOM_BAR: str = "bottom-bar"
 pub const BottomSheet.PROP_BOTTOM_BAR_HEIGHT: str = "bottom-bar-height"
@@ -520,9 +520,9 @@ pub const TabPage.PROP_TOOLTIP: str = "tooltip"
 
 // ---- AdwTabButton (`TabButton`) ----
 pub const TabButton.SIGNAL_ACTIVATE: str = "activate"
-pub fn TabButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
+pub fn TabButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "activate", slot) }
 pub const TabButton.SIGNAL_CLICKED: str = "clicked"
-pub fn TabButton.connect_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "clicked", slot) }
+pub fn TabButton.connect_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "clicked", slot) }
 pub const TabButton.PROP_VIEW: str = "view"
 
 // ---- AdwTabOverview (`TabOverview`) ----
@@ -562,9 +562,9 @@ pub const CarouselIndicatorLines.PROP_CAROUSEL: str = "carousel"
 
 // ---- AdwSplitButton (`SplitButton`) ----
 pub const SplitButton.SIGNAL_ACTIVATE: str = "activate"
-pub fn SplitButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
+pub fn SplitButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "activate", slot) }
 pub const SplitButton.SIGNAL_CLICKED: str = "clicked"
-pub fn SplitButton.connect_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "clicked", slot) }
+pub fn SplitButton.connect_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "clicked", slot) }
 pub const SplitButton.PROP_CAN_SHRINK: str = "can-shrink"
 pub const SplitButton.PROP_CHILD: str = "child"
 pub const SplitButton.PROP_DIRECTION: str = "direction"
@@ -623,7 +623,7 @@ pub const StyleManager.PROP_SYSTEM_SUPPORTS_COLOR_SCHEMES: str = "system-support
 
 // ---- AdwAnimation (`Animation`) ----
 pub const Animation.SIGNAL_DONE: str = "done"
-pub fn Animation.connect_done(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "done", slot) }
+pub fn Animation.connect_done(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "done", slot) }
 pub const Animation.PROP_FOLLOW_ENABLE_ANIMATIONS_SETTING: str = "follow-enable-animations-setting"
 pub const Animation.PROP_STATE: str = "state"
 pub const Animation.PROP_TARGET: str = "target"
@@ -651,7 +651,7 @@ pub const SpringAnimation.PROP_VELOCITY: str = "velocity"
 
 // ---- AdwSwipeTracker (`SwipeTracker`) ----
 pub const SwipeTracker.SIGNAL_BEGIN_SWIPE: str = "begin-swipe"
-pub fn SwipeTracker.connect_begin_swipe(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "begin-swipe", slot) }
+pub fn SwipeTracker.connect_begin_swipe(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), "begin-swipe", slot) }
 pub const SwipeTracker.SIGNAL_END_SWIPE: str = "end-swipe"
 pub const SwipeTracker.SIGNAL_PREPARE: str = "prepare"
 pub const SwipeTracker.SIGNAL_UPDATE_SWIPE: str = "update-swipe"

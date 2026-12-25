@@ -5,10 +5,10 @@ namespace adw
 pub fn ActionRow.into_widget(move obj: gobject.Owned<ActionRow>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn ActionRow.as_widget(obj: gobject.Owned<ActionRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ActionRow.with_widget<R: ?Discard>(obj: gobject.Owned<ActionRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn ActionRow.set_visible(obj: gobject.Owned<ActionRow>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn ActionRow.set_sensitive(obj: gobject.Owned<ActionRow>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn ActionRow.add_css_class(obj: gobject.Owned<ActionRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn ActionRow.remove_css_class(obj: gobject.Owned<ActionRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ActionRow.set_visible(obj: gobject.Owned<ActionRow>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn ActionRow.set_sensitive(obj: gobject.Owned<ActionRow>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn ActionRow.add_css_class(obj: gobject.Owned<ActionRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ActionRow.remove_css_class(obj: gobject.Owned<ActionRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ActionRow.into_preferences_row(move obj: gobject.Owned<ActionRow>) -> gobject.Owned<PreferencesRow> { gobject.upcast(move obj) }
 pub fn ActionRow.as_preferences_row(obj: gobject.Owned<ActionRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ActionRow.with_preferences_row<R: ?Discard>(obj: gobject.Owned<ActionRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -30,10 +30,10 @@ pub fn ActionRow.as_constraint_target(obj: gobject.Owned<ActionRow>) -> gobject.
 pub fn SwitchRow.into_widget(move obj: gobject.Owned<SwitchRow>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn SwitchRow.as_widget(obj: gobject.Owned<SwitchRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn SwitchRow.with_widget<R: ?Discard>(obj: gobject.Owned<SwitchRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn SwitchRow.set_visible(obj: gobject.Owned<SwitchRow>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn SwitchRow.set_sensitive(obj: gobject.Owned<SwitchRow>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn SwitchRow.add_css_class(obj: gobject.Owned<SwitchRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn SwitchRow.remove_css_class(obj: gobject.Owned<SwitchRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn SwitchRow.set_visible(obj: gobject.Owned<SwitchRow>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn SwitchRow.set_sensitive(obj: gobject.Owned<SwitchRow>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn SwitchRow.add_css_class(obj: gobject.Owned<SwitchRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn SwitchRow.remove_css_class(obj: gobject.Owned<SwitchRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn SwitchRow.into_action_row(move obj: gobject.Owned<SwitchRow>) -> gobject.Owned<ActionRow> { gobject.upcast(move obj) }
 pub fn SwitchRow.as_action_row(obj: gobject.Owned<SwitchRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn SwitchRow.with_action_row<R: ?Discard>(obj: gobject.Owned<SwitchRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -58,10 +58,10 @@ pub fn SwitchRow.as_constraint_target(obj: gobject.Owned<SwitchRow>) -> gobject.
 pub fn EntryRow.into_widget(move obj: gobject.Owned<EntryRow>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn EntryRow.as_widget(obj: gobject.Owned<EntryRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn EntryRow.with_widget<R: ?Discard>(obj: gobject.Owned<EntryRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn EntryRow.set_visible(obj: gobject.Owned<EntryRow>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn EntryRow.set_sensitive(obj: gobject.Owned<EntryRow>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn EntryRow.add_css_class(obj: gobject.Owned<EntryRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn EntryRow.remove_css_class(obj: gobject.Owned<EntryRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn EntryRow.set_visible(obj: gobject.Owned<EntryRow>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn EntryRow.set_sensitive(obj: gobject.Owned<EntryRow>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn EntryRow.add_css_class(obj: gobject.Owned<EntryRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn EntryRow.remove_css_class(obj: gobject.Owned<EntryRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn EntryRow.into_preferences_row(move obj: gobject.Owned<EntryRow>) -> gobject.Owned<PreferencesRow> { gobject.upcast(move obj) }
 pub fn EntryRow.as_preferences_row(obj: gobject.Owned<EntryRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn EntryRow.with_preferences_row<R: ?Discard>(obj: gobject.Owned<EntryRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -86,10 +86,10 @@ pub fn EntryRow.as_editable(obj: gobject.Owned<EntryRow>) -> gobject.Handle { go
 pub fn PasswordEntryRow.into_widget(move obj: gobject.Owned<PasswordEntryRow>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn PasswordEntryRow.as_widget(obj: gobject.Owned<PasswordEntryRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn PasswordEntryRow.with_widget<R: ?Discard>(obj: gobject.Owned<PasswordEntryRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn PasswordEntryRow.set_visible(obj: gobject.Owned<PasswordEntryRow>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn PasswordEntryRow.set_sensitive(obj: gobject.Owned<PasswordEntryRow>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn PasswordEntryRow.add_css_class(obj: gobject.Owned<PasswordEntryRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn PasswordEntryRow.remove_css_class(obj: gobject.Owned<PasswordEntryRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn PasswordEntryRow.set_visible(obj: gobject.Owned<PasswordEntryRow>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn PasswordEntryRow.set_sensitive(obj: gobject.Owned<PasswordEntryRow>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn PasswordEntryRow.add_css_class(obj: gobject.Owned<PasswordEntryRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn PasswordEntryRow.remove_css_class(obj: gobject.Owned<PasswordEntryRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn PasswordEntryRow.into_entry_row(move obj: gobject.Owned<PasswordEntryRow>) -> gobject.Owned<EntryRow> { gobject.upcast(move obj) }
 pub fn PasswordEntryRow.as_entry_row(obj: gobject.Owned<PasswordEntryRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn PasswordEntryRow.with_entry_row<R: ?Discard>(obj: gobject.Owned<PasswordEntryRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -117,10 +117,10 @@ pub fn PasswordEntryRow.as_editable(obj: gobject.Owned<PasswordEntryRow>) -> gob
 pub fn ComboRow.into_widget(move obj: gobject.Owned<ComboRow>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn ComboRow.as_widget(obj: gobject.Owned<ComboRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ComboRow.with_widget<R: ?Discard>(obj: gobject.Owned<ComboRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn ComboRow.set_visible(obj: gobject.Owned<ComboRow>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn ComboRow.set_sensitive(obj: gobject.Owned<ComboRow>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn ComboRow.add_css_class(obj: gobject.Owned<ComboRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn ComboRow.remove_css_class(obj: gobject.Owned<ComboRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ComboRow.set_visible(obj: gobject.Owned<ComboRow>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn ComboRow.set_sensitive(obj: gobject.Owned<ComboRow>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn ComboRow.add_css_class(obj: gobject.Owned<ComboRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ComboRow.remove_css_class(obj: gobject.Owned<ComboRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ComboRow.into_action_row(move obj: gobject.Owned<ComboRow>) -> gobject.Owned<ActionRow> { gobject.upcast(move obj) }
 pub fn ComboRow.as_action_row(obj: gobject.Owned<ComboRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ComboRow.with_action_row<R: ?Discard>(obj: gobject.Owned<ComboRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -145,10 +145,10 @@ pub fn ComboRow.as_constraint_target(obj: gobject.Owned<ComboRow>) -> gobject.Ha
 pub fn SpinRow.into_widget(move obj: gobject.Owned<SpinRow>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn SpinRow.as_widget(obj: gobject.Owned<SpinRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn SpinRow.with_widget<R: ?Discard>(obj: gobject.Owned<SpinRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn SpinRow.set_visible(obj: gobject.Owned<SpinRow>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn SpinRow.set_sensitive(obj: gobject.Owned<SpinRow>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn SpinRow.add_css_class(obj: gobject.Owned<SpinRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn SpinRow.remove_css_class(obj: gobject.Owned<SpinRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn SpinRow.set_visible(obj: gobject.Owned<SpinRow>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn SpinRow.set_sensitive(obj: gobject.Owned<SpinRow>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn SpinRow.add_css_class(obj: gobject.Owned<SpinRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn SpinRow.remove_css_class(obj: gobject.Owned<SpinRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn SpinRow.into_action_row(move obj: gobject.Owned<SpinRow>) -> gobject.Owned<ActionRow> { gobject.upcast(move obj) }
 pub fn SpinRow.as_action_row(obj: gobject.Owned<SpinRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn SpinRow.with_action_row<R: ?Discard>(obj: gobject.Owned<SpinRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -176,10 +176,10 @@ pub fn SpinRow.as_editable(obj: gobject.Owned<SpinRow>) -> gobject.Handle { gobj
 pub fn ExpanderRow.into_widget(move obj: gobject.Owned<ExpanderRow>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn ExpanderRow.as_widget(obj: gobject.Owned<ExpanderRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ExpanderRow.with_widget<R: ?Discard>(obj: gobject.Owned<ExpanderRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn ExpanderRow.set_visible(obj: gobject.Owned<ExpanderRow>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn ExpanderRow.set_sensitive(obj: gobject.Owned<ExpanderRow>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn ExpanderRow.add_css_class(obj: gobject.Owned<ExpanderRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn ExpanderRow.remove_css_class(obj: gobject.Owned<ExpanderRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ExpanderRow.set_visible(obj: gobject.Owned<ExpanderRow>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn ExpanderRow.set_sensitive(obj: gobject.Owned<ExpanderRow>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn ExpanderRow.add_css_class(obj: gobject.Owned<ExpanderRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ExpanderRow.remove_css_class(obj: gobject.Owned<ExpanderRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ExpanderRow.into_preferences_row(move obj: gobject.Owned<ExpanderRow>) -> gobject.Owned<PreferencesRow> { gobject.upcast(move obj) }
 pub fn ExpanderRow.as_preferences_row(obj: gobject.Owned<ExpanderRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ExpanderRow.with_preferences_row<R: ?Discard>(obj: gobject.Owned<ExpanderRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -201,10 +201,10 @@ pub fn ExpanderRow.as_constraint_target(obj: gobject.Owned<ExpanderRow>) -> gobj
 pub fn ButtonRow.into_widget(move obj: gobject.Owned<ButtonRow>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn ButtonRow.as_widget(obj: gobject.Owned<ButtonRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ButtonRow.with_widget<R: ?Discard>(obj: gobject.Owned<ButtonRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn ButtonRow.set_visible(obj: gobject.Owned<ButtonRow>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn ButtonRow.set_sensitive(obj: gobject.Owned<ButtonRow>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn ButtonRow.add_css_class(obj: gobject.Owned<ButtonRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn ButtonRow.remove_css_class(obj: gobject.Owned<ButtonRow>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ButtonRow.set_visible(obj: gobject.Owned<ButtonRow>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn ButtonRow.set_sensitive(obj: gobject.Owned<ButtonRow>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn ButtonRow.add_css_class(obj: gobject.Owned<ButtonRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ButtonRow.remove_css_class(obj: gobject.Owned<ButtonRow>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ButtonRow.into_preferences_row(move obj: gobject.Owned<ButtonRow>) -> gobject.Owned<PreferencesRow> { gobject.upcast(move obj) }
 pub fn ButtonRow.as_preferences_row(obj: gobject.Owned<ButtonRow>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ButtonRow.with_preferences_row<R: ?Discard>(obj: gobject.Owned<ButtonRow>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -226,10 +226,10 @@ pub fn ButtonRow.as_constraint_target(obj: gobject.Owned<ButtonRow>) -> gobject.
 pub fn NavigationSplitView.into_widget(move obj: gobject.Owned<NavigationSplitView>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn NavigationSplitView.as_widget(obj: gobject.Owned<NavigationSplitView>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn NavigationSplitView.with_widget<R: ?Discard>(obj: gobject.Owned<NavigationSplitView>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn NavigationSplitView.set_visible(obj: gobject.Owned<NavigationSplitView>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn NavigationSplitView.set_sensitive(obj: gobject.Owned<NavigationSplitView>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn NavigationSplitView.add_css_class(obj: gobject.Owned<NavigationSplitView>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn NavigationSplitView.remove_css_class(obj: gobject.Owned<NavigationSplitView>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn NavigationSplitView.set_visible(obj: gobject.Owned<NavigationSplitView>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn NavigationSplitView.set_sensitive(obj: gobject.Owned<NavigationSplitView>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn NavigationSplitView.add_css_class(obj: gobject.Owned<NavigationSplitView>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn NavigationSplitView.remove_css_class(obj: gobject.Owned<NavigationSplitView>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn NavigationSplitView.into_accessible(move obj: gobject.Owned<NavigationSplitView>) -> gobject.Owned<gtk.Accessible> { gobject.upcast(move obj) }
 pub fn NavigationSplitView.as_accessible(obj: gobject.Owned<NavigationSplitView>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn NavigationSplitView.with_accessible<R: ?Discard>(obj: gobject.Owned<NavigationSplitView>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -242,10 +242,10 @@ pub fn NavigationSplitView.as_constraint_target(obj: gobject.Owned<NavigationSpl
 pub fn NavigationView.into_widget(move obj: gobject.Owned<NavigationView>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn NavigationView.as_widget(obj: gobject.Owned<NavigationView>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn NavigationView.with_widget<R: ?Discard>(obj: gobject.Owned<NavigationView>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn NavigationView.set_visible(obj: gobject.Owned<NavigationView>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn NavigationView.set_sensitive(obj: gobject.Owned<NavigationView>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn NavigationView.add_css_class(obj: gobject.Owned<NavigationView>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn NavigationView.remove_css_class(obj: gobject.Owned<NavigationView>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn NavigationView.set_visible(obj: gobject.Owned<NavigationView>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn NavigationView.set_sensitive(obj: gobject.Owned<NavigationView>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn NavigationView.add_css_class(obj: gobject.Owned<NavigationView>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn NavigationView.remove_css_class(obj: gobject.Owned<NavigationView>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn NavigationView.into_swipeable(move obj: gobject.Owned<NavigationView>) -> gobject.Owned<Swipeable> { gobject.upcast(move obj) }
 pub fn NavigationView.as_swipeable(obj: gobject.Owned<NavigationView>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn NavigationView.with_swipeable<R: ?Discard>(obj: gobject.Owned<NavigationView>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -261,10 +261,10 @@ pub fn NavigationView.as_constraint_target(obj: gobject.Owned<NavigationView>) -
 pub fn NavigationPage.into_widget(move obj: gobject.Owned<NavigationPage>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn NavigationPage.as_widget(obj: gobject.Owned<NavigationPage>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn NavigationPage.with_widget<R: ?Discard>(obj: gobject.Owned<NavigationPage>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn NavigationPage.set_visible(obj: gobject.Owned<NavigationPage>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn NavigationPage.set_sensitive(obj: gobject.Owned<NavigationPage>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn NavigationPage.add_css_class(obj: gobject.Owned<NavigationPage>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn NavigationPage.remove_css_class(obj: gobject.Owned<NavigationPage>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn NavigationPage.set_visible(obj: gobject.Owned<NavigationPage>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn NavigationPage.set_sensitive(obj: gobject.Owned<NavigationPage>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn NavigationPage.add_css_class(obj: gobject.Owned<NavigationPage>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn NavigationPage.remove_css_class(obj: gobject.Owned<NavigationPage>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn NavigationPage.into_accessible(move obj: gobject.Owned<NavigationPage>) -> gobject.Owned<gtk.Accessible> { gobject.upcast(move obj) }
 pub fn NavigationPage.as_accessible(obj: gobject.Owned<NavigationPage>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn NavigationPage.with_accessible<R: ?Discard>(obj: gobject.Owned<NavigationPage>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -277,10 +277,10 @@ pub fn NavigationPage.as_constraint_target(obj: gobject.Owned<NavigationPage>) -
 pub fn OverlaySplitView.into_widget(move obj: gobject.Owned<OverlaySplitView>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn OverlaySplitView.as_widget(obj: gobject.Owned<OverlaySplitView>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn OverlaySplitView.with_widget<R: ?Discard>(obj: gobject.Owned<OverlaySplitView>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn OverlaySplitView.set_visible(obj: gobject.Owned<OverlaySplitView>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn OverlaySplitView.set_sensitive(obj: gobject.Owned<OverlaySplitView>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn OverlaySplitView.add_css_class(obj: gobject.Owned<OverlaySplitView>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn OverlaySplitView.remove_css_class(obj: gobject.Owned<OverlaySplitView>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn OverlaySplitView.set_visible(obj: gobject.Owned<OverlaySplitView>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn OverlaySplitView.set_sensitive(obj: gobject.Owned<OverlaySplitView>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn OverlaySplitView.add_css_class(obj: gobject.Owned<OverlaySplitView>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn OverlaySplitView.remove_css_class(obj: gobject.Owned<OverlaySplitView>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn OverlaySplitView.into_swipeable(move obj: gobject.Owned<OverlaySplitView>) -> gobject.Owned<Swipeable> { gobject.upcast(move obj) }
 pub fn OverlaySplitView.as_swipeable(obj: gobject.Owned<OverlaySplitView>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn OverlaySplitView.with_swipeable<R: ?Discard>(obj: gobject.Owned<OverlaySplitView>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -296,10 +296,10 @@ pub fn OverlaySplitView.as_constraint_target(obj: gobject.Owned<OverlaySplitView
 pub fn ViewStack.into_widget(move obj: gobject.Owned<ViewStack>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn ViewStack.as_widget(obj: gobject.Owned<ViewStack>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ViewStack.with_widget<R: ?Discard>(obj: gobject.Owned<ViewStack>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn ViewStack.set_visible(obj: gobject.Owned<ViewStack>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn ViewStack.set_sensitive(obj: gobject.Owned<ViewStack>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn ViewStack.add_css_class(obj: gobject.Owned<ViewStack>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn ViewStack.remove_css_class(obj: gobject.Owned<ViewStack>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ViewStack.set_visible(obj: gobject.Owned<ViewStack>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn ViewStack.set_sensitive(obj: gobject.Owned<ViewStack>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn ViewStack.add_css_class(obj: gobject.Owned<ViewStack>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ViewStack.remove_css_class(obj: gobject.Owned<ViewStack>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ViewStack.into_accessible(move obj: gobject.Owned<ViewStack>) -> gobject.Owned<gtk.Accessible> { gobject.upcast(move obj) }
 pub fn ViewStack.as_accessible(obj: gobject.Owned<ViewStack>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ViewStack.with_accessible<R: ?Discard>(obj: gobject.Owned<ViewStack>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -321,10 +321,10 @@ pub fn ViewStackPages.as_selection_model(obj: gobject.Owned<ViewStackPages>) -> 
 pub fn ViewSwitcher.into_widget(move obj: gobject.Owned<ViewSwitcher>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn ViewSwitcher.as_widget(obj: gobject.Owned<ViewSwitcher>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ViewSwitcher.with_widget<R: ?Discard>(obj: gobject.Owned<ViewSwitcher>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn ViewSwitcher.set_visible(obj: gobject.Owned<ViewSwitcher>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn ViewSwitcher.set_sensitive(obj: gobject.Owned<ViewSwitcher>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn ViewSwitcher.add_css_class(obj: gobject.Owned<ViewSwitcher>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn ViewSwitcher.remove_css_class(obj: gobject.Owned<ViewSwitcher>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ViewSwitcher.set_visible(obj: gobject.Owned<ViewSwitcher>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn ViewSwitcher.set_sensitive(obj: gobject.Owned<ViewSwitcher>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn ViewSwitcher.add_css_class(obj: gobject.Owned<ViewSwitcher>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ViewSwitcher.remove_css_class(obj: gobject.Owned<ViewSwitcher>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ViewSwitcher.into_accessible(move obj: gobject.Owned<ViewSwitcher>) -> gobject.Owned<gtk.Accessible> { gobject.upcast(move obj) }
 pub fn ViewSwitcher.as_accessible(obj: gobject.Owned<ViewSwitcher>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ViewSwitcher.with_accessible<R: ?Discard>(obj: gobject.Owned<ViewSwitcher>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -337,10 +337,10 @@ pub fn ViewSwitcher.as_constraint_target(obj: gobject.Owned<ViewSwitcher>) -> go
 pub fn ViewSwitcherBar.into_widget(move obj: gobject.Owned<ViewSwitcherBar>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn ViewSwitcherBar.as_widget(obj: gobject.Owned<ViewSwitcherBar>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ViewSwitcherBar.with_widget<R: ?Discard>(obj: gobject.Owned<ViewSwitcherBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn ViewSwitcherBar.set_visible(obj: gobject.Owned<ViewSwitcherBar>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn ViewSwitcherBar.set_sensitive(obj: gobject.Owned<ViewSwitcherBar>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn ViewSwitcherBar.add_css_class(obj: gobject.Owned<ViewSwitcherBar>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn ViewSwitcherBar.remove_css_class(obj: gobject.Owned<ViewSwitcherBar>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ViewSwitcherBar.set_visible(obj: gobject.Owned<ViewSwitcherBar>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn ViewSwitcherBar.set_sensitive(obj: gobject.Owned<ViewSwitcherBar>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn ViewSwitcherBar.add_css_class(obj: gobject.Owned<ViewSwitcherBar>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ViewSwitcherBar.remove_css_class(obj: gobject.Owned<ViewSwitcherBar>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ViewSwitcherBar.into_accessible(move obj: gobject.Owned<ViewSwitcherBar>) -> gobject.Owned<gtk.Accessible> { gobject.upcast(move obj) }
 pub fn ViewSwitcherBar.as_accessible(obj: gobject.Owned<ViewSwitcherBar>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ViewSwitcherBar.with_accessible<R: ?Discard>(obj: gobject.Owned<ViewSwitcherBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -353,10 +353,10 @@ pub fn ViewSwitcherBar.as_constraint_target(obj: gobject.Owned<ViewSwitcherBar>)
 pub fn ViewSwitcherSidebar.into_widget(move obj: gobject.Owned<ViewSwitcherSidebar>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn ViewSwitcherSidebar.as_widget(obj: gobject.Owned<ViewSwitcherSidebar>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ViewSwitcherSidebar.with_widget<R: ?Discard>(obj: gobject.Owned<ViewSwitcherSidebar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn ViewSwitcherSidebar.set_visible(obj: gobject.Owned<ViewSwitcherSidebar>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn ViewSwitcherSidebar.set_sensitive(obj: gobject.Owned<ViewSwitcherSidebar>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn ViewSwitcherSidebar.add_css_class(obj: gobject.Owned<ViewSwitcherSidebar>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn ViewSwitcherSidebar.remove_css_class(obj: gobject.Owned<ViewSwitcherSidebar>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ViewSwitcherSidebar.set_visible(obj: gobject.Owned<ViewSwitcherSidebar>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn ViewSwitcherSidebar.set_sensitive(obj: gobject.Owned<ViewSwitcherSidebar>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn ViewSwitcherSidebar.add_css_class(obj: gobject.Owned<ViewSwitcherSidebar>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn ViewSwitcherSidebar.remove_css_class(obj: gobject.Owned<ViewSwitcherSidebar>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ViewSwitcherSidebar.into_accessible(move obj: gobject.Owned<ViewSwitcherSidebar>) -> gobject.Owned<gtk.Accessible> { gobject.upcast(move obj) }
 pub fn ViewSwitcherSidebar.as_accessible(obj: gobject.Owned<ViewSwitcherSidebar>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn ViewSwitcherSidebar.with_accessible<R: ?Discard>(obj: gobject.Owned<ViewSwitcherSidebar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -369,10 +369,10 @@ pub fn ViewSwitcherSidebar.as_constraint_target(obj: gobject.Owned<ViewSwitcherS
 pub fn InlineViewSwitcher.into_widget(move obj: gobject.Owned<InlineViewSwitcher>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn InlineViewSwitcher.as_widget(obj: gobject.Owned<InlineViewSwitcher>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn InlineViewSwitcher.with_widget<R: ?Discard>(obj: gobject.Owned<InlineViewSwitcher>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn InlineViewSwitcher.set_visible(obj: gobject.Owned<InlineViewSwitcher>, visible: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn InlineViewSwitcher.set_sensitive(obj: gobject.Owned<InlineViewSwitcher>, sensitive: bool) needs { gtk.GtkSys } { gtk.GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn InlineViewSwitcher.add_css_class(obj: gobject.Owned<InlineViewSwitcher>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn InlineViewSwitcher.remove_css_class(obj: gobject.Owned<InlineViewSwitcher>, css_class: str) needs { gtk.GtkSys } { gtk.GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn InlineViewSwitcher.set_visible(obj: gobject.Owned<InlineViewSwitcher>, visible: bool) needs { gtk.Sys } { gtk.Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn InlineViewSwitcher.set_sensitive(obj: gobject.Owned<InlineViewSwitcher>, sensitive: bool) needs { gtk.Sys } { gtk.Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn InlineViewSwitcher.add_css_class(obj: gobject.Owned<InlineViewSwitcher>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn InlineViewSwitcher.remove_css_class(obj: gobject.Owned<InlineViewSwitcher>, css_class: str) needs { gtk.Sys } { gtk.Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn InlineViewSwitcher.into_accessible(move obj: gobject.Owned<InlineViewSwitcher>) -> gobject.Owned<gtk.Accessible> { gobject.upcast(move obj) }
 pub fn InlineViewSwitcher.as_accessible(obj: gobject.Owned<InlineViewSwitcher>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn InlineViewSwitcher.with_accessible<R: ?Discard>(obj: gobject.Owned<InlineViewSwitcher>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }

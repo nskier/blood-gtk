@@ -122,6 +122,6 @@ pub fn CanvasDraw.arc(mut d: CanvasDraw, cx: f32, cy: f32, radius: f32, start_ra
 }
 
 /// Direct constructor returning a leak-checked `gobject.Owned<Canvas>`.
-pub fn canvas_new(width: i32, height: i32) -> gobject.Owned<Canvas> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<Canvas>(GtkSys.canvas_new(width, height), "GtkDrawingArea")?
+pub fn canvas_new(width: i32, height: i32) -> gobject.Owned<Canvas> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<Canvas>(Sys.canvas_new(width, height), "GtkDrawingArea")?
 }

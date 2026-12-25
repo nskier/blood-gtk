@@ -1,7 +1,7 @@
 /// Deterministic Blood 0.0.23 code generator for GTK4 and Libadwaita GIR metadata.
 /// Emits pure, zero-`std.Unsafe` enums, bitfields, C records, interface/class hierarchy
 /// upcasts (`<implements>` + ancestor chains), typed signal/property constants & void
-/// signal connectors, and direct C-symbol constructor/method bindings (`GtkGirSys`/`AdwGirSys`).
+/// signal connectors, and direct C-symbol constructor/method bindings (`GirSys`/`GirSys`).
 namespace blood_gir
 
 /// Summary statistics from generating one `.blood` file.
@@ -1217,7 +1217,7 @@ pub fn generate_gtk_hierarchy_sharded(
         let weight: u64 = 0u64
 
         if is_widget {
-            emit_widget_helpers(mut blk, bname, "Widget", "GtkSys")
+            emit_widget_helpers(mut blk, bname, "Widget", "Sys")
             let _ = emitted_suffixes.insert("widget")
             stats.upcasts_emitted = stats.upcasts_emitted + 1u64
             weight = weight + 7u64
@@ -1516,7 +1516,7 @@ pub fn generate_adw_hierarchy_sharded(
         let weight: u64 = 0u64
 
         if is_widget {
-            emit_widget_helpers(mut blk, bname, "gtk.Widget", "gtk.GtkSys")
+            emit_widget_helpers(mut blk, bname, "gtk.Widget", "gtk.Sys")
             let _ = emitted_suffixes.insert("widget")
             stats.upcasts_emitted = stats.upcasts_emitted + 1u64
             weight = weight + 7u64
@@ -1721,7 +1721,7 @@ priv fn emit_signals_and_props_for_type(
                 out.push_str(blood_type)
                 out.push_str(".")
                 out.push_str(conn_name)
-                out.push_str("(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), \"")
+                out.push_str("(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys } { gobject.Sys.connect_void(obj.raw(), \"")
                 out.push_str(lit)
                 out.push_str("\", slot) }\n")
                 stats.void_signal_connectors = stats.void_signal_connectors + 1u64
@@ -2253,7 +2253,7 @@ priv fn emit_method_wrapper(mut out: std.bytes.Bytes, em: EmittedCallable, servi
     out.push_str(" needs { ")
     out.push_str(service_name)
     if needs_gobj {
-        out.push_str(", gobject.GObjectSys")
+        out.push_str(", gobject.Sys")
     }
     out.push_str(" }")
     if em.is_constructor {
@@ -2407,8 +2407,8 @@ priv fn emit_method_wrapper(mut out: std.bytes.Bytes, em: EmittedCallable, servi
     }
 }
 
-/// Generate sharded `gtk_generated_methods*.blood` (`GtkGirSys`) or
-/// `adw_generated_methods*.blood` (`AdwGirSys`) for parallel compiler staging.
+/// Generate sharded `gtk_generated_methods*.blood` (`GirSys`) or
+/// `adw_generated_methods*.blood` (`GirSys`) for parallel compiler staging.
 /// `wrapper_shards == 0` emits extern service + helpers + all wrappers in a single file;
 /// `wrapper_shards > 0` keeps extern service + helpers in the base file and distributes
 /// wrappers evenly across `_01`..`_NN` shard files.
@@ -2940,12 +2940,12 @@ pub fn generate_methods_sharded(
         out.push_str("    match raw { .Some(cs) => try { .Some(cs.to_str()?) } catch { std.Malformed { at } => { let _ = at; .None } }, .None => .None }\n}\n")
     }
     if uses_from_cstr_owned {
-        out.push_str("priv fn gir_from_cstr_owned(raw: Option<std.ffi.CStr>) -> Option<str> needs { gobject.GObjectSys } {\n")
+        out.push_str("priv fn gir_from_cstr_owned(raw: Option<std.ffi.CStr>) -> Option<str> needs { gobject.Sys } {\n")
         out.push_str("    match raw {\n")
         out.push_str("        .Some(cs) => {\n")
         out.push_str("            let ptr = cs.as_ptr()\n")
         out.push_str("            let res: Option<str> = try { .Some(cs.to_str()?) } catch { std.Malformed { at } => { let _ = at; .None } }\n")
-        out.push_str("            gobject.GObjectSys.free_ptr(ptr)\n")
+        out.push_str("            gobject.Sys.free_ptr(ptr)\n")
         out.push_str("            res\n")
         out.push_str("        }\n")
         out.push_str("        .None => .None\n")
@@ -2997,7 +2997,7 @@ pub fn generate_methods_sharded(
     ShardedGenOutput { shards, stats }
 }
 
-/// Generate `gtk_generated_methods.blood` (`GtkGirSys`) or `adw_generated_methods.blood` (`AdwGirSys`)
+/// Generate `gtk_generated_methods.blood` (`GirSys`) or `adw_generated_methods.blood` (`GirSys`)
 /// as a single file with direct C-symbol FFI bindings and safe typed Blood wrappers.
 pub fn generate_methods(
     ns: GirNamespace,

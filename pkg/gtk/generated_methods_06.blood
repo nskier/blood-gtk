@@ -2,166 +2,166 @@
 /// Source namespace: Gtk 4.0 (libgtk-4.so.1)
 namespace gtk
 
-pub fn GraphicsOffload.get_enabled(obj: gobject.Handle) -> Option<GraphicsOffloadEnabled> needs { GtkGirSys } { GraphicsOffloadEnabled.from_raw(GtkGirSys.gtk_graphics_offload_get_enabled(obj.raw())) }
-pub fn GraphicsOffload.set_black_background(obj: gobject.Handle, value: bool) needs { GtkGirSys } { GtkGirSys.gtk_graphics_offload_set_black_background(obj.raw(), if value { 1i32 } else { 0i32 }) }
-pub fn GraphicsOffload.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_graphics_offload_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn GraphicsOffload.set_enabled(obj: gobject.Handle, enabled: GraphicsOffloadEnabled) needs { GtkGirSys } { GtkGirSys.gtk_graphics_offload_set_enabled(obj.raw(), enabled.raw()) }
-pub fn Calendar.new() -> gobject.Owned<Calendar> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Calendar>(GtkGirSys.gtk_calendar_new(), "GtkCalendar")? }
-pub fn Calendar.clear_marks(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_calendar_clear_marks(obj.raw()) }
-pub fn Calendar.get_day(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_calendar_get_day(obj.raw()) }
-pub fn Calendar.get_day_is_marked(obj: gobject.Handle, day: u32) -> bool needs { GtkGirSys } { GtkGirSys.gtk_calendar_get_day_is_marked(obj.raw(), day) != 0i32 }
-pub fn Calendar.get_month(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_calendar_get_month(obj.raw()) }
-pub fn Calendar.get_show_day_names(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_calendar_get_show_day_names(obj.raw()) != 0i32 }
-pub fn Calendar.get_show_heading(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_calendar_get_show_heading(obj.raw()) != 0i32 }
-pub fn Calendar.get_show_week_numbers(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_calendar_get_show_week_numbers(obj.raw()) != 0i32 }
-pub fn Calendar.get_year(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_calendar_get_year(obj.raw()) }
-pub fn Calendar.mark_day(obj: gobject.Handle, day: u32) needs { GtkGirSys } { GtkGirSys.gtk_calendar_mark_day(obj.raw(), day) }
-pub fn Calendar.set_day(obj: gobject.Handle, day: i32) needs { GtkGirSys } { GtkGirSys.gtk_calendar_set_day(obj.raw(), day) }
-pub fn Calendar.set_month(obj: gobject.Handle, month: i32) needs { GtkGirSys } { GtkGirSys.gtk_calendar_set_month(obj.raw(), month) }
-pub fn Calendar.set_show_day_names(obj: gobject.Handle, value: bool) needs { GtkGirSys } { GtkGirSys.gtk_calendar_set_show_day_names(obj.raw(), if value { 1i32 } else { 0i32 }) }
-pub fn Calendar.set_show_heading(obj: gobject.Handle, value: bool) needs { GtkGirSys } { GtkGirSys.gtk_calendar_set_show_heading(obj.raw(), if value { 1i32 } else { 0i32 }) }
-pub fn Calendar.set_show_week_numbers(obj: gobject.Handle, value: bool) needs { GtkGirSys } { GtkGirSys.gtk_calendar_set_show_week_numbers(obj.raw(), if value { 1i32 } else { 0i32 }) }
-pub fn Calendar.set_year(obj: gobject.Handle, year: i32) needs { GtkGirSys } { GtkGirSys.gtk_calendar_set_year(obj.raw(), year) }
-pub fn Calendar.unmark_day(obj: gobject.Handle, day: u32) needs { GtkGirSys } { GtkGirSys.gtk_calendar_unmark_day(obj.raw(), day) }
-pub fn Button.new() -> gobject.Owned<Button> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Button>(GtkGirSys.gtk_button_new(), "GtkButton")? }
-pub fn Button.new_from_icon_name(icon_name: str) -> gobject.Owned<Button> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_button_new_from_icon_name(gir_to_cstr(icon_name)) }
+pub fn GraphicsOffload.get_enabled(obj: gobject.Handle) -> Option<GraphicsOffloadEnabled> needs { GirSys } { GraphicsOffloadEnabled.from_raw(GirSys.gtk_graphics_offload_get_enabled(obj.raw())) }
+pub fn GraphicsOffload.set_black_background(obj: gobject.Handle, value: bool) needs { GirSys } { GirSys.gtk_graphics_offload_set_black_background(obj.raw(), if value { 1i32 } else { 0i32 }) }
+pub fn GraphicsOffload.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_graphics_offload_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn GraphicsOffload.set_enabled(obj: gobject.Handle, enabled: GraphicsOffloadEnabled) needs { GirSys } { GirSys.gtk_graphics_offload_set_enabled(obj.raw(), enabled.raw()) }
+pub fn Calendar.new() -> gobject.Owned<Calendar> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Calendar>(GirSys.gtk_calendar_new(), "GtkCalendar")? }
+pub fn Calendar.clear_marks(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_calendar_clear_marks(obj.raw()) }
+pub fn Calendar.get_day(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_calendar_get_day(obj.raw()) }
+pub fn Calendar.get_day_is_marked(obj: gobject.Handle, day: u32) -> bool needs { GirSys } { GirSys.gtk_calendar_get_day_is_marked(obj.raw(), day) != 0i32 }
+pub fn Calendar.get_month(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_calendar_get_month(obj.raw()) }
+pub fn Calendar.get_show_day_names(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_calendar_get_show_day_names(obj.raw()) != 0i32 }
+pub fn Calendar.get_show_heading(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_calendar_get_show_heading(obj.raw()) != 0i32 }
+pub fn Calendar.get_show_week_numbers(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_calendar_get_show_week_numbers(obj.raw()) != 0i32 }
+pub fn Calendar.get_year(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_calendar_get_year(obj.raw()) }
+pub fn Calendar.mark_day(obj: gobject.Handle, day: u32) needs { GirSys } { GirSys.gtk_calendar_mark_day(obj.raw(), day) }
+pub fn Calendar.set_day(obj: gobject.Handle, day: i32) needs { GirSys } { GirSys.gtk_calendar_set_day(obj.raw(), day) }
+pub fn Calendar.set_month(obj: gobject.Handle, month: i32) needs { GirSys } { GirSys.gtk_calendar_set_month(obj.raw(), month) }
+pub fn Calendar.set_show_day_names(obj: gobject.Handle, value: bool) needs { GirSys } { GirSys.gtk_calendar_set_show_day_names(obj.raw(), if value { 1i32 } else { 0i32 }) }
+pub fn Calendar.set_show_heading(obj: gobject.Handle, value: bool) needs { GirSys } { GirSys.gtk_calendar_set_show_heading(obj.raw(), if value { 1i32 } else { 0i32 }) }
+pub fn Calendar.set_show_week_numbers(obj: gobject.Handle, value: bool) needs { GirSys } { GirSys.gtk_calendar_set_show_week_numbers(obj.raw(), if value { 1i32 } else { 0i32 }) }
+pub fn Calendar.set_year(obj: gobject.Handle, year: i32) needs { GirSys } { GirSys.gtk_calendar_set_year(obj.raw(), year) }
+pub fn Calendar.unmark_day(obj: gobject.Handle, day: u32) needs { GirSys } { GirSys.gtk_calendar_unmark_day(obj.raw(), day) }
+pub fn Button.new() -> gobject.Owned<Button> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Button>(GirSys.gtk_button_new(), "GtkButton")? }
+pub fn Button.new_from_icon_name(icon_name: str) -> gobject.Owned<Button> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_button_new_from_icon_name(gir_to_cstr(icon_name)) }
     gobject.adopt_floating<Button>(raw, "GtkButton")?
 }
-pub fn Button.new_with_label(label: str) -> gobject.Owned<Button> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_button_new_with_label(gir_to_cstr(label)) }
+pub fn Button.new_with_label(label: str) -> gobject.Owned<Button> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_button_new_with_label(gir_to_cstr(label)) }
     gobject.adopt_floating<Button>(raw, "GtkButton")?
 }
-pub fn Button.new_with_mnemonic(label: str) -> gobject.Owned<Button> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_button_new_with_mnemonic(gir_to_cstr(label)) }
+pub fn Button.new_with_mnemonic(label: str) -> gobject.Owned<Button> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_button_new_with_mnemonic(gir_to_cstr(label)) }
     gobject.adopt_floating<Button>(raw, "GtkButton")?
 }
-pub fn Button.get_can_shrink(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_button_get_can_shrink(obj.raw()) != 0i32 }
-pub fn Button.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_button_get_child(obj.raw())) }
-pub fn Button.get_has_frame(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_button_get_has_frame(obj.raw()) != 0i32 }
-pub fn Button.get_icon_name(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_button_get_icon_name(obj.raw())) }
-pub fn Button.get_label(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_button_get_label(obj.raw())) }
-pub fn Button.get_use_underline(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_button_get_use_underline(obj.raw()) != 0i32 }
-pub fn Button.set_can_shrink(obj: gobject.Handle, can_shrink: bool) needs { GtkGirSys } { GtkGirSys.gtk_button_set_can_shrink(obj.raw(), if can_shrink { 1i32 } else { 0i32 }) }
-pub fn Button.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_button_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn Button.set_has_frame(obj: gobject.Handle, has_frame: bool) needs { GtkGirSys } { GtkGirSys.gtk_button_set_has_frame(obj.raw(), if has_frame { 1i32 } else { 0i32 }) }
-pub fn Button.set_icon_name(obj: gobject.Handle, icon_name: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_button_set_icon_name(obj.raw(), gir_to_cstr(icon_name)) } }
-pub fn Button.set_label(obj: gobject.Handle, label: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_button_set_label(obj.raw(), gir_to_cstr(label)) } }
-pub fn Button.set_use_underline(obj: gobject.Handle, use_underline: bool) needs { GtkGirSys } { GtkGirSys.gtk_button_set_use_underline(obj.raw(), if use_underline { 1i32 } else { 0i32 }) }
-pub fn ToggleButton.new() -> gobject.Owned<ToggleButton> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<ToggleButton>(GtkGirSys.gtk_toggle_button_new(), "GtkToggleButton")? }
-pub fn ToggleButton.new_with_label(label: str) -> gobject.Owned<ToggleButton> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_toggle_button_new_with_label(gir_to_cstr(label)) }
+pub fn Button.get_can_shrink(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_button_get_can_shrink(obj.raw()) != 0i32 }
+pub fn Button.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_button_get_child(obj.raw())) }
+pub fn Button.get_has_frame(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_button_get_has_frame(obj.raw()) != 0i32 }
+pub fn Button.get_icon_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_button_get_icon_name(obj.raw())) }
+pub fn Button.get_label(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_button_get_label(obj.raw())) }
+pub fn Button.get_use_underline(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_button_get_use_underline(obj.raw()) != 0i32 }
+pub fn Button.set_can_shrink(obj: gobject.Handle, can_shrink: bool) needs { GirSys } { GirSys.gtk_button_set_can_shrink(obj.raw(), if can_shrink { 1i32 } else { 0i32 }) }
+pub fn Button.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_button_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn Button.set_has_frame(obj: gobject.Handle, has_frame: bool) needs { GirSys } { GirSys.gtk_button_set_has_frame(obj.raw(), if has_frame { 1i32 } else { 0i32 }) }
+pub fn Button.set_icon_name(obj: gobject.Handle, icon_name: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_button_set_icon_name(obj.raw(), gir_to_cstr(icon_name)) } }
+pub fn Button.set_label(obj: gobject.Handle, label: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_button_set_label(obj.raw(), gir_to_cstr(label)) } }
+pub fn Button.set_use_underline(obj: gobject.Handle, use_underline: bool) needs { GirSys } { GirSys.gtk_button_set_use_underline(obj.raw(), if use_underline { 1i32 } else { 0i32 }) }
+pub fn ToggleButton.new() -> gobject.Owned<ToggleButton> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<ToggleButton>(GirSys.gtk_toggle_button_new(), "GtkToggleButton")? }
+pub fn ToggleButton.new_with_label(label: str) -> gobject.Owned<ToggleButton> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_toggle_button_new_with_label(gir_to_cstr(label)) }
     gobject.adopt_floating<ToggleButton>(raw, "GtkToggleButton")?
 }
-pub fn ToggleButton.new_with_mnemonic(label: str) -> gobject.Owned<ToggleButton> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_toggle_button_new_with_mnemonic(gir_to_cstr(label)) }
+pub fn ToggleButton.new_with_mnemonic(label: str) -> gobject.Owned<ToggleButton> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_toggle_button_new_with_mnemonic(gir_to_cstr(label)) }
     gobject.adopt_floating<ToggleButton>(raw, "GtkToggleButton")?
 }
-pub fn ToggleButton.get_active(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_toggle_button_get_active(obj.raw()) != 0i32 }
-pub fn ToggleButton.set_active(obj: gobject.Handle, is_active: bool) needs { GtkGirSys } { GtkGirSys.gtk_toggle_button_set_active(obj.raw(), if is_active { 1i32 } else { 0i32 }) }
-pub fn ToggleButton.set_group(obj: gobject.Handle, group: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_toggle_button_set_group(obj.raw(), gir_opt_handle_raw(group)) }
-pub fn CheckButton.new() -> gobject.Owned<CheckButton> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<CheckButton>(GtkGirSys.gtk_check_button_new(), "GtkCheckButton")? }
-pub fn CheckButton.new_with_label(label: Option<str>) -> gobject.Owned<CheckButton> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_check_button_new_with_label(gir_to_opt_cstr(label)) }
+pub fn ToggleButton.get_active(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_toggle_button_get_active(obj.raw()) != 0i32 }
+pub fn ToggleButton.set_active(obj: gobject.Handle, is_active: bool) needs { GirSys } { GirSys.gtk_toggle_button_set_active(obj.raw(), if is_active { 1i32 } else { 0i32 }) }
+pub fn ToggleButton.set_group(obj: gobject.Handle, group: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_toggle_button_set_group(obj.raw(), gir_opt_handle_raw(group)) }
+pub fn CheckButton.new() -> gobject.Owned<CheckButton> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<CheckButton>(GirSys.gtk_check_button_new(), "GtkCheckButton")? }
+pub fn CheckButton.new_with_label(label: Option<str>) -> gobject.Owned<CheckButton> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_check_button_new_with_label(gir_to_opt_cstr(label)) }
     gobject.adopt_floating<CheckButton>(raw, "GtkCheckButton")?
 }
-pub fn CheckButton.new_with_mnemonic(label: Option<str>) -> gobject.Owned<CheckButton> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_check_button_new_with_mnemonic(gir_to_opt_cstr(label)) }
+pub fn CheckButton.new_with_mnemonic(label: Option<str>) -> gobject.Owned<CheckButton> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_check_button_new_with_mnemonic(gir_to_opt_cstr(label)) }
     gobject.adopt_floating<CheckButton>(raw, "GtkCheckButton")?
 }
-pub fn CheckButton.get_active(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_check_button_get_active(obj.raw()) != 0i32 }
-pub fn CheckButton.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_check_button_get_child(obj.raw())) }
-pub fn CheckButton.get_inconsistent(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_check_button_get_inconsistent(obj.raw()) != 0i32 }
-pub fn CheckButton.get_label(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_check_button_get_label(obj.raw())) }
-pub fn CheckButton.get_use_underline(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_check_button_get_use_underline(obj.raw()) != 0i32 }
-pub fn CheckButton.set_active(obj: gobject.Handle, setting: bool) needs { GtkGirSys } { GtkGirSys.gtk_check_button_set_active(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn CheckButton.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_check_button_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn CheckButton.set_group(obj: gobject.Handle, group: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_check_button_set_group(obj.raw(), gir_opt_handle_raw(group)) }
-pub fn CheckButton.set_inconsistent(obj: gobject.Handle, inconsistent: bool) needs { GtkGirSys } { GtkGirSys.gtk_check_button_set_inconsistent(obj.raw(), if inconsistent { 1i32 } else { 0i32 }) }
-pub fn CheckButton.set_label(obj: gobject.Handle, label: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_check_button_set_label(obj.raw(), gir_to_opt_cstr(label)) } }
-pub fn CheckButton.set_use_underline(obj: gobject.Handle, setting: bool) needs { GtkGirSys } { GtkGirSys.gtk_check_button_set_use_underline(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn LinkButton.new(uri: str) -> gobject.Owned<LinkButton> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_link_button_new(gir_to_cstr(uri)) }
+pub fn CheckButton.get_active(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_check_button_get_active(obj.raw()) != 0i32 }
+pub fn CheckButton.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_check_button_get_child(obj.raw())) }
+pub fn CheckButton.get_inconsistent(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_check_button_get_inconsistent(obj.raw()) != 0i32 }
+pub fn CheckButton.get_label(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_check_button_get_label(obj.raw())) }
+pub fn CheckButton.get_use_underline(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_check_button_get_use_underline(obj.raw()) != 0i32 }
+pub fn CheckButton.set_active(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.gtk_check_button_set_active(obj.raw(), if setting { 1i32 } else { 0i32 }) }
+pub fn CheckButton.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_check_button_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn CheckButton.set_group(obj: gobject.Handle, group: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_check_button_set_group(obj.raw(), gir_opt_handle_raw(group)) }
+pub fn CheckButton.set_inconsistent(obj: gobject.Handle, inconsistent: bool) needs { GirSys } { GirSys.gtk_check_button_set_inconsistent(obj.raw(), if inconsistent { 1i32 } else { 0i32 }) }
+pub fn CheckButton.set_label(obj: gobject.Handle, label: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_check_button_set_label(obj.raw(), gir_to_opt_cstr(label)) } }
+pub fn CheckButton.set_use_underline(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.gtk_check_button_set_use_underline(obj.raw(), if setting { 1i32 } else { 0i32 }) }
+pub fn LinkButton.new(uri: str) -> gobject.Owned<LinkButton> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_link_button_new(gir_to_cstr(uri)) }
     gobject.adopt_floating<LinkButton>(raw, "GtkLinkButton")?
 }
-pub fn LinkButton.new_with_label(uri: str, label: Option<str>) -> gobject.Owned<LinkButton> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_link_button_new_with_label(gir_to_cstr(uri), gir_to_opt_cstr(label)) }
+pub fn LinkButton.new_with_label(uri: str, label: Option<str>) -> gobject.Owned<LinkButton> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_link_button_new_with_label(gir_to_cstr(uri), gir_to_opt_cstr(label)) }
     gobject.adopt_floating<LinkButton>(raw, "GtkLinkButton")?
 }
-pub fn LinkButton.get_uri(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_link_button_get_uri(obj.raw())) }
-pub fn LinkButton.get_visited(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_link_button_get_visited(obj.raw()) != 0i32 }
-pub fn LinkButton.set_uri(obj: gobject.Handle, uri: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_link_button_set_uri(obj.raw(), gir_to_cstr(uri)) } }
-pub fn LinkButton.set_visited(obj: gobject.Handle, visited: bool) needs { GtkGirSys } { GtkGirSys.gtk_link_button_set_visited(obj.raw(), if visited { 1i32 } else { 0i32 }) }
-pub fn MenuButton.new() -> gobject.Owned<MenuButton> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<MenuButton>(GtkGirSys.gtk_menu_button_new(), "GtkMenuButton")? }
-pub fn MenuButton.get_active(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_menu_button_get_active(obj.raw()) != 0i32 }
-pub fn MenuButton.get_always_show_arrow(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_menu_button_get_always_show_arrow(obj.raw()) != 0i32 }
-pub fn MenuButton.get_can_shrink(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_menu_button_get_can_shrink(obj.raw()) != 0i32 }
-pub fn MenuButton.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_menu_button_get_child(obj.raw())) }
-pub fn MenuButton.get_direction(obj: gobject.Handle) -> Option<ArrowType> needs { GtkGirSys } { ArrowType.from_raw(GtkGirSys.gtk_menu_button_get_direction(obj.raw())) }
-pub fn MenuButton.get_has_frame(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_menu_button_get_has_frame(obj.raw()) != 0i32 }
-pub fn MenuButton.get_icon_name(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_menu_button_get_icon_name(obj.raw())) }
-pub fn MenuButton.get_label(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_menu_button_get_label(obj.raw())) }
-pub fn MenuButton.get_menu_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_menu_button_get_menu_model(obj.raw())) }
-pub fn MenuButton.get_popover(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_menu_button_get_popover(obj.raw())) }
-pub fn MenuButton.get_primary(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_menu_button_get_primary(obj.raw()) != 0i32 }
-pub fn MenuButton.get_use_underline(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_menu_button_get_use_underline(obj.raw()) != 0i32 }
-pub fn MenuButton.popdown(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_popdown(obj.raw()) }
-pub fn MenuButton.popup(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_popup(obj.raw()) }
-pub fn MenuButton.set_active(obj: gobject.Handle, active: bool) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_active(obj.raw(), if active { 1i32 } else { 0i32 }) }
-pub fn MenuButton.set_always_show_arrow(obj: gobject.Handle, always_show_arrow: bool) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_always_show_arrow(obj.raw(), if always_show_arrow { 1i32 } else { 0i32 }) }
-pub fn MenuButton.set_can_shrink(obj: gobject.Handle, can_shrink: bool) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_can_shrink(obj.raw(), if can_shrink { 1i32 } else { 0i32 }) }
-pub fn MenuButton.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn MenuButton.set_direction(obj: gobject.Handle, direction: ArrowType) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_direction(obj.raw(), direction.raw()) }
-pub fn MenuButton.set_has_frame(obj: gobject.Handle, has_frame: bool) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_has_frame(obj.raw(), if has_frame { 1i32 } else { 0i32 }) }
-pub fn MenuButton.set_icon_name(obj: gobject.Handle, icon_name: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_menu_button_set_icon_name(obj.raw(), gir_to_cstr(icon_name)) } }
-pub fn MenuButton.set_label(obj: gobject.Handle, label: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_menu_button_set_label(obj.raw(), gir_to_cstr(label)) } }
-pub fn MenuButton.set_menu_model(obj: gobject.Handle, menu_model: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_menu_model(obj.raw(), gir_opt_handle_raw(menu_model)) }
-pub fn MenuButton.set_popover(obj: gobject.Handle, popover: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_popover(obj.raw(), gir_opt_handle_raw(popover)) }
-pub fn MenuButton.set_primary(obj: gobject.Handle, primary: bool) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_primary(obj.raw(), if primary { 1i32 } else { 0i32 }) }
-pub fn MenuButton.set_use_underline(obj: gobject.Handle, use_underline: bool) needs { GtkGirSys } { GtkGirSys.gtk_menu_button_set_use_underline(obj.raw(), if use_underline { 1i32 } else { 0i32 }) }
-pub fn Switch.new() -> gobject.Owned<Switch> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Switch>(GtkGirSys.gtk_switch_new(), "GtkSwitch")? }
-pub fn Switch.get_active(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_switch_get_active(obj.raw()) != 0i32 }
-pub fn Switch.get_state(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_switch_get_state(obj.raw()) != 0i32 }
-pub fn Switch.set_active(obj: gobject.Handle, is_active: bool) needs { GtkGirSys } { GtkGirSys.gtk_switch_set_active(obj.raw(), if is_active { 1i32 } else { 0i32 }) }
-pub fn Switch.set_state(obj: gobject.Handle, state: bool) needs { GtkGirSys } { GtkGirSys.gtk_switch_set_state(obj.raw(), if state { 1i32 } else { 0i32 }) }
-pub fn ScaleButton.get_active(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_scale_button_get_active(obj.raw()) != 0i32 }
-pub fn ScaleButton.get_adjustment(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_scale_button_get_adjustment(obj.raw())) }
-pub fn ScaleButton.get_has_frame(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_scale_button_get_has_frame(obj.raw()) != 0i32 }
-pub fn ScaleButton.get_minus_button(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_scale_button_get_minus_button(obj.raw())) }
-pub fn ScaleButton.get_plus_button(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_scale_button_get_plus_button(obj.raw())) }
-pub fn ScaleButton.get_popup(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_scale_button_get_popup(obj.raw())) }
-pub fn ScaleButton.get_value(obj: gobject.Handle) -> f64 needs { GtkGirSys } { GtkGirSys.gtk_scale_button_get_value(obj.raw()) }
-pub fn ScaleButton.set_adjustment(obj: gobject.Handle, adjustment: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_scale_button_set_adjustment(obj.raw(), adjustment.raw()) }
-pub fn ScaleButton.set_has_frame(obj: gobject.Handle, has_frame: bool) needs { GtkGirSys } { GtkGirSys.gtk_scale_button_set_has_frame(obj.raw(), if has_frame { 1i32 } else { 0i32 }) }
-pub fn ScaleButton.set_value(obj: gobject.Handle, value: f64) needs { GtkGirSys } { GtkGirSys.gtk_scale_button_set_value(obj.raw(), value) }
-pub fn ColorDialogButton.get_dialog(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_color_dialog_button_get_dialog(obj.raw())) }
-pub fn ColorDialogButton.set_dialog(obj: gobject.Handle, dialog: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_color_dialog_button_set_dialog(obj.raw(), dialog.raw()) }
-pub fn FontDialogButton.get_dialog(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_font_dialog_button_get_dialog(obj.raw())) }
-pub fn FontDialogButton.get_font_features(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_font_dialog_button_get_font_features(obj.raw())) }
-pub fn FontDialogButton.get_level(obj: gobject.Handle) -> Option<FontLevel> needs { GtkGirSys } { FontLevel.from_raw(GtkGirSys.gtk_font_dialog_button_get_level(obj.raw())) }
-pub fn FontDialogButton.get_use_font(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_font_dialog_button_get_use_font(obj.raw()) != 0i32 }
-pub fn FontDialogButton.get_use_size(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_font_dialog_button_get_use_size(obj.raw()) != 0i32 }
-pub fn FontDialogButton.set_dialog(obj: gobject.Handle, dialog: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_font_dialog_button_set_dialog(obj.raw(), dialog.raw()) }
-pub fn FontDialogButton.set_font_features(obj: gobject.Handle, font_features: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_font_dialog_button_set_font_features(obj.raw(), gir_to_opt_cstr(font_features)) } }
-pub fn FontDialogButton.set_level(obj: gobject.Handle, level: FontLevel) needs { GtkGirSys } { GtkGirSys.gtk_font_dialog_button_set_level(obj.raw(), level.raw()) }
-pub fn FontDialogButton.set_use_font(obj: gobject.Handle, use_font: bool) needs { GtkGirSys } { GtkGirSys.gtk_font_dialog_button_set_use_font(obj.raw(), if use_font { 1i32 } else { 0i32 }) }
-pub fn FontDialogButton.set_use_size(obj: gobject.Handle, use_size: bool) needs { GtkGirSys } { GtkGirSys.gtk_font_dialog_button_set_use_size(obj.raw(), if use_size { 1i32 } else { 0i32 }) }
-pub fn Entry.new() -> gobject.Owned<Entry> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Entry>(GtkGirSys.gtk_entry_new(), "GtkEntry")? }
-pub fn Entry.new_with_buffer(buffer: gobject.Handle) -> gobject.Owned<Entry> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Entry>(GtkGirSys.gtk_entry_new_with_buffer(buffer.raw()), "GtkEntry")? }
-pub fn Entry.get_activates_default(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_entry_get_activates_default(obj.raw()) != 0i32 }
-pub fn Entry.get_alignment(obj: gobject.Handle) -> f32 needs { GtkGirSys } { GtkGirSys.gtk_entry_get_alignment(obj.raw()) }
-pub fn Entry.get_buffer(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_entry_get_buffer(obj.raw())) }
-pub fn Entry.get_current_icon_drag_source(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_entry_get_current_icon_drag_source(obj.raw()) }
-pub fn Entry.get_extra_menu(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_entry_get_extra_menu(obj.raw())) }
-pub fn Entry.get_has_frame(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_entry_get_has_frame(obj.raw()) != 0i32 }
-pub fn Entry.get_icon_activatable(obj: gobject.Handle, icon_pos: EntryIconPosition) -> bool needs { GtkGirSys } { GtkGirSys.gtk_entry_get_icon_activatable(obj.raw(), icon_pos.raw()) != 0i32 }
-pub fn Entry.get_icon_at_pos(obj: gobject.Handle, x: i32, y: i32) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_entry_get_icon_at_pos(obj.raw(), x, y) }
-pub fn Entry.get_icon_gicon(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_entry_get_icon_gicon(obj.raw(), icon_pos.raw())) }
-pub fn Entry.get_icon_name(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_entry_get_icon_name(obj.raw(), icon_pos.raw())) }
-pub fn Entry.get_icon_paintable(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_entry_get_icon_paintable(obj.raw(), icon_pos.raw())) }
-pub fn Entry.get_icon_sensitive(obj: gobject.Handle, icon_pos: EntryIconPosition) -> bool needs { GtkGirSys } { GtkGirSys.gtk_entry_get_icon_sensitive(obj.raw(), icon_pos.raw()) != 0i32 }
-pub fn Entry.get_icon_storage_type(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<ImageType> needs { GtkGirSys } { ImageType.from_raw(GtkGirSys.gtk_entry_get_icon_storage_type(obj.raw(), icon_pos.raw())) }
-pub fn Entry.get_icon_tooltip_markup(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<str> needs { GtkGirSys, gobject.GObjectSys } { gir_from_cstr_owned(GtkGirSys.gtk_entry_get_icon_tooltip_markup(obj.raw(), icon_pos.raw())) }
-pub fn Entry.get_icon_tooltip_text(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<str> needs { GtkGirSys, gobject.GObjectSys } { gir_from_cstr_owned(GtkGirSys.gtk_entry_get_icon_tooltip_text(obj.raw(), icon_pos.raw())) }
-pub fn Entry.get_input_hints(obj: gobject.Handle) -> InputHints needs { GtkGirSys } { InputHints.from_raw(GtkGirSys.gtk_entry_get_input_hints(obj.raw())) }
-pub fn Entry.get_input_purpose(obj: gobject.Handle) -> Option<InputPurpose> needs { GtkGirSys } { InputPurpose.from_raw(GtkGirSys.gtk_entry_get_input_purpose(obj.raw())) }
+pub fn LinkButton.get_uri(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_link_button_get_uri(obj.raw())) }
+pub fn LinkButton.get_visited(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_link_button_get_visited(obj.raw()) != 0i32 }
+pub fn LinkButton.set_uri(obj: gobject.Handle, uri: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_link_button_set_uri(obj.raw(), gir_to_cstr(uri)) } }
+pub fn LinkButton.set_visited(obj: gobject.Handle, visited: bool) needs { GirSys } { GirSys.gtk_link_button_set_visited(obj.raw(), if visited { 1i32 } else { 0i32 }) }
+pub fn MenuButton.new() -> gobject.Owned<MenuButton> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<MenuButton>(GirSys.gtk_menu_button_new(), "GtkMenuButton")? }
+pub fn MenuButton.get_active(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_menu_button_get_active(obj.raw()) != 0i32 }
+pub fn MenuButton.get_always_show_arrow(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_menu_button_get_always_show_arrow(obj.raw()) != 0i32 }
+pub fn MenuButton.get_can_shrink(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_menu_button_get_can_shrink(obj.raw()) != 0i32 }
+pub fn MenuButton.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_menu_button_get_child(obj.raw())) }
+pub fn MenuButton.get_direction(obj: gobject.Handle) -> Option<ArrowType> needs { GirSys } { ArrowType.from_raw(GirSys.gtk_menu_button_get_direction(obj.raw())) }
+pub fn MenuButton.get_has_frame(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_menu_button_get_has_frame(obj.raw()) != 0i32 }
+pub fn MenuButton.get_icon_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_menu_button_get_icon_name(obj.raw())) }
+pub fn MenuButton.get_label(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_menu_button_get_label(obj.raw())) }
+pub fn MenuButton.get_menu_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_menu_button_get_menu_model(obj.raw())) }
+pub fn MenuButton.get_popover(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_menu_button_get_popover(obj.raw())) }
+pub fn MenuButton.get_primary(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_menu_button_get_primary(obj.raw()) != 0i32 }
+pub fn MenuButton.get_use_underline(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_menu_button_get_use_underline(obj.raw()) != 0i32 }
+pub fn MenuButton.popdown(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_menu_button_popdown(obj.raw()) }
+pub fn MenuButton.popup(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_menu_button_popup(obj.raw()) }
+pub fn MenuButton.set_active(obj: gobject.Handle, active: bool) needs { GirSys } { GirSys.gtk_menu_button_set_active(obj.raw(), if active { 1i32 } else { 0i32 }) }
+pub fn MenuButton.set_always_show_arrow(obj: gobject.Handle, always_show_arrow: bool) needs { GirSys } { GirSys.gtk_menu_button_set_always_show_arrow(obj.raw(), if always_show_arrow { 1i32 } else { 0i32 }) }
+pub fn MenuButton.set_can_shrink(obj: gobject.Handle, can_shrink: bool) needs { GirSys } { GirSys.gtk_menu_button_set_can_shrink(obj.raw(), if can_shrink { 1i32 } else { 0i32 }) }
+pub fn MenuButton.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_menu_button_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn MenuButton.set_direction(obj: gobject.Handle, direction: ArrowType) needs { GirSys } { GirSys.gtk_menu_button_set_direction(obj.raw(), direction.raw()) }
+pub fn MenuButton.set_has_frame(obj: gobject.Handle, has_frame: bool) needs { GirSys } { GirSys.gtk_menu_button_set_has_frame(obj.raw(), if has_frame { 1i32 } else { 0i32 }) }
+pub fn MenuButton.set_icon_name(obj: gobject.Handle, icon_name: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_menu_button_set_icon_name(obj.raw(), gir_to_cstr(icon_name)) } }
+pub fn MenuButton.set_label(obj: gobject.Handle, label: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_menu_button_set_label(obj.raw(), gir_to_cstr(label)) } }
+pub fn MenuButton.set_menu_model(obj: gobject.Handle, menu_model: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_menu_button_set_menu_model(obj.raw(), gir_opt_handle_raw(menu_model)) }
+pub fn MenuButton.set_popover(obj: gobject.Handle, popover: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_menu_button_set_popover(obj.raw(), gir_opt_handle_raw(popover)) }
+pub fn MenuButton.set_primary(obj: gobject.Handle, primary: bool) needs { GirSys } { GirSys.gtk_menu_button_set_primary(obj.raw(), if primary { 1i32 } else { 0i32 }) }
+pub fn MenuButton.set_use_underline(obj: gobject.Handle, use_underline: bool) needs { GirSys } { GirSys.gtk_menu_button_set_use_underline(obj.raw(), if use_underline { 1i32 } else { 0i32 }) }
+pub fn Switch.new() -> gobject.Owned<Switch> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Switch>(GirSys.gtk_switch_new(), "GtkSwitch")? }
+pub fn Switch.get_active(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_switch_get_active(obj.raw()) != 0i32 }
+pub fn Switch.get_state(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_switch_get_state(obj.raw()) != 0i32 }
+pub fn Switch.set_active(obj: gobject.Handle, is_active: bool) needs { GirSys } { GirSys.gtk_switch_set_active(obj.raw(), if is_active { 1i32 } else { 0i32 }) }
+pub fn Switch.set_state(obj: gobject.Handle, state: bool) needs { GirSys } { GirSys.gtk_switch_set_state(obj.raw(), if state { 1i32 } else { 0i32 }) }
+pub fn ScaleButton.get_active(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_scale_button_get_active(obj.raw()) != 0i32 }
+pub fn ScaleButton.get_adjustment(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_scale_button_get_adjustment(obj.raw())) }
+pub fn ScaleButton.get_has_frame(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_scale_button_get_has_frame(obj.raw()) != 0i32 }
+pub fn ScaleButton.get_minus_button(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_scale_button_get_minus_button(obj.raw())) }
+pub fn ScaleButton.get_plus_button(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_scale_button_get_plus_button(obj.raw())) }
+pub fn ScaleButton.get_popup(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_scale_button_get_popup(obj.raw())) }
+pub fn ScaleButton.get_value(obj: gobject.Handle) -> f64 needs { GirSys } { GirSys.gtk_scale_button_get_value(obj.raw()) }
+pub fn ScaleButton.set_adjustment(obj: gobject.Handle, adjustment: gobject.Handle) needs { GirSys } { GirSys.gtk_scale_button_set_adjustment(obj.raw(), adjustment.raw()) }
+pub fn ScaleButton.set_has_frame(obj: gobject.Handle, has_frame: bool) needs { GirSys } { GirSys.gtk_scale_button_set_has_frame(obj.raw(), if has_frame { 1i32 } else { 0i32 }) }
+pub fn ScaleButton.set_value(obj: gobject.Handle, value: f64) needs { GirSys } { GirSys.gtk_scale_button_set_value(obj.raw(), value) }
+pub fn ColorDialogButton.get_dialog(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_color_dialog_button_get_dialog(obj.raw())) }
+pub fn ColorDialogButton.set_dialog(obj: gobject.Handle, dialog: gobject.Handle) needs { GirSys } { GirSys.gtk_color_dialog_button_set_dialog(obj.raw(), dialog.raw()) }
+pub fn FontDialogButton.get_dialog(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_font_dialog_button_get_dialog(obj.raw())) }
+pub fn FontDialogButton.get_font_features(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_font_dialog_button_get_font_features(obj.raw())) }
+pub fn FontDialogButton.get_level(obj: gobject.Handle) -> Option<FontLevel> needs { GirSys } { FontLevel.from_raw(GirSys.gtk_font_dialog_button_get_level(obj.raw())) }
+pub fn FontDialogButton.get_use_font(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_font_dialog_button_get_use_font(obj.raw()) != 0i32 }
+pub fn FontDialogButton.get_use_size(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_font_dialog_button_get_use_size(obj.raw()) != 0i32 }
+pub fn FontDialogButton.set_dialog(obj: gobject.Handle, dialog: gobject.Handle) needs { GirSys } { GirSys.gtk_font_dialog_button_set_dialog(obj.raw(), dialog.raw()) }
+pub fn FontDialogButton.set_font_features(obj: gobject.Handle, font_features: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_font_dialog_button_set_font_features(obj.raw(), gir_to_opt_cstr(font_features)) } }
+pub fn FontDialogButton.set_level(obj: gobject.Handle, level: FontLevel) needs { GirSys } { GirSys.gtk_font_dialog_button_set_level(obj.raw(), level.raw()) }
+pub fn FontDialogButton.set_use_font(obj: gobject.Handle, use_font: bool) needs { GirSys } { GirSys.gtk_font_dialog_button_set_use_font(obj.raw(), if use_font { 1i32 } else { 0i32 }) }
+pub fn FontDialogButton.set_use_size(obj: gobject.Handle, use_size: bool) needs { GirSys } { GirSys.gtk_font_dialog_button_set_use_size(obj.raw(), if use_size { 1i32 } else { 0i32 }) }
+pub fn Entry.new() -> gobject.Owned<Entry> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Entry>(GirSys.gtk_entry_new(), "GtkEntry")? }
+pub fn Entry.new_with_buffer(buffer: gobject.Handle) -> gobject.Owned<Entry> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Entry>(GirSys.gtk_entry_new_with_buffer(buffer.raw()), "GtkEntry")? }
+pub fn Entry.get_activates_default(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_entry_get_activates_default(obj.raw()) != 0i32 }
+pub fn Entry.get_alignment(obj: gobject.Handle) -> f32 needs { GirSys } { GirSys.gtk_entry_get_alignment(obj.raw()) }
+pub fn Entry.get_buffer(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_entry_get_buffer(obj.raw())) }
+pub fn Entry.get_current_icon_drag_source(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_entry_get_current_icon_drag_source(obj.raw()) }
+pub fn Entry.get_extra_menu(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_entry_get_extra_menu(obj.raw())) }
+pub fn Entry.get_has_frame(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_entry_get_has_frame(obj.raw()) != 0i32 }
+pub fn Entry.get_icon_activatable(obj: gobject.Handle, icon_pos: EntryIconPosition) -> bool needs { GirSys } { GirSys.gtk_entry_get_icon_activatable(obj.raw(), icon_pos.raw()) != 0i32 }
+pub fn Entry.get_icon_at_pos(obj: gobject.Handle, x: i32, y: i32) -> i32 needs { GirSys } { GirSys.gtk_entry_get_icon_at_pos(obj.raw(), x, y) }
+pub fn Entry.get_icon_gicon(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_entry_get_icon_gicon(obj.raw(), icon_pos.raw())) }
+pub fn Entry.get_icon_name(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_entry_get_icon_name(obj.raw(), icon_pos.raw())) }
+pub fn Entry.get_icon_paintable(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_entry_get_icon_paintable(obj.raw(), icon_pos.raw())) }
+pub fn Entry.get_icon_sensitive(obj: gobject.Handle, icon_pos: EntryIconPosition) -> bool needs { GirSys } { GirSys.gtk_entry_get_icon_sensitive(obj.raw(), icon_pos.raw()) != 0i32 }
+pub fn Entry.get_icon_storage_type(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<ImageType> needs { GirSys } { ImageType.from_raw(GirSys.gtk_entry_get_icon_storage_type(obj.raw(), icon_pos.raw())) }
+pub fn Entry.get_icon_tooltip_markup(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<str> needs { GirSys, gobject.Sys } { gir_from_cstr_owned(GirSys.gtk_entry_get_icon_tooltip_markup(obj.raw(), icon_pos.raw())) }
+pub fn Entry.get_icon_tooltip_text(obj: gobject.Handle, icon_pos: EntryIconPosition) -> Option<str> needs { GirSys, gobject.Sys } { gir_from_cstr_owned(GirSys.gtk_entry_get_icon_tooltip_text(obj.raw(), icon_pos.raw())) }
+pub fn Entry.get_input_hints(obj: gobject.Handle) -> InputHints needs { GirSys } { InputHints.from_raw(GirSys.gtk_entry_get_input_hints(obj.raw())) }
+pub fn Entry.get_input_purpose(obj: gobject.Handle) -> Option<InputPurpose> needs { GirSys } { InputPurpose.from_raw(GirSys.gtk_entry_get_input_purpose(obj.raw())) }

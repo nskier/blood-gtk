@@ -2,154 +2,154 @@
 /// Source namespace: Gtk 4.0 (libgtk-4.so.1)
 namespace gtk
 
-pub fn Label.set_markup_with_mnemonic(obj: gobject.Handle, str_: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_label_set_markup_with_mnemonic(obj.raw(), gir_to_cstr(str_)) } }
-pub fn Label.set_max_width_chars(obj: gobject.Handle, n_chars: i32) needs { GtkGirSys } { GtkGirSys.gtk_label_set_max_width_chars(obj.raw(), n_chars) }
-pub fn Label.set_mnemonic_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_label_set_mnemonic_widget(obj.raw(), gir_opt_handle_raw(widget)) }
-pub fn Label.set_natural_wrap_mode(obj: gobject.Handle, wrap_mode: NaturalWrapMode) needs { GtkGirSys } { GtkGirSys.gtk_label_set_natural_wrap_mode(obj.raw(), wrap_mode.raw()) }
-pub fn Label.set_selectable(obj: gobject.Handle, setting: bool) needs { GtkGirSys } { GtkGirSys.gtk_label_set_selectable(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn Label.set_single_line_mode(obj: gobject.Handle, single_line_mode: bool) needs { GtkGirSys } { GtkGirSys.gtk_label_set_single_line_mode(obj.raw(), if single_line_mode { 1i32 } else { 0i32 }) }
-pub fn Label.set_text(obj: gobject.Handle, str_: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_label_set_text(obj.raw(), gir_to_cstr(str_)) } }
-pub fn Label.set_text_with_mnemonic(obj: gobject.Handle, str_: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_label_set_text_with_mnemonic(obj.raw(), gir_to_cstr(str_)) } }
-pub fn Label.set_use_markup(obj: gobject.Handle, setting: bool) needs { GtkGirSys } { GtkGirSys.gtk_label_set_use_markup(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn Label.set_use_underline(obj: gobject.Handle, setting: bool) needs { GtkGirSys } { GtkGirSys.gtk_label_set_use_underline(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn Label.set_width_chars(obj: gobject.Handle, n_chars: i32) needs { GtkGirSys } { GtkGirSys.gtk_label_set_width_chars(obj.raw(), n_chars) }
-pub fn Label.set_wrap(obj: gobject.Handle, wrap: bool) needs { GtkGirSys } { GtkGirSys.gtk_label_set_wrap(obj.raw(), if wrap { 1i32 } else { 0i32 }) }
-pub fn Label.set_xalign(obj: gobject.Handle, xalign: f32) needs { GtkGirSys } { GtkGirSys.gtk_label_set_xalign(obj.raw(), xalign) }
-pub fn Label.set_yalign(obj: gobject.Handle, yalign: f32) needs { GtkGirSys } { GtkGirSys.gtk_label_set_yalign(obj.raw(), yalign) }
-pub fn Inscription.new(text: Option<str>) -> gobject.Owned<Inscription> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_inscription_new(gir_to_opt_cstr(text)) }
+pub fn Label.set_markup_with_mnemonic(obj: gobject.Handle, str_: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_label_set_markup_with_mnemonic(obj.raw(), gir_to_cstr(str_)) } }
+pub fn Label.set_max_width_chars(obj: gobject.Handle, n_chars: i32) needs { GirSys } { GirSys.gtk_label_set_max_width_chars(obj.raw(), n_chars) }
+pub fn Label.set_mnemonic_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_label_set_mnemonic_widget(obj.raw(), gir_opt_handle_raw(widget)) }
+pub fn Label.set_natural_wrap_mode(obj: gobject.Handle, wrap_mode: NaturalWrapMode) needs { GirSys } { GirSys.gtk_label_set_natural_wrap_mode(obj.raw(), wrap_mode.raw()) }
+pub fn Label.set_selectable(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.gtk_label_set_selectable(obj.raw(), if setting { 1i32 } else { 0i32 }) }
+pub fn Label.set_single_line_mode(obj: gobject.Handle, single_line_mode: bool) needs { GirSys } { GirSys.gtk_label_set_single_line_mode(obj.raw(), if single_line_mode { 1i32 } else { 0i32 }) }
+pub fn Label.set_text(obj: gobject.Handle, str_: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_label_set_text(obj.raw(), gir_to_cstr(str_)) } }
+pub fn Label.set_text_with_mnemonic(obj: gobject.Handle, str_: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_label_set_text_with_mnemonic(obj.raw(), gir_to_cstr(str_)) } }
+pub fn Label.set_use_markup(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.gtk_label_set_use_markup(obj.raw(), if setting { 1i32 } else { 0i32 }) }
+pub fn Label.set_use_underline(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.gtk_label_set_use_underline(obj.raw(), if setting { 1i32 } else { 0i32 }) }
+pub fn Label.set_width_chars(obj: gobject.Handle, n_chars: i32) needs { GirSys } { GirSys.gtk_label_set_width_chars(obj.raw(), n_chars) }
+pub fn Label.set_wrap(obj: gobject.Handle, wrap: bool) needs { GirSys } { GirSys.gtk_label_set_wrap(obj.raw(), if wrap { 1i32 } else { 0i32 }) }
+pub fn Label.set_xalign(obj: gobject.Handle, xalign: f32) needs { GirSys } { GirSys.gtk_label_set_xalign(obj.raw(), xalign) }
+pub fn Label.set_yalign(obj: gobject.Handle, yalign: f32) needs { GirSys } { GirSys.gtk_label_set_yalign(obj.raw(), yalign) }
+pub fn Inscription.new(text: Option<str>) -> gobject.Owned<Inscription> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_inscription_new(gir_to_opt_cstr(text)) }
     gobject.adopt_floating<Inscription>(raw, "GtkInscription")?
 }
-pub fn Inscription.get_min_chars(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_inscription_get_min_chars(obj.raw()) }
-pub fn Inscription.get_min_lines(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_inscription_get_min_lines(obj.raw()) }
-pub fn Inscription.get_nat_chars(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_inscription_get_nat_chars(obj.raw()) }
-pub fn Inscription.get_nat_lines(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_inscription_get_nat_lines(obj.raw()) }
-pub fn Inscription.get_text(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_inscription_get_text(obj.raw())) }
-pub fn Inscription.get_text_overflow(obj: gobject.Handle) -> Option<InscriptionOverflow> needs { GtkGirSys } { InscriptionOverflow.from_raw(GtkGirSys.gtk_inscription_get_text_overflow(obj.raw())) }
-pub fn Inscription.get_xalign(obj: gobject.Handle) -> f32 needs { GtkGirSys } { GtkGirSys.gtk_inscription_get_xalign(obj.raw()) }
-pub fn Inscription.get_yalign(obj: gobject.Handle) -> f32 needs { GtkGirSys } { GtkGirSys.gtk_inscription_get_yalign(obj.raw()) }
-pub fn Inscription.set_markup(obj: gobject.Handle, markup: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_inscription_set_markup(obj.raw(), gir_to_opt_cstr(markup)) } }
-pub fn Inscription.set_min_chars(obj: gobject.Handle, min_chars: u32) needs { GtkGirSys } { GtkGirSys.gtk_inscription_set_min_chars(obj.raw(), min_chars) }
-pub fn Inscription.set_min_lines(obj: gobject.Handle, min_lines: u32) needs { GtkGirSys } { GtkGirSys.gtk_inscription_set_min_lines(obj.raw(), min_lines) }
-pub fn Inscription.set_nat_chars(obj: gobject.Handle, nat_chars: u32) needs { GtkGirSys } { GtkGirSys.gtk_inscription_set_nat_chars(obj.raw(), nat_chars) }
-pub fn Inscription.set_nat_lines(obj: gobject.Handle, nat_lines: u32) needs { GtkGirSys } { GtkGirSys.gtk_inscription_set_nat_lines(obj.raw(), nat_lines) }
-pub fn Inscription.set_text(obj: gobject.Handle, text: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_inscription_set_text(obj.raw(), gir_to_opt_cstr(text)) } }
-pub fn Inscription.set_text_overflow(obj: gobject.Handle, overflow: InscriptionOverflow) needs { GtkGirSys } { GtkGirSys.gtk_inscription_set_text_overflow(obj.raw(), overflow.raw()) }
-pub fn Inscription.set_xalign(obj: gobject.Handle, xalign: f32) needs { GtkGirSys } { GtkGirSys.gtk_inscription_set_xalign(obj.raw(), xalign) }
-pub fn Inscription.set_yalign(obj: gobject.Handle, yalign: f32) needs { GtkGirSys } { GtkGirSys.gtk_inscription_set_yalign(obj.raw(), yalign) }
-pub fn Image.new() -> gobject.Owned<Image> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Image>(GtkGirSys.gtk_image_new(), "GtkImage")? }
-pub fn Image.new_from_gicon(icon: gobject.Handle) -> gobject.Owned<Image> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Image>(GtkGirSys.gtk_image_new_from_gicon(icon.raw()), "GtkImage")? }
-pub fn Image.new_from_icon_name(icon_name: Option<str>) -> gobject.Owned<Image> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_image_new_from_icon_name(gir_to_opt_cstr(icon_name)) }
+pub fn Inscription.get_min_chars(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_inscription_get_min_chars(obj.raw()) }
+pub fn Inscription.get_min_lines(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_inscription_get_min_lines(obj.raw()) }
+pub fn Inscription.get_nat_chars(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_inscription_get_nat_chars(obj.raw()) }
+pub fn Inscription.get_nat_lines(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_inscription_get_nat_lines(obj.raw()) }
+pub fn Inscription.get_text(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_inscription_get_text(obj.raw())) }
+pub fn Inscription.get_text_overflow(obj: gobject.Handle) -> Option<InscriptionOverflow> needs { GirSys } { InscriptionOverflow.from_raw(GirSys.gtk_inscription_get_text_overflow(obj.raw())) }
+pub fn Inscription.get_xalign(obj: gobject.Handle) -> f32 needs { GirSys } { GirSys.gtk_inscription_get_xalign(obj.raw()) }
+pub fn Inscription.get_yalign(obj: gobject.Handle) -> f32 needs { GirSys } { GirSys.gtk_inscription_get_yalign(obj.raw()) }
+pub fn Inscription.set_markup(obj: gobject.Handle, markup: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_inscription_set_markup(obj.raw(), gir_to_opt_cstr(markup)) } }
+pub fn Inscription.set_min_chars(obj: gobject.Handle, min_chars: u32) needs { GirSys } { GirSys.gtk_inscription_set_min_chars(obj.raw(), min_chars) }
+pub fn Inscription.set_min_lines(obj: gobject.Handle, min_lines: u32) needs { GirSys } { GirSys.gtk_inscription_set_min_lines(obj.raw(), min_lines) }
+pub fn Inscription.set_nat_chars(obj: gobject.Handle, nat_chars: u32) needs { GirSys } { GirSys.gtk_inscription_set_nat_chars(obj.raw(), nat_chars) }
+pub fn Inscription.set_nat_lines(obj: gobject.Handle, nat_lines: u32) needs { GirSys } { GirSys.gtk_inscription_set_nat_lines(obj.raw(), nat_lines) }
+pub fn Inscription.set_text(obj: gobject.Handle, text: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_inscription_set_text(obj.raw(), gir_to_opt_cstr(text)) } }
+pub fn Inscription.set_text_overflow(obj: gobject.Handle, overflow: InscriptionOverflow) needs { GirSys } { GirSys.gtk_inscription_set_text_overflow(obj.raw(), overflow.raw()) }
+pub fn Inscription.set_xalign(obj: gobject.Handle, xalign: f32) needs { GirSys } { GirSys.gtk_inscription_set_xalign(obj.raw(), xalign) }
+pub fn Inscription.set_yalign(obj: gobject.Handle, yalign: f32) needs { GirSys } { GirSys.gtk_inscription_set_yalign(obj.raw(), yalign) }
+pub fn Image.new() -> gobject.Owned<Image> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Image>(GirSys.gtk_image_new(), "GtkImage")? }
+pub fn Image.new_from_gicon(icon: gobject.Handle) -> gobject.Owned<Image> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Image>(GirSys.gtk_image_new_from_gicon(icon.raw()), "GtkImage")? }
+pub fn Image.new_from_icon_name(icon_name: Option<str>) -> gobject.Owned<Image> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_image_new_from_icon_name(gir_to_opt_cstr(icon_name)) }
     gobject.adopt_floating<Image>(raw, "GtkImage")?
 }
-pub fn Image.new_from_paintable(paintable: Option<gobject.Handle>) -> gobject.Owned<Image> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Image>(GtkGirSys.gtk_image_new_from_paintable(gir_opt_handle_raw(paintable)), "GtkImage")? }
-pub fn Image.new_from_resource(resource_path: str) -> gobject.Owned<Image> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_image_new_from_resource(gir_to_cstr(resource_path)) }
+pub fn Image.new_from_paintable(paintable: Option<gobject.Handle>) -> gobject.Owned<Image> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Image>(GirSys.gtk_image_new_from_paintable(gir_opt_handle_raw(paintable)), "GtkImage")? }
+pub fn Image.new_from_resource(resource_path: str) -> gobject.Owned<Image> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_image_new_from_resource(gir_to_cstr(resource_path)) }
     gobject.adopt_floating<Image>(raw, "GtkImage")?
 }
-pub fn Image.clear(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_image_clear(obj.raw()) }
-pub fn Image.get_gicon(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_image_get_gicon(obj.raw())) }
-pub fn Image.get_icon_name(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_image_get_icon_name(obj.raw())) }
-pub fn Image.get_icon_size(obj: gobject.Handle) -> Option<IconSize> needs { GtkGirSys } { IconSize.from_raw(GtkGirSys.gtk_image_get_icon_size(obj.raw())) }
-pub fn Image.get_paintable(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_image_get_paintable(obj.raw())) }
-pub fn Image.get_pixel_size(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_image_get_pixel_size(obj.raw()) }
-pub fn Image.get_storage_type(obj: gobject.Handle) -> Option<ImageType> needs { GtkGirSys } { ImageType.from_raw(GtkGirSys.gtk_image_get_storage_type(obj.raw())) }
-pub fn Image.set_from_gicon(obj: gobject.Handle, icon: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_image_set_from_gicon(obj.raw(), icon.raw()) }
-pub fn Image.set_from_icon_name(obj: gobject.Handle, icon_name: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_image_set_from_icon_name(obj.raw(), gir_to_opt_cstr(icon_name)) } }
-pub fn Image.set_from_paintable(obj: gobject.Handle, paintable: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_image_set_from_paintable(obj.raw(), gir_opt_handle_raw(paintable)) }
-pub fn Image.set_from_resource(obj: gobject.Handle, resource_path: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_image_set_from_resource(obj.raw(), gir_to_opt_cstr(resource_path)) } }
-pub fn Image.set_icon_size(obj: gobject.Handle, icon_size: IconSize) needs { GtkGirSys } { GtkGirSys.gtk_image_set_icon_size(obj.raw(), icon_size.raw()) }
-pub fn Image.set_pixel_size(obj: gobject.Handle, pixel_size: i32) needs { GtkGirSys } { GtkGirSys.gtk_image_set_pixel_size(obj.raw(), pixel_size) }
-pub fn Picture.new() -> gobject.Owned<Picture> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Picture>(GtkGirSys.gtk_picture_new(), "GtkPicture")? }
-pub fn Picture.new_for_file(file: Option<gobject.Handle>) -> gobject.Owned<Picture> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Picture>(GtkGirSys.gtk_picture_new_for_file(gir_opt_handle_raw(file)), "GtkPicture")? }
-pub fn Picture.new_for_paintable(paintable: Option<gobject.Handle>) -> gobject.Owned<Picture> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Picture>(GtkGirSys.gtk_picture_new_for_paintable(gir_opt_handle_raw(paintable)), "GtkPicture")? }
-pub fn Picture.new_for_resource(resource_path: Option<str>) -> gobject.Owned<Picture> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_picture_new_for_resource(gir_to_opt_cstr(resource_path)) }
+pub fn Image.clear(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_image_clear(obj.raw()) }
+pub fn Image.get_gicon(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_image_get_gicon(obj.raw())) }
+pub fn Image.get_icon_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_image_get_icon_name(obj.raw())) }
+pub fn Image.get_icon_size(obj: gobject.Handle) -> Option<IconSize> needs { GirSys } { IconSize.from_raw(GirSys.gtk_image_get_icon_size(obj.raw())) }
+pub fn Image.get_paintable(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_image_get_paintable(obj.raw())) }
+pub fn Image.get_pixel_size(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_image_get_pixel_size(obj.raw()) }
+pub fn Image.get_storage_type(obj: gobject.Handle) -> Option<ImageType> needs { GirSys } { ImageType.from_raw(GirSys.gtk_image_get_storage_type(obj.raw())) }
+pub fn Image.set_from_gicon(obj: gobject.Handle, icon: gobject.Handle) needs { GirSys } { GirSys.gtk_image_set_from_gicon(obj.raw(), icon.raw()) }
+pub fn Image.set_from_icon_name(obj: gobject.Handle, icon_name: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_image_set_from_icon_name(obj.raw(), gir_to_opt_cstr(icon_name)) } }
+pub fn Image.set_from_paintable(obj: gobject.Handle, paintable: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_image_set_from_paintable(obj.raw(), gir_opt_handle_raw(paintable)) }
+pub fn Image.set_from_resource(obj: gobject.Handle, resource_path: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_image_set_from_resource(obj.raw(), gir_to_opt_cstr(resource_path)) } }
+pub fn Image.set_icon_size(obj: gobject.Handle, icon_size: IconSize) needs { GirSys } { GirSys.gtk_image_set_icon_size(obj.raw(), icon_size.raw()) }
+pub fn Image.set_pixel_size(obj: gobject.Handle, pixel_size: i32) needs { GirSys } { GirSys.gtk_image_set_pixel_size(obj.raw(), pixel_size) }
+pub fn Picture.new() -> gobject.Owned<Picture> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Picture>(GirSys.gtk_picture_new(), "GtkPicture")? }
+pub fn Picture.new_for_file(file: Option<gobject.Handle>) -> gobject.Owned<Picture> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Picture>(GirSys.gtk_picture_new_for_file(gir_opt_handle_raw(file)), "GtkPicture")? }
+pub fn Picture.new_for_paintable(paintable: Option<gobject.Handle>) -> gobject.Owned<Picture> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Picture>(GirSys.gtk_picture_new_for_paintable(gir_opt_handle_raw(paintable)), "GtkPicture")? }
+pub fn Picture.new_for_resource(resource_path: Option<str>) -> gobject.Owned<Picture> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_picture_new_for_resource(gir_to_opt_cstr(resource_path)) }
     gobject.adopt_floating<Picture>(raw, "GtkPicture")?
 }
-pub fn Picture.get_alternative_text(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_picture_get_alternative_text(obj.raw())) }
-pub fn Picture.get_can_shrink(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_picture_get_can_shrink(obj.raw()) != 0i32 }
-pub fn Picture.get_content_fit(obj: gobject.Handle) -> Option<ContentFit> needs { GtkGirSys } { ContentFit.from_raw(GtkGirSys.gtk_picture_get_content_fit(obj.raw())) }
-pub fn Picture.get_file(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_picture_get_file(obj.raw())) }
-pub fn Picture.get_isolate_contents(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_picture_get_isolate_contents(obj.raw()) != 0i32 }
-pub fn Picture.get_paintable(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_picture_get_paintable(obj.raw())) }
-pub fn Picture.set_alternative_text(obj: gobject.Handle, alternative_text: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_picture_set_alternative_text(obj.raw(), gir_to_opt_cstr(alternative_text)) } }
-pub fn Picture.set_can_shrink(obj: gobject.Handle, can_shrink: bool) needs { GtkGirSys } { GtkGirSys.gtk_picture_set_can_shrink(obj.raw(), if can_shrink { 1i32 } else { 0i32 }) }
-pub fn Picture.set_content_fit(obj: gobject.Handle, content_fit: ContentFit) needs { GtkGirSys } { GtkGirSys.gtk_picture_set_content_fit(obj.raw(), content_fit.raw()) }
-pub fn Picture.set_file(obj: gobject.Handle, file: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_picture_set_file(obj.raw(), gir_opt_handle_raw(file)) }
-pub fn Picture.set_isolate_contents(obj: gobject.Handle, isolate_contents: bool) needs { GtkGirSys } { GtkGirSys.gtk_picture_set_isolate_contents(obj.raw(), if isolate_contents { 1i32 } else { 0i32 }) }
-pub fn Picture.set_paintable(obj: gobject.Handle, paintable: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_picture_set_paintable(obj.raw(), gir_opt_handle_raw(paintable)) }
-pub fn Picture.set_resource(obj: gobject.Handle, resource_path: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_picture_set_resource(obj.raw(), gir_to_opt_cstr(resource_path)) } }
-pub fn Separator.new(orientation: Orientation) -> gobject.Owned<Separator> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Separator>(GtkGirSys.gtk_separator_new(orientation.raw()), "GtkSeparator")? }
-pub fn ProgressBar.new() -> gobject.Owned<ProgressBar> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<ProgressBar>(GtkGirSys.gtk_progress_bar_new(), "GtkProgressBar")? }
-pub fn ProgressBar.get_fraction(obj: gobject.Handle) -> f64 needs { GtkGirSys } { GtkGirSys.gtk_progress_bar_get_fraction(obj.raw()) }
-pub fn ProgressBar.get_inverted(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_progress_bar_get_inverted(obj.raw()) != 0i32 }
-pub fn ProgressBar.get_pulse_step(obj: gobject.Handle) -> f64 needs { GtkGirSys } { GtkGirSys.gtk_progress_bar_get_pulse_step(obj.raw()) }
-pub fn ProgressBar.get_show_text(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_progress_bar_get_show_text(obj.raw()) != 0i32 }
-pub fn ProgressBar.get_text(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_progress_bar_get_text(obj.raw())) }
-pub fn ProgressBar.pulse(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_progress_bar_pulse(obj.raw()) }
-pub fn ProgressBar.set_fraction(obj: gobject.Handle, fraction: f64) needs { GtkGirSys } { GtkGirSys.gtk_progress_bar_set_fraction(obj.raw(), fraction) }
-pub fn ProgressBar.set_inverted(obj: gobject.Handle, inverted: bool) needs { GtkGirSys } { GtkGirSys.gtk_progress_bar_set_inverted(obj.raw(), if inverted { 1i32 } else { 0i32 }) }
-pub fn ProgressBar.set_pulse_step(obj: gobject.Handle, fraction: f64) needs { GtkGirSys } { GtkGirSys.gtk_progress_bar_set_pulse_step(obj.raw(), fraction) }
-pub fn ProgressBar.set_show_text(obj: gobject.Handle, show_text: bool) needs { GtkGirSys } { GtkGirSys.gtk_progress_bar_set_show_text(obj.raw(), if show_text { 1i32 } else { 0i32 }) }
-pub fn ProgressBar.set_text(obj: gobject.Handle, text: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_progress_bar_set_text(obj.raw(), gir_to_opt_cstr(text)) } }
-pub fn LevelBar.new() -> gobject.Owned<LevelBar> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<LevelBar>(GtkGirSys.gtk_level_bar_new(), "GtkLevelBar")? }
-pub fn LevelBar.new_for_interval(min_value: f64, max_value: f64) -> gobject.Owned<LevelBar> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<LevelBar>(GtkGirSys.gtk_level_bar_new_for_interval(min_value, max_value), "GtkLevelBar")? }
-pub fn LevelBar.add_offset_value(obj: gobject.Handle, name: str, value: f64) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_level_bar_add_offset_value(obj.raw(), gir_to_cstr(name), value) } }
-pub fn LevelBar.get_inverted(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_level_bar_get_inverted(obj.raw()) != 0i32 }
-pub fn LevelBar.get_max_value(obj: gobject.Handle) -> f64 needs { GtkGirSys } { GtkGirSys.gtk_level_bar_get_max_value(obj.raw()) }
-pub fn LevelBar.get_min_value(obj: gobject.Handle) -> f64 needs { GtkGirSys } { GtkGirSys.gtk_level_bar_get_min_value(obj.raw()) }
-pub fn LevelBar.get_mode(obj: gobject.Handle) -> Option<LevelBarMode> needs { GtkGirSys } { LevelBarMode.from_raw(GtkGirSys.gtk_level_bar_get_mode(obj.raw())) }
-pub fn LevelBar.get_value(obj: gobject.Handle) -> f64 needs { GtkGirSys } { GtkGirSys.gtk_level_bar_get_value(obj.raw()) }
-pub fn LevelBar.remove_offset_value(obj: gobject.Handle, name: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_level_bar_remove_offset_value(obj.raw(), gir_to_opt_cstr(name)) } }
-pub fn LevelBar.set_inverted(obj: gobject.Handle, inverted: bool) needs { GtkGirSys } { GtkGirSys.gtk_level_bar_set_inverted(obj.raw(), if inverted { 1i32 } else { 0i32 }) }
-pub fn LevelBar.set_max_value(obj: gobject.Handle, value: f64) needs { GtkGirSys } { GtkGirSys.gtk_level_bar_set_max_value(obj.raw(), value) }
-pub fn LevelBar.set_min_value(obj: gobject.Handle, value: f64) needs { GtkGirSys } { GtkGirSys.gtk_level_bar_set_min_value(obj.raw(), value) }
-pub fn LevelBar.set_mode(obj: gobject.Handle, mode: LevelBarMode) needs { GtkGirSys } { GtkGirSys.gtk_level_bar_set_mode(obj.raw(), mode.raw()) }
-pub fn LevelBar.set_value(obj: gobject.Handle, value: f64) needs { GtkGirSys } { GtkGirSys.gtk_level_bar_set_value(obj.raw(), value) }
-pub fn Spinner.new() -> gobject.Owned<Spinner> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Spinner>(GtkGirSys.gtk_spinner_new(), "GtkSpinner")? }
-pub fn Spinner.get_spinning(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_spinner_get_spinning(obj.raw()) != 0i32 }
-pub fn Spinner.set_spinning(obj: gobject.Handle, spinning: bool) needs { GtkGirSys } { GtkGirSys.gtk_spinner_set_spinning(obj.raw(), if spinning { 1i32 } else { 0i32 }) }
-pub fn Spinner.start(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_spinner_start(obj.raw()) }
-pub fn Spinner.stop(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_spinner_stop(obj.raw()) }
-pub fn DrawingArea.new() -> gobject.Owned<DrawingArea> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<DrawingArea>(GtkGirSys.gtk_drawing_area_new(), "GtkDrawingArea")? }
-pub fn DrawingArea.get_content_height(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_drawing_area_get_content_height(obj.raw()) }
-pub fn DrawingArea.get_content_width(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_drawing_area_get_content_width(obj.raw()) }
-pub fn DrawingArea.set_content_height(obj: gobject.Handle, height: i32) needs { GtkGirSys } { GtkGirSys.gtk_drawing_area_set_content_height(obj.raw(), height) }
-pub fn DrawingArea.set_content_width(obj: gobject.Handle, width: i32) needs { GtkGirSys } { GtkGirSys.gtk_drawing_area_set_content_width(obj.raw(), width) }
-pub fn GLArea.new() -> gobject.Owned<GLArea> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<GLArea>(GtkGirSys.gtk_gl_area_new(), "GtkGLArea")? }
-pub fn GLArea.attach_buffers(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_gl_area_attach_buffers(obj.raw()) }
-pub fn GLArea.get_auto_render(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_gl_area_get_auto_render(obj.raw()) != 0i32 }
-pub fn GLArea.get_has_depth_buffer(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_gl_area_get_has_depth_buffer(obj.raw()) != 0i32 }
-pub fn GLArea.get_has_stencil_buffer(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_gl_area_get_has_stencil_buffer(obj.raw()) != 0i32 }
-pub fn GLArea.make_current(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_gl_area_make_current(obj.raw()) }
-pub fn GLArea.queue_render(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_gl_area_queue_render(obj.raw()) }
-pub fn GLArea.set_auto_render(obj: gobject.Handle, auto_render: bool) needs { GtkGirSys } { GtkGirSys.gtk_gl_area_set_auto_render(obj.raw(), if auto_render { 1i32 } else { 0i32 }) }
-pub fn GLArea.set_has_depth_buffer(obj: gobject.Handle, has_depth_buffer: bool) needs { GtkGirSys } { GtkGirSys.gtk_gl_area_set_has_depth_buffer(obj.raw(), if has_depth_buffer { 1i32 } else { 0i32 }) }
-pub fn GLArea.set_has_stencil_buffer(obj: gobject.Handle, has_stencil_buffer: bool) needs { GtkGirSys } { GtkGirSys.gtk_gl_area_set_has_stencil_buffer(obj.raw(), if has_stencil_buffer { 1i32 } else { 0i32 }) }
-pub fn GLArea.set_required_version(obj: gobject.Handle, major: i32, minor: i32) needs { GtkGirSys } { GtkGirSys.gtk_gl_area_set_required_version(obj.raw(), major, minor) }
-pub fn Video.new() -> gobject.Owned<Video> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Video>(GtkGirSys.gtk_video_new(), "GtkVideo")? }
-pub fn Video.new_for_file(file: Option<gobject.Handle>) -> gobject.Owned<Video> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Video>(GtkGirSys.gtk_video_new_for_file(gir_opt_handle_raw(file)), "GtkVideo")? }
-pub fn Video.new_for_media_stream(stream: Option<gobject.Handle>) -> gobject.Owned<Video> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Video>(GtkGirSys.gtk_video_new_for_media_stream(gir_opt_handle_raw(stream)), "GtkVideo")? }
-pub fn Video.new_for_resource(resource_path: Option<str>) -> gobject.Owned<Video> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_video_new_for_resource(gir_to_opt_cstr(resource_path)) }
+pub fn Picture.get_alternative_text(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_picture_get_alternative_text(obj.raw())) }
+pub fn Picture.get_can_shrink(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_picture_get_can_shrink(obj.raw()) != 0i32 }
+pub fn Picture.get_content_fit(obj: gobject.Handle) -> Option<ContentFit> needs { GirSys } { ContentFit.from_raw(GirSys.gtk_picture_get_content_fit(obj.raw())) }
+pub fn Picture.get_file(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_picture_get_file(obj.raw())) }
+pub fn Picture.get_isolate_contents(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_picture_get_isolate_contents(obj.raw()) != 0i32 }
+pub fn Picture.get_paintable(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_picture_get_paintable(obj.raw())) }
+pub fn Picture.set_alternative_text(obj: gobject.Handle, alternative_text: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_picture_set_alternative_text(obj.raw(), gir_to_opt_cstr(alternative_text)) } }
+pub fn Picture.set_can_shrink(obj: gobject.Handle, can_shrink: bool) needs { GirSys } { GirSys.gtk_picture_set_can_shrink(obj.raw(), if can_shrink { 1i32 } else { 0i32 }) }
+pub fn Picture.set_content_fit(obj: gobject.Handle, content_fit: ContentFit) needs { GirSys } { GirSys.gtk_picture_set_content_fit(obj.raw(), content_fit.raw()) }
+pub fn Picture.set_file(obj: gobject.Handle, file: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_picture_set_file(obj.raw(), gir_opt_handle_raw(file)) }
+pub fn Picture.set_isolate_contents(obj: gobject.Handle, isolate_contents: bool) needs { GirSys } { GirSys.gtk_picture_set_isolate_contents(obj.raw(), if isolate_contents { 1i32 } else { 0i32 }) }
+pub fn Picture.set_paintable(obj: gobject.Handle, paintable: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_picture_set_paintable(obj.raw(), gir_opt_handle_raw(paintable)) }
+pub fn Picture.set_resource(obj: gobject.Handle, resource_path: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_picture_set_resource(obj.raw(), gir_to_opt_cstr(resource_path)) } }
+pub fn Separator.new(orientation: Orientation) -> gobject.Owned<Separator> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Separator>(GirSys.gtk_separator_new(orientation.raw()), "GtkSeparator")? }
+pub fn ProgressBar.new() -> gobject.Owned<ProgressBar> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<ProgressBar>(GirSys.gtk_progress_bar_new(), "GtkProgressBar")? }
+pub fn ProgressBar.get_fraction(obj: gobject.Handle) -> f64 needs { GirSys } { GirSys.gtk_progress_bar_get_fraction(obj.raw()) }
+pub fn ProgressBar.get_inverted(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_progress_bar_get_inverted(obj.raw()) != 0i32 }
+pub fn ProgressBar.get_pulse_step(obj: gobject.Handle) -> f64 needs { GirSys } { GirSys.gtk_progress_bar_get_pulse_step(obj.raw()) }
+pub fn ProgressBar.get_show_text(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_progress_bar_get_show_text(obj.raw()) != 0i32 }
+pub fn ProgressBar.get_text(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_progress_bar_get_text(obj.raw())) }
+pub fn ProgressBar.pulse(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_progress_bar_pulse(obj.raw()) }
+pub fn ProgressBar.set_fraction(obj: gobject.Handle, fraction: f64) needs { GirSys } { GirSys.gtk_progress_bar_set_fraction(obj.raw(), fraction) }
+pub fn ProgressBar.set_inverted(obj: gobject.Handle, inverted: bool) needs { GirSys } { GirSys.gtk_progress_bar_set_inverted(obj.raw(), if inverted { 1i32 } else { 0i32 }) }
+pub fn ProgressBar.set_pulse_step(obj: gobject.Handle, fraction: f64) needs { GirSys } { GirSys.gtk_progress_bar_set_pulse_step(obj.raw(), fraction) }
+pub fn ProgressBar.set_show_text(obj: gobject.Handle, show_text: bool) needs { GirSys } { GirSys.gtk_progress_bar_set_show_text(obj.raw(), if show_text { 1i32 } else { 0i32 }) }
+pub fn ProgressBar.set_text(obj: gobject.Handle, text: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_progress_bar_set_text(obj.raw(), gir_to_opt_cstr(text)) } }
+pub fn LevelBar.new() -> gobject.Owned<LevelBar> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<LevelBar>(GirSys.gtk_level_bar_new(), "GtkLevelBar")? }
+pub fn LevelBar.new_for_interval(min_value: f64, max_value: f64) -> gobject.Owned<LevelBar> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<LevelBar>(GirSys.gtk_level_bar_new_for_interval(min_value, max_value), "GtkLevelBar")? }
+pub fn LevelBar.add_offset_value(obj: gobject.Handle, name: str, value: f64) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_level_bar_add_offset_value(obj.raw(), gir_to_cstr(name), value) } }
+pub fn LevelBar.get_inverted(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_level_bar_get_inverted(obj.raw()) != 0i32 }
+pub fn LevelBar.get_max_value(obj: gobject.Handle) -> f64 needs { GirSys } { GirSys.gtk_level_bar_get_max_value(obj.raw()) }
+pub fn LevelBar.get_min_value(obj: gobject.Handle) -> f64 needs { GirSys } { GirSys.gtk_level_bar_get_min_value(obj.raw()) }
+pub fn LevelBar.get_mode(obj: gobject.Handle) -> Option<LevelBarMode> needs { GirSys } { LevelBarMode.from_raw(GirSys.gtk_level_bar_get_mode(obj.raw())) }
+pub fn LevelBar.get_value(obj: gobject.Handle) -> f64 needs { GirSys } { GirSys.gtk_level_bar_get_value(obj.raw()) }
+pub fn LevelBar.remove_offset_value(obj: gobject.Handle, name: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_level_bar_remove_offset_value(obj.raw(), gir_to_opt_cstr(name)) } }
+pub fn LevelBar.set_inverted(obj: gobject.Handle, inverted: bool) needs { GirSys } { GirSys.gtk_level_bar_set_inverted(obj.raw(), if inverted { 1i32 } else { 0i32 }) }
+pub fn LevelBar.set_max_value(obj: gobject.Handle, value: f64) needs { GirSys } { GirSys.gtk_level_bar_set_max_value(obj.raw(), value) }
+pub fn LevelBar.set_min_value(obj: gobject.Handle, value: f64) needs { GirSys } { GirSys.gtk_level_bar_set_min_value(obj.raw(), value) }
+pub fn LevelBar.set_mode(obj: gobject.Handle, mode: LevelBarMode) needs { GirSys } { GirSys.gtk_level_bar_set_mode(obj.raw(), mode.raw()) }
+pub fn LevelBar.set_value(obj: gobject.Handle, value: f64) needs { GirSys } { GirSys.gtk_level_bar_set_value(obj.raw(), value) }
+pub fn Spinner.new() -> gobject.Owned<Spinner> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Spinner>(GirSys.gtk_spinner_new(), "GtkSpinner")? }
+pub fn Spinner.get_spinning(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_spinner_get_spinning(obj.raw()) != 0i32 }
+pub fn Spinner.set_spinning(obj: gobject.Handle, spinning: bool) needs { GirSys } { GirSys.gtk_spinner_set_spinning(obj.raw(), if spinning { 1i32 } else { 0i32 }) }
+pub fn Spinner.start(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_spinner_start(obj.raw()) }
+pub fn Spinner.stop(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_spinner_stop(obj.raw()) }
+pub fn DrawingArea.new() -> gobject.Owned<DrawingArea> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<DrawingArea>(GirSys.gtk_drawing_area_new(), "GtkDrawingArea")? }
+pub fn DrawingArea.get_content_height(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_drawing_area_get_content_height(obj.raw()) }
+pub fn DrawingArea.get_content_width(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_drawing_area_get_content_width(obj.raw()) }
+pub fn DrawingArea.set_content_height(obj: gobject.Handle, height: i32) needs { GirSys } { GirSys.gtk_drawing_area_set_content_height(obj.raw(), height) }
+pub fn DrawingArea.set_content_width(obj: gobject.Handle, width: i32) needs { GirSys } { GirSys.gtk_drawing_area_set_content_width(obj.raw(), width) }
+pub fn GLArea.new() -> gobject.Owned<GLArea> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<GLArea>(GirSys.gtk_gl_area_new(), "GtkGLArea")? }
+pub fn GLArea.attach_buffers(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_gl_area_attach_buffers(obj.raw()) }
+pub fn GLArea.get_auto_render(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_gl_area_get_auto_render(obj.raw()) != 0i32 }
+pub fn GLArea.get_has_depth_buffer(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_gl_area_get_has_depth_buffer(obj.raw()) != 0i32 }
+pub fn GLArea.get_has_stencil_buffer(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_gl_area_get_has_stencil_buffer(obj.raw()) != 0i32 }
+pub fn GLArea.make_current(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_gl_area_make_current(obj.raw()) }
+pub fn GLArea.queue_render(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_gl_area_queue_render(obj.raw()) }
+pub fn GLArea.set_auto_render(obj: gobject.Handle, auto_render: bool) needs { GirSys } { GirSys.gtk_gl_area_set_auto_render(obj.raw(), if auto_render { 1i32 } else { 0i32 }) }
+pub fn GLArea.set_has_depth_buffer(obj: gobject.Handle, has_depth_buffer: bool) needs { GirSys } { GirSys.gtk_gl_area_set_has_depth_buffer(obj.raw(), if has_depth_buffer { 1i32 } else { 0i32 }) }
+pub fn GLArea.set_has_stencil_buffer(obj: gobject.Handle, has_stencil_buffer: bool) needs { GirSys } { GirSys.gtk_gl_area_set_has_stencil_buffer(obj.raw(), if has_stencil_buffer { 1i32 } else { 0i32 }) }
+pub fn GLArea.set_required_version(obj: gobject.Handle, major: i32, minor: i32) needs { GirSys } { GirSys.gtk_gl_area_set_required_version(obj.raw(), major, minor) }
+pub fn Video.new() -> gobject.Owned<Video> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Video>(GirSys.gtk_video_new(), "GtkVideo")? }
+pub fn Video.new_for_file(file: Option<gobject.Handle>) -> gobject.Owned<Video> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Video>(GirSys.gtk_video_new_for_file(gir_opt_handle_raw(file)), "GtkVideo")? }
+pub fn Video.new_for_media_stream(stream: Option<gobject.Handle>) -> gobject.Owned<Video> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Video>(GirSys.gtk_video_new_for_media_stream(gir_opt_handle_raw(stream)), "GtkVideo")? }
+pub fn Video.new_for_resource(resource_path: Option<str>) -> gobject.Owned<Video> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_video_new_for_resource(gir_to_opt_cstr(resource_path)) }
     gobject.adopt_floating<Video>(raw, "GtkVideo")?
 }
-pub fn Video.get_autoplay(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_video_get_autoplay(obj.raw()) != 0i32 }
-pub fn Video.get_file(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_video_get_file(obj.raw())) }
-pub fn Video.get_graphics_offload(obj: gobject.Handle) -> Option<GraphicsOffloadEnabled> needs { GtkGirSys } { GraphicsOffloadEnabled.from_raw(GtkGirSys.gtk_video_get_graphics_offload(obj.raw())) }
-pub fn Video.get_loop(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_video_get_loop(obj.raw()) != 0i32 }
-pub fn Video.get_media_stream(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_video_get_media_stream(obj.raw())) }
-pub fn Video.set_autoplay(obj: gobject.Handle, autoplay: bool) needs { GtkGirSys } { GtkGirSys.gtk_video_set_autoplay(obj.raw(), if autoplay { 1i32 } else { 0i32 }) }
-pub fn Video.set_file(obj: gobject.Handle, file: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_video_set_file(obj.raw(), gir_opt_handle_raw(file)) }
-pub fn Video.set_graphics_offload(obj: gobject.Handle, enabled: GraphicsOffloadEnabled) needs { GtkGirSys } { GtkGirSys.gtk_video_set_graphics_offload(obj.raw(), enabled.raw()) }
-pub fn Video.set_loop(obj: gobject.Handle, loop_: bool) needs { GtkGirSys } { GtkGirSys.gtk_video_set_loop(obj.raw(), if loop_ { 1i32 } else { 0i32 }) }
-pub fn Video.set_media_stream(obj: gobject.Handle, stream: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_video_set_media_stream(obj.raw(), gir_opt_handle_raw(stream)) }
-pub fn Video.set_resource(obj: gobject.Handle, resource_path: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_video_set_resource(obj.raw(), gir_to_opt_cstr(resource_path)) } }
-pub fn MediaControls.new(stream: Option<gobject.Handle>) -> gobject.Owned<MediaControls> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<MediaControls>(GtkGirSys.gtk_media_controls_new(gir_opt_handle_raw(stream)), "GtkMediaControls")? }
-pub fn MediaControls.get_media_stream(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_media_controls_get_media_stream(obj.raw())) }
-pub fn MediaControls.set_media_stream(obj: gobject.Handle, stream: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_media_controls_set_media_stream(obj.raw(), gir_opt_handle_raw(stream)) }
-pub fn GraphicsOffload.new(child: Option<gobject.Handle>) -> gobject.Owned<GraphicsOffload> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<GraphicsOffload>(GtkGirSys.gtk_graphics_offload_new(gir_opt_handle_raw(child)), "GtkGraphicsOffload")? }
-pub fn GraphicsOffload.get_black_background(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_graphics_offload_get_black_background(obj.raw()) != 0i32 }
-pub fn GraphicsOffload.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_graphics_offload_get_child(obj.raw())) }
+pub fn Video.get_autoplay(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_video_get_autoplay(obj.raw()) != 0i32 }
+pub fn Video.get_file(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_video_get_file(obj.raw())) }
+pub fn Video.get_graphics_offload(obj: gobject.Handle) -> Option<GraphicsOffloadEnabled> needs { GirSys } { GraphicsOffloadEnabled.from_raw(GirSys.gtk_video_get_graphics_offload(obj.raw())) }
+pub fn Video.get_loop(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_video_get_loop(obj.raw()) != 0i32 }
+pub fn Video.get_media_stream(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_video_get_media_stream(obj.raw())) }
+pub fn Video.set_autoplay(obj: gobject.Handle, autoplay: bool) needs { GirSys } { GirSys.gtk_video_set_autoplay(obj.raw(), if autoplay { 1i32 } else { 0i32 }) }
+pub fn Video.set_file(obj: gobject.Handle, file: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_video_set_file(obj.raw(), gir_opt_handle_raw(file)) }
+pub fn Video.set_graphics_offload(obj: gobject.Handle, enabled: GraphicsOffloadEnabled) needs { GirSys } { GirSys.gtk_video_set_graphics_offload(obj.raw(), enabled.raw()) }
+pub fn Video.set_loop(obj: gobject.Handle, loop_: bool) needs { GirSys } { GirSys.gtk_video_set_loop(obj.raw(), if loop_ { 1i32 } else { 0i32 }) }
+pub fn Video.set_media_stream(obj: gobject.Handle, stream: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_video_set_media_stream(obj.raw(), gir_opt_handle_raw(stream)) }
+pub fn Video.set_resource(obj: gobject.Handle, resource_path: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_video_set_resource(obj.raw(), gir_to_opt_cstr(resource_path)) } }
+pub fn MediaControls.new(stream: Option<gobject.Handle>) -> gobject.Owned<MediaControls> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<MediaControls>(GirSys.gtk_media_controls_new(gir_opt_handle_raw(stream)), "GtkMediaControls")? }
+pub fn MediaControls.get_media_stream(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_media_controls_get_media_stream(obj.raw())) }
+pub fn MediaControls.set_media_stream(obj: gobject.Handle, stream: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_media_controls_set_media_stream(obj.raw(), gir_opt_handle_raw(stream)) }
+pub fn GraphicsOffload.new(child: Option<gobject.Handle>) -> gobject.Owned<GraphicsOffload> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<GraphicsOffload>(GirSys.gtk_graphics_offload_new(gir_opt_handle_raw(child)), "GtkGraphicsOffload")? }
+pub fn GraphicsOffload.get_black_background(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_graphics_offload_get_black_background(obj.raw()) != 0i32 }
+pub fn GraphicsOffload.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_graphics_offload_get_child(obj.raw())) }

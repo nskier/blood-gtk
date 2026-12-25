@@ -1,6 +1,6 @@
 /// Live GTK4 + Libadwaita implementation of `service Backend`.
 /// Wraps direct GTK4/Libadwaita FFI handles with zero `std.Unsafe`, zero `std.mem.Arena`,
-/// and zero signal echo loops via `gobject.GObjectSys.begin_batch/end_batch`.
+/// and zero signal echo loops via `gobject.Sys.begin_batch/end_batch`.
 namespace adw.app
 
 priv const EMPTY_Z: [u8; 1] = [0u8]
@@ -21,8 +21,8 @@ priv fn check_handle(raw: u64) -> u64 fails { gobject.GError } {
 }
 
 @inline(never)
-priv fn sink_raw(raw: u64) -> u64 needs { gobject.GObjectSys } {
-    if raw != 0u64 { gobject.GObjectSys.ref_sink(raw) } else { 0u64 }
+priv fn sink_raw(raw: u64) -> u64 needs { gobject.Sys } {
+    if raw != 0u64 { gobject.Sys.ref_sink(raw) } else { 0u64 }
 }
 
 @inline(never)
@@ -63,16 +63,16 @@ priv fn strip_app_prefix(action: str) -> str {
 }
 
 /// Native GTK4 + Libadwaita backend layer.
-/// Provide alongside `gobject.GObjectSys`, `gtk.GtkSys`, and `adw.AdwSys` in `main`.
-pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } {
+/// Provide alongside `gobject.Sys`, `gtk.Sys`, and `adw.Sys` in `main`.
+pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
     fn init_app(app_id: str) -> u64 fails { gobject.GError } {
-        check_handle(adw.AdwSys.app_new(app_id, adw.APP_NON_UNIQUE))?
+        check_handle(adw.Sys.app_new(app_id, adw.APP_NON_UNIQUE))?
     }
 
     fn release_app(app: u64) {
         if app != 0u64 {
-            adw.AdwSys.app_release(app)
-            gobject.GObjectSys.unref(app)
+            adw.Sys.app_release(app)
+            gobject.Sys.unref(app)
         }
     }
 
@@ -85,63 +85,63 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         resizable: bool,
         close_slot: u32,
     ) -> (u64, u64) fails { gobject.GError } {
-        let win = check_handle(adw.AdwSys.app_window_new(app))?
-        gtk.GtkSys.window_set_title(win, title)
-        gtk.GtkSys.window_set_default_size(win, width, height)
-        gtk.GtkSys.window_set_resizable(win, bool_i32(resizable))
+        let win = check_handle(adw.Sys.app_window_new(app))?
+        gtk.Sys.window_set_title(win, title)
+        gtk.Sys.window_set_default_size(win, width, height)
+        gtk.Sys.window_set_resizable(win, bool_i32(resizable))
         if !resizable && width > 0i32 && height > 0i32 {
-            gtk.GtkSys.widget_set_size_request(win, width, height)
+            gtk.Sys.widget_set_size_request(win, width, height)
         }
-        let _ = gtk.GtkSys.window_connect_close(win, close_slot)
-        let overlay = check_handle(sink_raw(adw.AdwSys.toast_overlay_new_raw()))?
-        adw.AdwSys.app_window_set_content(win, overlay)
+        let _ = gtk.Sys.window_connect_close(win, close_slot)
+        let overlay = check_handle(sink_raw(adw.Sys.toast_overlay_new_raw()))?
+        adw.Sys.app_window_set_content(win, overlay)
         (win, overlay)
     }
 
     @inline(never)
     fn destroy_window(win: u64, toast_overlay: u64) {
         if toast_overlay != 0u64 {
-            adw.AdwSys.toast_overlay_set_child(toast_overlay, 0u64)
+            adw.Sys.toast_overlay_set_child(toast_overlay, 0u64)
         }
         if win != 0u64 {
-            adw.AdwSys.app_window_set_content(win, 0u64)
-            gtk.GtkSys.window_close(win)
+            adw.Sys.app_window_set_content(win, 0u64)
+            gtk.Sys.window_close(win)
         }
         if toast_overlay != 0u64 {
-            gobject.GObjectSys.unref(toast_overlay)
+            gobject.Sys.unref(toast_overlay)
         }
         if win != 0u64 {
-            gobject.GObjectSys.unref(win)
+            gobject.Sys.unref(win)
         }
     }
 
     fn window_set_root(toast_overlay: u64, root: u64) {
         if toast_overlay != 0u64 {
-            adw.AdwSys.toast_overlay_set_child(toast_overlay, root)
+            adw.Sys.toast_overlay_set_child(toast_overlay, root)
         }
     }
 
     fn window_present(win: u64) {
         if win != 0u64 {
-            gtk.GtkSys.window_present(win)
+            gtk.Sys.window_present(win)
         }
     }
 
     fn window_close(win: u64) {
         if win != 0u64 {
-            gtk.GtkSys.window_close(win)
+            gtk.Sys.window_close(win)
         }
     }
 
     fn window_add_max_width_breakpoint(win: u64, max_width_sp: i32, target: u64) {
         if win != 0u64 && target != 0u64 {
-            adw.AdwSys.app_window_add_max_width_breakpoint(win, max_width_sp, target)
+            adw.Sys.app_window_add_max_width_breakpoint(win, max_width_sp, target)
         }
     }
 
     fn apply_css(css: str) {
         if !css.is_empty() {
-            gtk.GtkSys.apply_css(css)
+            gtk.Sys.apply_css(css)
         }
     }
 
@@ -164,7 +164,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         slot: u32,
     ) {
         if win != 0u64 {
-            adw.AdwSys.present_alert(
+            adw.Sys.present_alert(
                 win,
                 heading,
                 body,
@@ -190,7 +190,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
             .Save => 1u32
             .SelectFolder => 2u32
         }
-        gtk.GtkSys.file_dialog(win, m, title, initial_name, slot)
+        gtk.Sys.file_dialog(win, m, title, initial_name, slot)
     }
 
     @inline(never)
@@ -203,17 +203,17 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
             return
         }
         if register {
-            let _ = gobject.GObjectSys.add_action(app, short_act, slot)
+            let _ = gobject.Sys.add_action(app, short_act, slot)
             if !accel.is_empty() {
-                gtk.GtkSys.app_set_accel(app, "app.${short_act}", accel)
+                gtk.Sys.app_set_accel(app, "app.${short_act}", accel)
             }
         } else {
-            gtk.GtkSys.app_set_accel(app, "app.${short_act}", "")
+            gtk.Sys.app_set_accel(app, "app.${short_act}", "")
         }
     }
 
     fn screenshot_widget(win: u64, path: str) fails { gobject.GError } {
-        let rc = gtk.GtkSys.screenshot_widget(win, path)
+        let rc = gtk.Sys.screenshot_widget(win, path)
         if rc != 0i32 {
             fail gobject.GError.IoFailed { detail: format_screenshot_err(rc) }
         }
@@ -221,22 +221,22 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
 
     @inline(always)
     fn begin_batch() {
-        gobject.GObjectSys.begin_batch()
+        gobject.Sys.begin_batch()
     }
 
     @inline(always)
     fn end_batch() {
-        gobject.GObjectSys.end_batch()
+        gobject.Sys.end_batch()
     }
 
     @inline(always)
     fn set_label_text(h: u64, text: [u8]) {
-        gtk.GtkSys.label_set_text(h, text)
+        gtk.Sys.label_set_text(h, text)
     }
 
     @inline(always)
     fn set_label_xalign(h: u64, xalign: f32) {
-        if h != 0u64 { gtk.GtkSys.label_set_xalign(h, xalign) }
+        if h != 0u64 { gtk.Sys.label_set_xalign(h, xalign) }
     }
 
     fn poll_events(
@@ -245,7 +245,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         mut out_text: [u8],
         mut out_text_written: u64,
     ) -> u64 {
-        gobject.GObjectSys.poll_events(
+        gobject.Sys.poll_events(
             bool_i32(may_block),
             mut out_events,
             mut out_text,
@@ -254,18 +254,18 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
     }
 
     fn timeout_once(delay_ms: u32, slot: u32, payload: i64) -> u32 {
-        gobject.GObjectSys.timeout_once(delay_ms, slot, payload)
+        gobject.Sys.timeout_once(delay_ms, slot, payload)
     }
 
     fn source_remove(source_id: u32) {
         if source_id != 0u32 {
-            let _ = gobject.GObjectSys.source_remove(source_id)
+            let _ = gobject.Sys.source_remove(source_id)
         }
     }
 
     fn add_frame_tick(win: u64, slot: u32) -> u32 {
         if win != 0u64 {
-            gtk.GtkSys.widget_add_tick(win, slot)
+            gtk.Sys.widget_add_tick(win, slot)
         } else {
             0u32
         }
@@ -273,7 +273,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
 
     fn remove_frame_tick(win: u64, tick_id: u32) {
         if win != 0u64 && tick_id != 0u32 {
-            gtk.GtkSys.widget_remove_tick(win, tick_id)
+            gtk.Sys.widget_remove_tick(win, tick_id)
         }
     }
 
@@ -296,123 +296,123 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         // Signal dispatch tag: 0=none, 1..7=gtk.connect_widget, 8=button_clicked, 9..15=adw.connect_widget(tag-8)
         let conn_tag: u32 = 0u32
         match kind {
-            .VBox => { res.main = gtk.GtkSys.box_new(1i32, spacing) }
-            .HBox => { res.main = gtk.GtkSys.box_new(0i32, spacing) }
-            .Clamp => { res.main = sink_raw(adw.AdwSys.clamp_new_raw()) }
+            .VBox => { res.main = gtk.Sys.box_new(1i32, spacing) }
+            .HBox => { res.main = gtk.Sys.box_new(0i32, spacing) }
+            .Clamp => { res.main = sink_raw(adw.Sys.clamp_new_raw()) }
             .Scroll => {
-                res.main = gtk.GtkSys.scrolled_window_new()
-                if res.main != 0u64 { gtk.GtkSys.scrolled_window_set_policy(res.main, 1i32, 1i32) }
+                res.main = gtk.Sys.scrolled_window_new()
+                if res.main != 0u64 { gtk.Sys.scrolled_window_set_policy(res.main, 1i32, 1i32) }
             }
-            .PrefsPage => { res.main = sink_raw(adw.AdwSys.prefs_page_new_raw()) }
-            .PrefsGroup => { res.main = sink_raw(adw.AdwSys.prefs_group_new_raw()) }
+            .PrefsPage => { res.main = sink_raw(adw.Sys.prefs_page_new_raw()) }
+            .PrefsGroup => { res.main = sink_raw(adw.Sys.prefs_group_new_raw()) }
             .ToolbarView => {
-                let tv = adw.AdwSys.toolbar_view_new()
-                let hb = adw.AdwSys.header_bar_new()
-                let wt = adw.AdwSys.window_title_new("", "")
-                let sb = gtk.GtkSys.box_new(0i32, 6i32)
-                let eb = gtk.GtkSys.box_new(0i32, 6i32)
-                gtk.GtkSys.widget_set_visible(sb, 0i32)
-                gtk.GtkSys.widget_set_visible(eb, 0i32)
-                adw.AdwSys.header_bar_set_title_widget(hb, wt)
-                adw.AdwSys.header_bar_pack_start(hb, sb)
-                adw.AdwSys.header_bar_pack_end(hb, eb)
-                adw.AdwSys.toolbar_view_add_top_bar(tv, hb)
+                let tv = adw.Sys.toolbar_view_new()
+                let hb = adw.Sys.header_bar_new()
+                let wt = adw.Sys.window_title_new("", "")
+                let sb = gtk.Sys.box_new(0i32, 6i32)
+                let eb = gtk.Sys.box_new(0i32, 6i32)
+                gtk.Sys.widget_set_visible(sb, 0i32)
+                gtk.Sys.widget_set_visible(eb, 0i32)
+                adw.Sys.header_bar_set_title_widget(hb, wt)
+                adw.Sys.header_bar_pack_start(hb, sb)
+                adw.Sys.header_bar_pack_end(hb, eb)
+                adw.Sys.toolbar_view_add_top_bar(tv, hb)
                 res = WidgetHandles { main: tv, aux1: hb, aux2: wt, aux3: sb, aux4: eb }
             }
             .SplitView => {
-                let sv = sink_raw(adw.AdwSys.split_view_new_raw())
-                let sbox = gtk.GtkSys.box_new(1i32, 0i32)
-                let cbox = gtk.GtkSys.box_new(1i32, 0i32)
-                gtk.GtkSys.widget_set_expand(sbox, 1i32, 1i32)
-                gtk.GtkSys.widget_set_expand(cbox, 1i32, 1i32)
-                let spage = sink_raw(adw.AdwSys.nav_page_new_raw(sbox, EMPTY_Z[..]))
-                let cpage = sink_raw(adw.AdwSys.nav_page_new_raw(cbox, EMPTY_Z[..]))
-                adw.AdwSys.split_view_set_sidebar(sv, spage)
-                adw.AdwSys.split_view_set_content(sv, cpage)
+                let sv = sink_raw(adw.Sys.split_view_new_raw())
+                let sbox = gtk.Sys.box_new(1i32, 0i32)
+                let cbox = gtk.Sys.box_new(1i32, 0i32)
+                gtk.Sys.widget_set_expand(sbox, 1i32, 1i32)
+                gtk.Sys.widget_set_expand(cbox, 1i32, 1i32)
+                let spage = sink_raw(adw.Sys.nav_page_new_raw(sbox, EMPTY_Z[..]))
+                let cpage = sink_raw(adw.Sys.nav_page_new_raw(cbox, EMPTY_Z[..]))
+                adw.Sys.split_view_set_sidebar(sv, spage)
+                adw.Sys.split_view_set_content(sv, cpage)
                 res = WidgetHandles { main: sv, aux1: spage, aux2: cpage, aux3: sbox, aux4: cbox }
             }
-            .ListBox => { res.main = sink_raw(gtk.GtkSys.listbox_new_raw()); conn_tag = gtk.CONN_LISTBOX }
-            .ExpanderRow => { res.main = sink_raw(adw.AdwSys.expander_row_new_raw()); conn_tag = 8u32 + adw.CONN_EXPANDER_ROW }
-            .BottomSheet => { res.main = sink_raw(adw.AdwSys.bottom_sheet_new_raw()); conn_tag = 8u32 + adw.CONN_BOTTOM_SHEET }
+            .ListBox => { res.main = sink_raw(gtk.Sys.listbox_new_raw()); conn_tag = gtk.CONN_LISTBOX }
+            .ExpanderRow => { res.main = sink_raw(adw.Sys.expander_row_new_raw()); conn_tag = 8u32 + adw.CONN_EXPANDER_ROW }
+            .BottomSheet => { res.main = sink_raw(adw.Sys.bottom_sheet_new_raw()); conn_tag = 8u32 + adw.CONN_BOTTOM_SHEET }
             .ViewStack => {
-                let box_h = gtk.GtkSys.box_new(1i32, 0i32)
-                let stack = sink_raw(adw.AdwSys.view_stack_new_raw())
-                let sw = sink_raw(adw.AdwSys.view_switcher_new_raw())
-                adw.AdwSys.view_switcher_set_stack(sw, stack)
-                adw.AdwSys.view_switcher_set_policy(sw, 1i32)
+                let box_h = gtk.Sys.box_new(1i32, 0i32)
+                let stack = sink_raw(adw.Sys.view_stack_new_raw())
+                let sw = sink_raw(adw.Sys.view_switcher_new_raw())
+                adw.Sys.view_switcher_set_stack(sw, stack)
+                adw.Sys.view_switcher_set_policy(sw, 1i32)
                 gtk.widget_set_align(sw, 3i32, 1i32)
-                gtk.GtkSys.widget_set_visible(sw, 0i32)
-                gtk.GtkSys.widget_set_expand(stack, 1i32, 1i32)
-                gtk.GtkSys.box_append(box_h, sw)
-                gtk.GtkSys.box_append(box_h, stack)
-                let hid2 = if stack != 0u64 && slot != 0u32 { adw.AdwSys.connect_widget(stack, adw.CONN_VIEW_STACK, slot) } else { 0u64 }
+                gtk.Sys.widget_set_visible(sw, 0i32)
+                gtk.Sys.widget_set_expand(stack, 1i32, 1i32)
+                gtk.Sys.box_append(box_h, sw)
+                gtk.Sys.box_append(box_h, stack)
+                let hid2 = if stack != 0u64 && slot != 0u32 { adw.Sys.connect_widget(stack, adw.CONN_VIEW_STACK, slot) } else { 0u64 }
                 res = WidgetHandles { main: box_h, aux1: stack, aux2: sw, handler_id2: hid2 }
             }
-            .ViewPage => { res.main = gtk.GtkSys.box_new(1i32, 0i32) }
-            .Label => { res.main = sink_raw(gtk.GtkSys.label_new_raw(EMPTY_Z[..])) }
-            .Button | .IconButton => { res.main = sink_raw(gtk.GtkSys.button_new_raw()); conn_tag = 8u32 }
+            .ViewPage => { res.main = gtk.Sys.box_new(1i32, 0i32) }
+            .Label => { res.main = sink_raw(gtk.Sys.label_new_raw(EMPTY_Z[..])) }
+            .Button | .IconButton => { res.main = sink_raw(gtk.Sys.button_new_raw()); conn_tag = 8u32 }
             .MenuButton => {
-                let mb = sink_raw(gtk.GtkSys.menu_button_new_raw())
-                let menu = gobject.GObjectSys.menu_new()
-                if mb != 0u64 { gtk.GtkSys.menu_button_set_menu(mb, menu) }
+                let mb = sink_raw(gtk.Sys.menu_button_new_raw())
+                let menu = gobject.Sys.menu_new()
+                if mb != 0u64 { gtk.Sys.menu_button_set_menu(mb, menu) }
                 res = WidgetHandles { main: mb, aux1: menu }
             }
-            .ToggleButton => { res.main = sink_raw(gtk.GtkSys.toggle_button_new_raw(EMPTY_Z[..])); conn_tag = gtk.CONN_TOGGLE_BUTTON }
-            .Switch => { res.main = sink_raw(gtk.GtkSys.switch_new_raw()); conn_tag = gtk.CONN_SWITCH }
-            .CheckButton => { res.main = sink_raw(gtk.GtkSys.check_button_new_raw(EMPTY_Z[..])); conn_tag = gtk.CONN_CHECK_BUTTON }
-            .Entry => { res.main = sink_raw(gtk.GtkSys.entry_new_raw()); conn_tag = gtk.CONN_EDITABLE }
-            .SearchEntry => { res.main = sink_raw(gtk.GtkSys.search_entry_new_raw()); conn_tag = gtk.CONN_SEARCH_ENTRY }
+            .ToggleButton => { res.main = sink_raw(gtk.Sys.toggle_button_new_raw(EMPTY_Z[..])); conn_tag = gtk.CONN_TOGGLE_BUTTON }
+            .Switch => { res.main = sink_raw(gtk.Sys.switch_new_raw()); conn_tag = gtk.CONN_SWITCH }
+            .CheckButton => { res.main = sink_raw(gtk.Sys.check_button_new_raw(EMPTY_Z[..])); conn_tag = gtk.CONN_CHECK_BUTTON }
+            .Entry => { res.main = sink_raw(gtk.Sys.entry_new_raw()); conn_tag = gtk.CONN_EDITABLE }
+            .SearchEntry => { res.main = sink_raw(gtk.Sys.search_entry_new_raw()); conn_tag = gtk.CONN_SEARCH_ENTRY }
             .Scale => {
-                res.main = sink_raw(gtk.GtkSys.scale_new_raw(orientation.raw(), min_val, max_val, step))
-                if res.main != 0u64 { gtk.GtkSys.scale_set_draw_value(res.main, 1i32) }
+                res.main = sink_raw(gtk.Sys.scale_new_raw(orientation.raw(), min_val, max_val, step))
+                if res.main != 0u64 { gtk.Sys.scale_set_draw_value(res.main, 1i32) }
                 conn_tag = gtk.CONN_SCALE
             }
-            .ProgressBar => { res.main = sink_raw(gtk.GtkSys.progress_bar_new_raw()) }
+            .ProgressBar => { res.main = sink_raw(gtk.Sys.progress_bar_new_raw()) }
             .Image => {
-                res.main = sink_raw(gtk.GtkSys.image_new_icon_raw(EMPTY_Z[..]))
-                if res.main != 0u64 { gtk.GtkSys.image_set_pixel_size(res.main, 16i32) }
+                res.main = sink_raw(gtk.Sys.image_new_icon_raw(EMPTY_Z[..]))
+                if res.main != 0u64 { gtk.Sys.image_set_pixel_size(res.main, 16i32) }
             }
-            .Separator => { res.main = sink_raw(gtk.GtkSys.separator_new_raw(orientation.raw())) }
+            .Separator => { res.main = sink_raw(gtk.Sys.separator_new_raw(orientation.raw())) }
             .ActionRow => {
-                let row = sink_raw(adw.AdwSys.action_row_new_raw())
-                let btn = sink_raw(gtk.GtkSys.button_new_raw())
-                gtk.GtkSys.button_set_icon_name_raw(btn, ICON_NEXT_Z[..])
-                gtk.GtkSys.widget_add_css_class_raw(btn, CSS_FLAT_Z[..])
+                let row = sink_raw(adw.Sys.action_row_new_raw())
+                let btn = sink_raw(gtk.Sys.button_new_raw())
+                gtk.Sys.button_set_icon_name_raw(btn, ICON_NEXT_Z[..])
+                gtk.Sys.widget_add_css_class_raw(btn, CSS_FLAT_Z[..])
                 gtk.widget_set_align(btn, 2i32, 3i32)
-                adw.AdwSys.action_row_add_suffix(row, btn)
-                adw.AdwSys.action_row_set_activatable(row, btn)
-                let hid2 = if slot != 0u32 { gtk.GtkSys.button_connect_clicked(btn, slot) } else { 0u64 }
+                adw.Sys.action_row_add_suffix(row, btn)
+                adw.Sys.action_row_set_activatable(row, btn)
+                let hid2 = if slot != 0u32 { gtk.Sys.button_connect_clicked(btn, slot) } else { 0u64 }
                 res = WidgetHandles { main: row, aux1: btn, handler_id2: hid2 }
             }
             .InfoRow => {
-                let row = sink_raw(adw.AdwSys.action_row_new_raw())
-                let lbl = sink_raw(gtk.GtkSys.label_new_raw(EMPTY_Z[..]))
-                gtk.GtkSys.widget_add_css_class_raw(lbl, CSS_DIM_Z[..])
+                let row = sink_raw(adw.Sys.action_row_new_raw())
+                let lbl = sink_raw(gtk.Sys.label_new_raw(EMPTY_Z[..]))
+                gtk.Sys.widget_add_css_class_raw(lbl, CSS_DIM_Z[..])
                 gtk.widget_set_align(lbl, 2i32, 3i32)
-                adw.AdwSys.action_row_add_suffix(row, lbl)
+                adw.Sys.action_row_add_suffix(row, lbl)
                 res = WidgetHandles { main: row, aux1: lbl }
             }
-            .SwitchRow => { res.main = sink_raw(adw.AdwSys.switch_row_new_raw()); conn_tag = 8u32 + adw.CONN_SWITCH_ROW }
-            .EntryRow => { res.main = sink_raw(adw.AdwSys.entry_row_new_raw()); conn_tag = gtk.CONN_EDITABLE }
-            .ComboRow => { res.main = sink_raw(adw.AdwSys.combo_row_new_raw()); conn_tag = 8u32 + adw.CONN_COMBO_ROW }
-            .SpinRow => { res.main = sink_raw(adw.AdwSys.spin_row_new_raw(min_val, max_val, step)); conn_tag = 8u32 + adw.CONN_SPIN_ROW }
-            .StatusPage => { res.main = sink_raw(adw.AdwSys.status_page_new_raw()) }
-            .Banner => { res.main = sink_raw(adw.AdwSys.banner_new_raw(EMPTY_Z[..])); conn_tag = 8u32 + adw.CONN_BANNER }
-            .VList => { res.main = gtk.GtkSys.vlist_new(slot) }
-            .Canvas => { res.main = gtk.GtkSys.canvas_new(min_val.to_i32(), max_val.to_i32()) }
+            .SwitchRow => { res.main = sink_raw(adw.Sys.switch_row_new_raw()); conn_tag = 8u32 + adw.CONN_SWITCH_ROW }
+            .EntryRow => { res.main = sink_raw(adw.Sys.entry_row_new_raw()); conn_tag = gtk.CONN_EDITABLE }
+            .ComboRow => { res.main = sink_raw(adw.Sys.combo_row_new_raw()); conn_tag = 8u32 + adw.CONN_COMBO_ROW }
+            .SpinRow => { res.main = sink_raw(adw.Sys.spin_row_new_raw(min_val, max_val, step)); conn_tag = 8u32 + adw.CONN_SPIN_ROW }
+            .StatusPage => { res.main = sink_raw(adw.Sys.status_page_new_raw()) }
+            .Banner => { res.main = sink_raw(adw.Sys.banner_new_raw(EMPTY_Z[..])); conn_tag = 8u32 + adw.CONN_BANNER }
+            .VList => { res.main = gtk.Sys.vlist_new(slot) }
+            .Canvas => { res.main = gtk.Sys.canvas_new(min_val.to_i32(), max_val.to_i32()) }
             _ => {}
         }
         let h = check_handle(res.main)?
         if kind.default_expand() {
-            gtk.GtkSys.widget_set_expand(h, 1i32, 1i32)
+            gtk.Sys.widget_set_expand(h, 1i32, 1i32)
         }
         if slot != 0u32 && conn_tag != 0u32 {
             res.handler_id = if conn_tag == 8u32 {
-                gtk.GtkSys.button_connect_clicked(h, slot)
+                gtk.Sys.button_connect_clicked(h, slot)
             } else if conn_tag < 8u32 {
-                gtk.GtkSys.connect_widget(h, conn_tag, slot)
+                gtk.Sys.connect_widget(h, conn_tag, slot)
             } else {
-                adw.AdwSys.connect_widget(h, conn_tag - 8u32, slot)
+                adw.Sys.connect_widget(h, conn_tag - 8u32, slot)
             }
         }
         res
@@ -421,26 +421,26 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
     @inline(never)
     fn destroy_widget(kind: NodeKind, handles: WidgetHandles) {
         if handles.main != 0u64 && handles.handler_id != 0u64 {
-            gobject.GObjectSys.signal_disconnect(handles.main, handles.handler_id)
+            gobject.Sys.signal_disconnect(handles.main, handles.handler_id)
         }
         if handles.aux1 != 0u64 && handles.handler_id2 != 0u64 {
-            gobject.GObjectSys.signal_disconnect(handles.aux1, handles.handler_id2)
+            gobject.Sys.signal_disconnect(handles.aux1, handles.handler_id2)
         }
         if kind == .MenuButton && handles.main != 0u64 {
-            gtk.GtkSys.menu_button_set_menu(handles.main, 0u64)
+            gtk.Sys.menu_button_set_menu(handles.main, 0u64)
         } else if kind == .ViewStack {
             if handles.aux2 != 0u64 {
-                adw.AdwSys.view_switcher_set_stack(handles.aux2, 0u64)
+                adw.Sys.view_switcher_set_stack(handles.aux2, 0u64)
             }
             if handles.main != 0u64 {
                 gtk.box_clear(handles.main)
             }
         }
-        if handles.aux4 != 0u64 { gobject.GObjectSys.unref(handles.aux4) }
-        if handles.aux3 != 0u64 { gobject.GObjectSys.unref(handles.aux3) }
-        if handles.aux2 != 0u64 { gobject.GObjectSys.unref(handles.aux2) }
-        if handles.aux1 != 0u64 { gobject.GObjectSys.unref(handles.aux1) }
-        if handles.main != 0u64 { gobject.GObjectSys.unref(handles.main) }
+        if handles.aux4 != 0u64 { gobject.Sys.unref(handles.aux4) }
+        if handles.aux3 != 0u64 { gobject.Sys.unref(handles.aux3) }
+        if handles.aux2 != 0u64 { gobject.Sys.unref(handles.aux2) }
+        if handles.aux1 != 0u64 { gobject.Sys.unref(handles.aux1) }
+        if handles.main != 0u64 { gobject.Sys.unref(handles.main) }
     }
 
     @inline(never)
@@ -448,17 +448,17 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         if h == 0u64 { return }
         let v = bool_i32(val)
         match op {
-            .Visible | .ViewStackSwitcher => gtk.GtkSys.widget_set_visible(h, v)
-            .Sensitive => gtk.GtkSys.widget_set_sensitive(h, v)
-            .LabelWrap => gtk.GtkSys.label_set_wrap(h, v)
-            .LabelSelectable => gtk.GtkSys.label_set_selectable(h, v)
-            .ToggleButtonActive => gtk.GtkSys.toggle_button_set_active(h, v)
-            .SwitchActive => gtk.GtkSys.switch_set_active(h, v)
-            .CheckButtonActive => gtk.GtkSys.check_button_set_active(h, v)
-            .SwitchRowActive => adw.AdwSys.switch_row_set_active(h, v)
-            .BannerRevealed => adw.AdwSys.banner_set_revealed(h, v)
-            .ExpanderRowExpanded => adw.AdwSys.expander_row_set_expanded(h, v)
-            .BottomSheetOpen => adw.AdwSys.bottom_sheet_set_open(h, v)
+            .Visible | .ViewStackSwitcher => gtk.Sys.widget_set_visible(h, v)
+            .Sensitive => gtk.Sys.widget_set_sensitive(h, v)
+            .LabelWrap => gtk.Sys.label_set_wrap(h, v)
+            .LabelSelectable => gtk.Sys.label_set_selectable(h, v)
+            .ToggleButtonActive => gtk.Sys.toggle_button_set_active(h, v)
+            .SwitchActive => gtk.Sys.switch_set_active(h, v)
+            .CheckButtonActive => gtk.Sys.check_button_set_active(h, v)
+            .SwitchRowActive => adw.Sys.switch_row_set_active(h, v)
+            .BannerRevealed => adw.Sys.banner_set_revealed(h, v)
+            .ExpanderRowExpanded => adw.Sys.expander_row_set_expanded(h, v)
+            .BottomSheetOpen => adw.Sys.bottom_sheet_set_open(h, v)
             _ => {}
         }
     }
@@ -468,7 +468,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
     fn set_str_prop(op: PropOp, h: u64, s: str) {
         if h == 0u64 { return }
         if op == .EditableText {
-            gtk.GtkSys.editable_set_text(h, s)
+            gtk.Sys.editable_set_text(h, s)
             return
         }
         if op == .ComboRowItems {
@@ -483,37 +483,37 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         let raw = buf.view_of()
         let opt: Option<[u8]> = if s.is_empty() { .None } else { .Some(raw) }
         match op {
-            .AddCssClass => if !s.is_empty() { gtk.GtkSys.widget_add_css_class_raw(h, raw) }
-            .RemoveCssClass => if !s.is_empty() { gtk.GtkSys.widget_remove_css_class_raw(h, raw) }
-            .Tooltip => gtk.GtkSys.widget_set_tooltip_raw(h, opt)
-            .ButtonLabel => gtk.GtkSys.button_set_label_raw(h, raw)
-            .ButtonIcon => gtk.GtkSys.button_set_icon_name_raw(h, raw)
-            .EntryPlaceholder => gtk.GtkSys.entry_set_placeholder_raw(h, raw)
-            .SearchEntryPlaceholder => gtk.GtkSys.search_entry_set_placeholder_raw(h, raw)
+            .AddCssClass => if !s.is_empty() { gtk.Sys.widget_add_css_class_raw(h, raw) }
+            .RemoveCssClass => if !s.is_empty() { gtk.Sys.widget_remove_css_class_raw(h, raw) }
+            .Tooltip => gtk.Sys.widget_set_tooltip_raw(h, opt)
+            .ButtonLabel => gtk.Sys.button_set_label_raw(h, raw)
+            .ButtonIcon => gtk.Sys.button_set_icon_name_raw(h, raw)
+            .EntryPlaceholder => gtk.Sys.entry_set_placeholder_raw(h, raw)
+            .SearchEntryPlaceholder => gtk.Sys.search_entry_set_placeholder_raw(h, raw)
             .ProgressText => {
                 if s.is_empty() {
-                    gtk.GtkSys.progress_bar_set_show_text(h, 0i32)
+                    gtk.Sys.progress_bar_set_show_text(h, 0i32)
                 } else {
-                    gtk.GtkSys.progress_bar_set_show_text(h, 1i32)
-                    gtk.GtkSys.progress_bar_set_text_raw(h, raw)
+                    gtk.Sys.progress_bar_set_show_text(h, 1i32)
+                    gtk.Sys.progress_bar_set_text_raw(h, raw)
                 }
             }
-            .ImageIcon => gtk.GtkSys.image_set_icon_raw(h, raw)
-            .MenuButtonIcon => gtk.GtkSys.menu_button_set_icon_raw(h, raw)
-            .PrefsGroupTitle => adw.AdwSys.prefs_group_set_title_raw(h, raw)
-            .PrefsGroupDesc => adw.AdwSys.prefs_group_set_desc_raw(h, opt)
-            .RowTitle => adw.AdwSys.prefs_row_set_title_raw(h, raw)
-            .ActionRowSubtitle => adw.AdwSys.action_row_set_subtitle_raw(h, opt)
-            .WindowTitle => adw.AdwSys.window_title_set_title_raw(h, raw)
-            .WindowSubtitle => adw.AdwSys.window_title_set_subtitle_raw(h, raw)
-            .NavPageTitle => adw.AdwSys.nav_page_set_title_raw(h, raw)
-            .StatusPageIcon => adw.AdwSys.status_page_set_icon_raw(h, opt)
-            .StatusPageTitle => adw.AdwSys.status_page_set_title_raw(h, raw)
-            .StatusPageDesc => adw.AdwSys.status_page_set_desc_raw(h, opt)
-            .BannerTitle => adw.AdwSys.banner_set_title_raw(h, raw)
-            .BannerButtonLabel => adw.AdwSys.banner_set_button_label_raw(h, opt)
-            .ExpanderRowSubtitle => adw.AdwSys.expander_row_set_subtitle_raw(h, opt)
-            .ViewStackVisible => if !s.is_empty() { adw.AdwSys.view_stack_set_visible_raw(h, raw) }
+            .ImageIcon => gtk.Sys.image_set_icon_raw(h, raw)
+            .MenuButtonIcon => gtk.Sys.menu_button_set_icon_raw(h, raw)
+            .PrefsGroupTitle => adw.Sys.prefs_group_set_title_raw(h, raw)
+            .PrefsGroupDesc => adw.Sys.prefs_group_set_desc_raw(h, opt)
+            .RowTitle => adw.Sys.prefs_row_set_title_raw(h, raw)
+            .ActionRowSubtitle => adw.Sys.action_row_set_subtitle_raw(h, opt)
+            .WindowTitle => adw.Sys.window_title_set_title_raw(h, raw)
+            .WindowSubtitle => adw.Sys.window_title_set_subtitle_raw(h, raw)
+            .NavPageTitle => adw.Sys.nav_page_set_title_raw(h, raw)
+            .StatusPageIcon => adw.Sys.status_page_set_icon_raw(h, opt)
+            .StatusPageTitle => adw.Sys.status_page_set_title_raw(h, raw)
+            .StatusPageDesc => adw.Sys.status_page_set_desc_raw(h, opt)
+            .BannerTitle => adw.Sys.banner_set_title_raw(h, raw)
+            .BannerButtonLabel => adw.Sys.banner_set_button_label_raw(h, opt)
+            .ExpanderRowSubtitle => adw.Sys.expander_row_set_subtitle_raw(h, opt)
+            .ViewStackVisible => if !s.is_empty() { adw.Sys.view_stack_set_visible_raw(h, raw) }
             _ => {}
         }
     }
@@ -522,17 +522,17 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
     fn set_i32_prop(op: PropOp, h: u64, a: i32, b: i32) {
         if h == 0u64 { return }
         match op {
-            .BoxSpacing => gtk.GtkSys.box_set_spacing(h, a)
-            .Expand => gtk.GtkSys.widget_set_expand(h, a, b)
+            .BoxSpacing => gtk.Sys.box_set_spacing(h, a)
+            .Expand => gtk.Sys.widget_set_expand(h, a, b)
             .Align => gtk.widget_set_align(h, a, b)
-            .SizeRequest => gtk.GtkSys.widget_set_size_request(h, a, b)
-            .ImagePixelSize => if a > 0i32 { gtk.GtkSys.image_set_pixel_size(h, a) }
-            .ClampMaxSize => adw.AdwSys.clamp_set_max_size(h, a)
+            .SizeRequest => gtk.Sys.widget_set_size_request(h, a, b)
+            .ImagePixelSize => if a > 0i32 { gtk.Sys.image_set_pixel_size(h, a) }
+            .ClampMaxSize => adw.Sys.clamp_set_max_size(h, a)
             .ListBoxSelection => {
-                gtk.GtkSys.listbox_set_selection_mode(h, a)
+                gtk.Sys.listbox_set_selection_mode(h, a)
                 if b >= 0i32 { gtk.listbox_select_index(h, b) }
             }
-            .ComboRowSelected => adw.AdwSys.combo_row_set_selected(h, a.to_u32())
+            .ComboRowSelected => adw.Sys.combo_row_set_selected(h, a.to_u32())
             .CanvasSize => gtk.canvas_set_size(h, a, b)
             _ => {}
         }
@@ -542,9 +542,9 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
     fn set_f64_prop(op: PropOp, h: u64, val: f64) {
         if h == 0u64 { return }
         match op {
-            .ScaleValue => gtk.GtkSys.scale_set_value(h, val)
-            .ProgressFraction => gtk.GtkSys.progress_bar_set_fraction(h, val)
-            .SpinRowValue => adw.AdwSys.spin_row_set_value(h, val)
+            .ScaleValue => gtk.Sys.scale_set_value(h, val)
+            .ProgressFraction => gtk.Sys.progress_bar_set_fraction(h, val)
+            .SpinRowValue => adw.Sys.spin_row_set_value(h, val)
             _ => {}
         }
     }
@@ -554,7 +554,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
     }
 
     fn set_vlist_rows(h: u64, rows_tsv: str) {
-        gtk.GtkSys.vlist_set_rows(h, rows_tsv)
+        gtk.Sys.vlist_set_rows(h, rows_tsv)
     }
 
     @inline(never)
@@ -563,16 +563,16 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         if menu == 0u64 {
             return
         }
-        gobject.GObjectSys.menu_clear(menu)
+        gobject.Sys.menu_clear(menu)
         let i: u64 = 0u64
         while i < items.len() {
             let short_act = strip_app_prefix(items[i].action)
             let detailed = if short_act.is_empty() { "" } else { "app.${short_act}" }
-            gobject.GObjectSys.menu_append(menu, items[i].label, detailed)
+            gobject.Sys.menu_append(menu, items[i].label, detailed)
             if app != 0u64 && !short_act.is_empty() {
-                let _ = gobject.GObjectSys.add_action(app, short_act, slot)
+                let _ = gobject.Sys.add_action(app, short_act, slot)
                 if !items[i].accel.is_empty() {
-                    gtk.GtkSys.app_set_accel(app, detailed, items[i].accel)
+                    gtk.Sys.app_set_accel(app, detailed, items[i].accel)
                 }
             }
             i += 1u64
@@ -585,7 +585,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
 
     fn set_canvas_cmds(h: u64, cmds: [gtk.CanvasCmd]) {
         if h != 0u64 {
-            gtk.GtkSys.canvas_set_cmds(h, cmds)
+            gtk.Sys.canvas_set_cmds(h, cmds)
         }
     }
 
@@ -607,36 +607,36 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
         if target_box != 0u64 {
             if op == CONTAINER_ATTACH {
-                if parent_kind == .ToolbarView { gtk.GtkSys.widget_set_visible(target_box, 1i32) }
-                gtk.GtkSys.box_append(target_box, child)
+                if parent_kind == .ToolbarView { gtk.Sys.widget_set_visible(target_box, 1i32) }
+                gtk.Sys.box_append(target_box, child)
             } else if op == CONTAINER_DETACH {
-                gtk.GtkSys.box_remove(target_box, child)
+                gtk.Sys.box_remove(target_box, child)
             } else {
                 gtk.box_clear(target_box)
-                if parent_kind == .ToolbarView { gtk.GtkSys.widget_set_visible(target_box, 0i32) }
+                if parent_kind == .ToolbarView { gtk.Sys.widget_set_visible(target_box, 0i32) }
             }
             return
         }
         let ch = if op == CONTAINER_ATTACH { child } else { 0u64 }
         match parent_kind {
-            .Clamp => adw.AdwSys.clamp_set_child(parent.main, ch)
-            .Scroll => gtk.GtkSys.scrolled_window_set_child(parent.main, ch)
-            .ToolbarView => adw.AdwSys.toolbar_view_set_content(parent.main, ch)
+            .Clamp => adw.Sys.clamp_set_child(parent.main, ch)
+            .Scroll => gtk.Sys.scrolled_window_set_child(parent.main, ch)
+            .ToolbarView => adw.Sys.toolbar_view_set_content(parent.main, ch)
             .BottomSheet => match slot_role {
-                .Sheet => adw.AdwSys.bottom_sheet_set_sheet(parent.main, ch)
-                _ => adw.AdwSys.bottom_sheet_set_content(parent.main, ch)
+                .Sheet => adw.Sys.bottom_sheet_set_sheet(parent.main, ch)
+                _ => adw.Sys.bottom_sheet_set_content(parent.main, ch)
             }
-            .PrefsPage => if op == CONTAINER_ATTACH { adw.AdwSys.prefs_page_add(parent.main, child) }
+            .PrefsPage => if op == CONTAINER_ATTACH { adw.Sys.prefs_page_add(parent.main, child) }
             .PrefsGroup => {
-                if op == CONTAINER_ATTACH { adw.AdwSys.prefs_group_add(parent.main, child) }
-                else if op == CONTAINER_DETACH { adw.AdwSys.prefs_group_remove(parent.main, child) }
+                if op == CONTAINER_ATTACH { adw.Sys.prefs_group_add(parent.main, child) }
+                else if op == CONTAINER_DETACH { adw.Sys.prefs_group_remove(parent.main, child) }
             }
             .ExpanderRow => {
-                if op == CONTAINER_ATTACH { adw.AdwSys.expander_row_add_row(parent.main, child) }
-                else if op == CONTAINER_DETACH { adw.AdwSys.expander_row_remove(parent.main, child) }
+                if op == CONTAINER_ATTACH { adw.Sys.expander_row_add_row(parent.main, child) }
+                else if op == CONTAINER_DETACH { adw.Sys.expander_row_remove(parent.main, child) }
             }
             .ListBox => {
-                if op == CONTAINER_ATTACH { gtk.GtkSys.listbox_append(parent.main, child) }
+                if op == CONTAINER_ATTACH { gtk.Sys.listbox_append(parent.main, child) }
                 else if op == CONTAINER_CLEAR { gtk.listbox_clear(parent.main) }
             }
             _ => {}

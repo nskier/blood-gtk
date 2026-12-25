@@ -54,30 +54,30 @@ priv const WINDOW_UI_XML: str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
 </interface>"
 
 priv fn run_plain(screenshot: Option<str>, initial_clicks: u64) -> u8 needs {
-    gobject.GObjectSys,
-    gtk.GtkSys,
-    gtk.GtkGirSys,
+    gobject.Sys,
+    gtk.Sys,
+    gtk.GirSys,
 } fails { gobject.GError } {
     let app = gtk.app_new("org.bloodlang.PlainGtk", gtk.APP_NON_UNIQUE)?
     defer {
-        gtk.GtkSys.app_release(gobject.as_handle(app).raw())
+        gtk.Sys.app_release(gobject.as_handle(app).raw())
         gobject.unref(move app)
     }
 
     let win = gtk.app_window_new(gobject.as_handle(app))?
     defer gobject.unref(move win)
     let win_h = gobject.as_handle(win)
-    gtk.GtkSys.window_set_title(win_h.raw(), "Plain GTK4 (No Libadwaita)")
-    gtk.GtkSys.window_set_default_size(win_h.raw(), 440i32, 280i32)
+    gtk.Sys.window_set_title(win_h.raw(), "Plain GTK4 (No Libadwaita)")
+    gtk.Sys.window_set_default_size(win_h.raw(), 440i32, 280i32)
     if screenshot.is_some() {
-        gtk.GtkSys.window_set_resizable(win_h.raw(), 0i32)
-        gtk.GtkSys.widget_set_size_request(win_h.raw(), 440i32, 280i32)
+        gtk.Sys.window_set_resizable(win_h.raw(), 0i32)
+        gtk.Sys.widget_set_size_request(win_h.raw(), 440i32, 280i32)
     }
-    let _ = gtk.GtkSys.window_connect_close(win_h.raw(), 1u32)
+    let _ = gtk.Sys.window_connect_close(win_h.raw(), 1u32)
 
     let hb = gtk.header_bar_new()?
     defer gobject.unref(move hb)
-    gtk.GtkSys.window_set_titlebar(win_h.raw(), gobject.as_handle(hb).raw())
+    gtk.Sys.window_set_titlebar(win_h.raw(), gobject.as_handle(hb).raw())
 
     // Load typed widgets from GtkBuilder XML via `blood_gir ui`-generated `WindowTemplate`
     let tpl = WindowTemplate.load(WINDOW_UI_XML)?
@@ -92,22 +92,22 @@ priv fn run_plain(screenshot: Option<str>, initial_clicks: u64) -> u8 needs {
     let reset_btn = tpl.reset_btn()?
     defer gobject.unref(move reset_btn)
 
-    // Exercise a direct GIR-generated GTK4 method (`GtkGirSys`) on `GtkBox`:
+    // Exercise a direct GIR-generated GTK4 method (`GirSys`) on `GtkBox`:
     let spacing = gtk.BoxWidget.get_spacing(gobject.as_handle(root_box))
     let _ = spacing
 
     let clicks: u64 = initial_clicks
     if clicks > 0u64 {
-        gtk.GtkSys.label_set_text(gobject.as_handle(clicks_lbl).raw(), "Clicks: $clicks")
+        gtk.Sys.label_set_text(gobject.as_handle(clicks_lbl).raw(), "Clicks: $clicks")
     }
-    let _ = gtk.GtkSys.button_connect_clicked(gobject.as_handle(inc_btn).raw(), 10u32)
-    let _ = gtk.GtkSys.button_connect_clicked(gobject.as_handle(reset_btn).raw(), 11u32)
-    gtk.GtkSys.window_set_child(win_h.raw(), gobject.as_handle(root_box).raw())
-    gtk.GtkSys.window_present(win_h.raw())
+    let _ = gtk.Sys.button_connect_clicked(gobject.as_handle(inc_btn).raw(), 10u32)
+    let _ = gtk.Sys.button_connect_clicked(gobject.as_handle(reset_btn).raw(), 11u32)
+    gtk.Sys.window_set_child(win_h.raw(), gobject.as_handle(root_box).raw())
+    gtk.Sys.window_present(win_h.raw())
 
     if screenshot is .Some(path) {
         gtk.screenshot_widget(win_h, path)?
-        gtk.GtkSys.window_close(win_h.raw())
+        gtk.Sys.window_close(win_h.raw())
         return 0u8
     }
 
@@ -123,7 +123,7 @@ priv fn run_plain(screenshot: Option<str>, initial_clicks: u64) -> u8 needs {
     let running = true
     while running {
         let written: u64 = 0u64
-        let n = gobject.GObjectSys.poll_events(1i32, mut events, mut text_buf, mut written)
+        let n = gobject.Sys.poll_events(1i32, mut events, mut text_buf, mut written)
         for i in 0..n {
             let ev = events[i]
             if ev.kind == gobject.EV_CLOSE_REQUEST {
@@ -134,9 +134,9 @@ priv fn run_plain(screenshot: Option<str>, initial_clicks: u64) -> u8 needs {
                 } else if ev.slot == 11u32 {
                     clicks = 0u64
                 }
-                gobject.GObjectSys.begin_batch()
-                gtk.GtkSys.label_set_text(gobject.as_handle(clicks_lbl).raw(), "Clicks: $clicks")
-                gobject.GObjectSys.end_batch()
+                gobject.Sys.begin_batch()
+                gtk.Sys.label_set_text(gobject.as_handle(clicks_lbl).raw(), "Clicks: $clicks")
+                gobject.Sys.end_batch()
             }
         }
     }
@@ -166,7 +166,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
         }
     }
 
-    provide { gobject.GObjectSys, gtk.GtkSys, gtk.GtkGirSys } {
+    provide { gobject.Sys, gtk.Sys, gtk.GirSys } {
         try {
             run_plain(screenshot, clicks)?
         } catch {

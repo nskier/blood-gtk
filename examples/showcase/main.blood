@@ -828,7 +828,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
         screenshot_path: move screenshot
     }
 
-    provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys, adw.app.LiveBackend } {
+    provide { gobject.Sys, gtk.Sys, adw.Sys, adw.app.LiveBackend } {
         try {
             adw.app.run(cfg, move state, draw, on)?
         } catch {

@@ -3,7 +3,7 @@
 namespace adw
 
 /// Direct C-ABI service for allowlisted Adw constructors and methods (safe FFI, 985 symbols).
-pub extern service AdwGirSys {
+pub extern service GirSys {
     fn adw_application_get_style_manager(obj: u64) -> u64 = "adw_application_get_style_manager"
     fn adw_application_window_new(app: u64) -> u64 = "adw_application_window_new"
     fn adw_application_window_get_adaptive_preview(obj: u64) -> i32 = "adw_application_window_get_adaptive_preview"

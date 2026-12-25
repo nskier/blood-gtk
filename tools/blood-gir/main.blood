@@ -223,7 +223,7 @@ priv fn run_cli() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails {
 
     let gtk_method_target = MethodGenTarget {
         blood_ns: "gtk",
-        service_name: "GtkGirSys",
+        service_name: "GirSys",
         c_prefix: "gtk_",
         gir_filename: gtk_file.clone(),
     }
@@ -237,7 +237,7 @@ priv fn run_cli() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails {
     }
     let adw_method_target = MethodGenTarget {
         blood_ns: "adw",
-        service_name: "AdwGirSys",
+        service_name: "GirSys",
         c_prefix: "adw_",
         gir_filename: adw_file.clone(),
     }

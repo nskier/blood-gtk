@@ -293,8 +293,8 @@ test "signals and properties codegen emits SIGNAL_*, PROP_*, and 0-arg void conn
     assert g1.stats.void_signal_connectors == 3u64
     assert g1.stats.properties_emitted == 3u64
     assert g1.content.contains("pub const Button.SIGNAL_CLICKED: str = \"clicked\"")
-    assert g1.content.contains("pub fn Button.connect_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys }")
-    assert g1.content.contains("gobject.GObjectSys.connect_void(obj.raw(), \"clicked\", slot)")
+    assert g1.content.contains("pub fn Button.connect_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.Sys }")
+    assert g1.content.contains("gobject.Sys.connect_void(obj.raw(), \"clicked\", slot)")
     assert g1.content.contains("pub const Button.PROP_ICON_NAME: str = \"icon-name\"")
     assert g1.content.contains("pub const Editable.SIGNAL_CHANGED: str = \"changed\"")
     assert g1.content.contains("pub fn Editable.connect_changed(")
@@ -346,7 +346,7 @@ test "direct method & constructor codegen handles strings, bitfields, handles, c
     let gtk_ns = parse_gir(std.bytes.of_str(gtk_xml))
     let target = MethodGenTarget {
         blood_ns: "gtk",
-        service_name: "GtkGirSys",
+        service_name: "GirSys",
         c_prefix: "gtk_",
         gir_filename: "Gtk-4.0.gir",
     }
@@ -368,36 +368,36 @@ test "direct method & constructor codegen handles strings, bitfields, handles, c
 
     // Floating constructor with nullable utf8 param (str escaped to str_)
     assert gm1.content.contains("fn gtk_label_new(str_: Option<std.ffi.CStr>) -> u64 = \"gtk_label_new\"")
-    assert gm1.content.contains("pub fn Label.new(str_: Option<str>) -> gobject.Owned<Label> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError }")
+    assert gm1.content.contains("pub fn Label.new(str_: Option<str>) -> gobject.Owned<Label> needs { GirSys, gobject.Sys } fails { gobject.GError }")
     assert gm1.content.contains("provide { std.mem.Arena }")
     assert gm1.content.contains("gobject.adopt_floating<Label>(raw, \"GtkLabel\")?")
 
-    // Full-transfer constructor uses adopt_full without needing GObjectSys
-    assert gm1.content.contains("pub fn StringList.new_empty() -> gobject.Owned<StringList> needs { GtkGirSys } fails { gobject.GError }")
-    assert gm1.content.contains("gobject.adopt_full<StringList>(GtkGirSys.gtk_string_list_new_empty(), \"GtkStringList\")?")
+    // Full-transfer constructor uses adopt_full without needing Sys
+    assert gm1.content.contains("pub fn StringList.new_empty() -> gobject.Owned<StringList> needs { GirSys } fails { gobject.GError }")
+    assert gm1.content.contains("gobject.adopt_full<StringList>(GirSys.gtk_string_list_new_empty(), \"GtkStringList\")?")
 
     // Non-null utf8 param, borrowed utf8 return, owned utf8 return freed via free_ptr
-    assert gm1.content.contains("pub fn Label.set_text(obj: gobject.Handle, str_: str) needs { GtkGirSys }")
-    assert gm1.content.contains("pub fn Label.get_text(obj: gobject.Handle) -> Option<str> needs { GtkGirSys }")
-    assert gm1.content.contains("gir_from_cstr_borrowed(GtkGirSys.gtk_label_get_text(obj.raw()))")
-    assert gm1.content.contains("pub fn Label.dup_owned(obj: gobject.Handle) -> Option<str> needs { GtkGirSys, gobject.GObjectSys }")
-    assert gm1.content.contains("gir_from_cstr_owned(GtkGirSys.gtk_label_dup_owned(obj.raw()))")
-    assert gm1.content.contains("gobject.GObjectSys.free_ptr(ptr)")
+    assert gm1.content.contains("pub fn Label.set_text(obj: gobject.Handle, str_: str) needs { GirSys }")
+    assert gm1.content.contains("pub fn Label.get_text(obj: gobject.Handle) -> Option<str> needs { GirSys }")
+    assert gm1.content.contains("gir_from_cstr_borrowed(GirSys.gtk_label_get_text(obj.raw()))")
+    assert gm1.content.contains("pub fn Label.dup_owned(obj: gobject.Handle) -> Option<str> needs { GirSys, gobject.Sys }")
+    assert gm1.content.contains("gir_from_cstr_owned(GirSys.gtk_label_dup_owned(obj.raw()))")
+    assert gm1.content.contains("gobject.Sys.free_ptr(ptr)")
 
     // Nullable GObject handle param & return
-    assert gm1.content.contains("pub fn Label.set_mnemonic_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GtkGirSys }")
+    assert gm1.content.contains("pub fn Label.set_mnemonic_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GirSys }")
     assert gm1.content.contains("gir_opt_handle_raw(widget)")
-    assert gm1.content.contains("pub fn Label.get_mnemonic_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys }")
-    assert gm1.content.contains("gir_opt_handle(GtkGirSys.gtk_label_get_mnemonic_widget(obj.raw()))")
+    assert gm1.content.contains("pub fn Label.get_mnemonic_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys }")
+    assert gm1.content.contains("gir_opt_handle(GirSys.gtk_label_get_mnemonic_widget(obj.raw()))")
 
     // Bitfield param & return
-    assert gm1.content.contains("pub fn Entry.get_input_hints(obj: gobject.Handle) -> InputHints needs { GtkGirSys }")
-    assert gm1.content.contains("InputHints.from_raw(GtkGirSys.gtk_entry_get_input_hints(obj.raw()))")
-    assert gm1.content.contains("pub fn Entry.set_input_hints(obj: gobject.Handle, hints: InputHints) needs { GtkGirSys }")
+    assert gm1.content.contains("pub fn Entry.get_input_hints(obj: gobject.Handle) -> InputHints needs { GirSys }")
+    assert gm1.content.contains("InputHints.from_raw(GirSys.gtk_entry_get_input_hints(obj.raw()))")
+    assert gm1.content.contains("pub fn Entry.set_input_hints(obj: gobject.Handle, hints: InputHints) needs { GirSys }")
 
     // Interface methods using hand-written enum `Orientation`
-    assert gm1.content.contains("pub fn Orientable.get_orientation(obj: gobject.Handle) -> Option<Orientation> needs { GtkGirSys }")
-    assert gm1.content.contains("pub fn Orientable.set_orientation(obj: gobject.Handle, orientation: Orientation) needs { GtkGirSys }")
+    assert gm1.content.contains("pub fn Orientable.get_orientation(obj: gobject.Handle) -> Option<Orientation> needs { GirSys }")
+    assert gm1.content.contains("pub fn Orientable.set_orientation(obj: gobject.Handle, orientation: Orientation) needs { GirSys }")
     assert !gm1.content.contains("std.Unsafe")
 }
 
@@ -420,7 +420,7 @@ test "ui template codegen emits typed getters, expanded classes, and signal help
     assert g1.content.contains("pub fn MainView.custom_view(t: MainView) -> gobject.Owned<gtk.Widget>")
     assert g1.content.contains("pub fn MainView.type_(t: MainView) -> gobject.Owned<adw.BottomSheet>")
     assert g1.content.contains("pub const MainView.SIGNAL_ON_SAVE_CLICKED: str = \"clicked\"")
-    assert g1.content.contains("pub fn MainView.connect_on_save_clicked(t: MainView, slot: u32) -> u64 needs { gtk.GtkSys, gobject.GObjectSys } fails { gobject.GError }")
+    assert g1.content.contains("pub fn MainView.connect_on_save_clicked(t: MainView, slot: u32) -> u64 needs { gtk.Sys, gobject.Sys } fails { gobject.GError }")
     assert g1.content.contains("pub const MainView.SIGNAL_ON_SHEET_CLOSE: str = \"close-attempt\"")
     assert g1.content.contains("pub fn MainView.connect_on_sheet_close(")
     assert !g1.content.contains("ignored_unnamed")
@@ -453,7 +453,7 @@ test "sharded enum, hierarchy, and method codegen is deterministic and preserves
 
     let target = MethodGenTarget {
         blood_ns: "gtk",
-        service_name: "GtkGirSys",
+        service_name: "GirSys",
         c_prefix: "gtk_",
         gir_filename: "Gtk-4.0.gir",
     }
@@ -470,10 +470,10 @@ test "sharded enum, hierarchy, and method codegen is deterministic and preserves
     assert ms1 == ms2
     assert ms1.shards.len() == 3u64
     assert ms1.shards[0].suffix == ""
-    assert ms1.shards[0].content.contains("pub extern service GtkGirSys")
+    assert ms1.shards[0].content.contains("pub extern service GirSys")
     assert !ms1.shards[0].content.contains("pub fn BoxWidget.set_spacing")
     assert ms1.shards[1].content.contains("pub fn BoxWidget.set_spacing")
     assert ms1.shards[2].content.contains("pub fn Button.set_label")
-    assert ms1.shards[2].content.contains("provide { std.mem.Arena } { GtkGirSys.gtk_button_set_label(obj.raw(), gir_to_cstr(label)) }")
+    assert ms1.shards[2].content.contains("provide { std.mem.Arena } { GirSys.gtk_button_set_label(obj.raw(), gir_to_cstr(label)) }")
     assert !ms1.shards[2].content.contains("cs_arg_")
 }

@@ -648,15 +648,15 @@ priv struct BenchWin {
     owned_widgets: Vec<u64>
 }
 
-priv fn drain_main_context() needs { gobject.GObjectSys } {
-    while gobject.GObjectSys.main_pending() != 0i32 {
-        let _ = gobject.GObjectSys.main_iteration(0i32)
+priv fn drain_main_context() needs { gobject.Sys } {
+    while gobject.Sys.main_pending() != 0i32 {
+        let _ = gobject.Sys.main_iteration(0i32)
     }
 }
 
-priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.GObjectSys, gtk.GtkSys } {
-    let tick_id = gtk.GtkSys.widget_add_tick(win, TICK_SLOT)
-    gtk.GtkSys.window_present(win)
+priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.Sys, gtk.Sys } {
+    let tick_id = gtk.Sys.widget_add_tick(win, TICK_SLOT)
+    gtk.Sys.window_present(win)
 
     let ev_buf: Vec<gobject.RawEvent> = Vec.with_capacity<gobject.RawEvent>(64u64)
     for _ in 0..64u64 { ev_buf.push(gobject.RawEvent {}) }
@@ -667,7 +667,7 @@ priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.GOb
     let deadline = std.perf.now_ns() + 5000000000u64
     while std.perf.now_ns() < deadline {
         let text_written: u64 = 0u64
-        let n = gobject.GObjectSys.poll_events(0i32, mut ev_buf, mut text_buf, mut text_written)
+        let n = gobject.Sys.poll_events(0i32, mut ev_buf, mut text_buf, mut text_written)
         let i: u64 = 0u64
         while i < n {
             if ev_buf[i].kind == gobject.EV_TICK && ev_buf[i].slot == TICK_SLOT {
@@ -675,10 +675,10 @@ priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.GOb
             }
             i += 1u64
         }
-        if gtk.GtkSys.widget_get_width(win) > 0i32 && ticks >= target_frames {
+        if gtk.Sys.widget_get_width(win) > 0i32 && ticks >= target_frames {
             break
         }
-        let n2 = gobject.GObjectSys.poll_events(1i32, mut ev_buf, mut text_buf, mut text_written)
+        let n2 = gobject.Sys.poll_events(1i32, mut ev_buf, mut text_buf, mut text_written)
         let j: u64 = 0u64
         while j < n2 {
             if ev_buf[j].kind == gobject.EV_TICK && ev_buf[j].slot == TICK_SLOT {
@@ -686,44 +686,44 @@ priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.GOb
             }
             j += 1u64
         }
-        if gtk.GtkSys.widget_get_width(win) > 0i32 && ticks >= target_frames {
+        if gtk.Sys.widget_get_width(win) > 0i32 && ticks >= target_frames {
             break
         }
     }
 
-    gtk.GtkSys.widget_remove_tick(win, tick_id)
+    gtk.Sys.widget_remove_tick(win, tick_id)
     ticks
 }
 
-priv fn create_bench_window(include_vlist: bool) -> BenchWin needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } {
+priv fn create_bench_window(include_vlist: bool) -> BenchWin needs { gobject.Sys, gtk.Sys, adw.Sys } {
     let owned: Vec<u64> = []
     let labels: Vec<u64> = Vec.with_capacity<u64>(50u64)
 
-    let app = adw.AdwSys.app_new("org.bench.blood_direct", adw.APP_NON_UNIQUE)
-    let win = adw.AdwSys.app_window_new(app)
-    gtk.GtkSys.window_set_title(win, "Benchmark Blood Direct")
-    gtk.GtkSys.window_set_default_size(win, 800i32, 600i32)
-    gtk.GtkSys.window_set_resizable(win, 0i32)
-    gtk.GtkSys.widget_set_size_request(win, 800i32, 600i32)
+    let app = adw.Sys.app_new("org.bench.blood_direct", adw.APP_NON_UNIQUE)
+    let win = adw.Sys.app_window_new(app)
+    gtk.Sys.window_set_title(win, "Benchmark Blood Direct")
+    gtk.Sys.window_set_default_size(win, 800i32, 600i32)
+    gtk.Sys.window_set_resizable(win, 0i32)
+    gtk.Sys.widget_set_size_request(win, 800i32, 600i32)
 
-    let tv = adw.AdwSys.toolbar_view_new()
+    let tv = adw.Sys.toolbar_view_new()
     owned.push(tv)
-    let hb = adw.AdwSys.header_bar_new()
+    let hb = adw.Sys.header_bar_new()
     owned.push(hb)
-    let wt = adw.AdwSys.window_title_new("Benchmark Blood Direct", "GTK4 + Libadwaita")
+    let wt = adw.Sys.window_title_new("Benchmark Blood Direct", "GTK4 + Libadwaita")
     owned.push(wt)
-    adw.AdwSys.header_bar_set_title_widget(hb, wt)
-    adw.AdwSys.toolbar_view_add_top_bar(tv, hb)
+    adw.Sys.header_bar_set_title_widget(hb, wt)
+    adw.Sys.toolbar_view_add_top_bar(tv, hb)
 
-    let scrolled = gtk.GtkSys.scrolled_window_new()
+    let scrolled = gtk.Sys.scrolled_window_new()
     owned.push(scrolled)
-    gtk.GtkSys.scrolled_window_set_policy(scrolled, gtk.Policy.Automatic.raw(), gtk.Policy.Automatic.raw())
-    gtk.GtkSys.widget_set_expand(scrolled, 1i32, if include_vlist { 0i32 } else { 1i32 })
+    gtk.Sys.scrolled_window_set_policy(scrolled, gtk.Policy.Automatic.raw(), gtk.Policy.Automatic.raw())
+    gtk.Sys.widget_set_expand(scrolled, 1i32, if include_vlist { 0i32 } else { 1i32 })
     if include_vlist {
-        gtk.GtkSys.widget_set_size_request(scrolled, -1i32, 180i32)
+        gtk.Sys.widget_set_size_request(scrolled, -1i32, 180i32)
     }
 
-    let vbox = gtk.GtkSys.box_new(gtk.Orientation.Vertical.raw(), 4i32)
+    let vbox = gtk.Sys.box_new(gtk.Orientation.Vertical.raw(), 4i32)
     owned.push(vbox)
 
     let tmp = std.bytes.Bytes.with_capacity(32u64)
@@ -732,53 +732,53 @@ priv fn create_bench_window(include_vlist: bool) -> BenchWin needs { gobject.GOb
         tmp.clear()
         put_b(mut tmp, b"Row ")
         push_u64_cold(mut tmp, i)
-        let lbl = gtk.GtkSys.label_new(tmp.view_of())
-        gtk.GtkSys.label_set_xalign(lbl, 0.0f32)
-        gtk.GtkSys.box_append(vbox, lbl)
+        let lbl = gtk.Sys.label_new(tmp.view_of())
+        gtk.Sys.label_set_xalign(lbl, 0.0f32)
+        gtk.Sys.box_append(vbox, lbl)
         labels.push(lbl)
         owned.push(lbl)
         i += 1u64
     }
-    gtk.GtkSys.scrolled_window_set_child(scrolled, vbox)
+    gtk.Sys.scrolled_window_set_child(scrolled, vbox)
 
     let vlist: u64 = 0u64
     if include_vlist {
-        let outer = gtk.GtkSys.box_new(gtk.Orientation.Vertical.raw(), 0i32)
+        let outer = gtk.Sys.box_new(gtk.Orientation.Vertical.raw(), 0i32)
         owned.push(outer)
-        gtk.GtkSys.box_append(outer, scrolled)
+        gtk.Sys.box_append(outer, scrolled)
 
-        let vl_scroll = gtk.GtkSys.scrolled_window_new()
+        let vl_scroll = gtk.Sys.scrolled_window_new()
         owned.push(vl_scroll)
-        gtk.GtkSys.scrolled_window_set_policy(vl_scroll, gtk.Policy.Automatic.raw(), gtk.Policy.Automatic.raw())
-        gtk.GtkSys.widget_set_expand(vl_scroll, 1i32, 1i32)
+        gtk.Sys.scrolled_window_set_policy(vl_scroll, gtk.Policy.Automatic.raw(), gtk.Policy.Automatic.raw())
+        gtk.Sys.widget_set_expand(vl_scroll, 1i32, 1i32)
 
-        let lv = gtk.GtkSys.vlist_new(0u32)
+        let lv = gtk.Sys.vlist_new(0u32)
         owned.push(lv)
-        gtk.GtkSys.widget_set_expand(lv, 1i32, 1i32)
-        gtk.GtkSys.scrolled_window_set_child(vl_scroll, lv)
-        gtk.GtkSys.box_append(outer, vl_scroll)
-        adw.AdwSys.toolbar_view_set_content(tv, outer)
+        gtk.Sys.widget_set_expand(lv, 1i32, 1i32)
+        gtk.Sys.scrolled_window_set_child(vl_scroll, lv)
+        gtk.Sys.box_append(outer, vl_scroll)
+        adw.Sys.toolbar_view_set_content(tv, outer)
         vlist = lv
     } else {
-        adw.AdwSys.toolbar_view_set_content(tv, scrolled)
+        adw.Sys.toolbar_view_set_content(tv, scrolled)
     }
 
-    adw.AdwSys.app_window_set_content(win, tv)
+    adw.Sys.app_window_set_content(win, tv)
     BenchWin { app, win, labels, vlist, owned_widgets: owned }
 }
 
-priv fn destroy_bench_window(move bw: BenchWin) needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } {
-    adw.AdwSys.app_window_set_content(bw.win, 0u64)
-    gtk.GtkSys.window_close(bw.win)
+priv fn destroy_bench_window(move bw: BenchWin) needs { gobject.Sys, gtk.Sys, adw.Sys } {
+    adw.Sys.app_window_set_content(bw.win, 0u64)
+    gtk.Sys.window_close(bw.win)
     drain_main_context()
     let i = bw.owned_widgets.len()
     while i > 0u64 {
         i -= 1u64
-        gobject.GObjectSys.unref(bw.owned_widgets[i])
+        gobject.Sys.unref(bw.owned_widgets[i])
     }
-    gobject.GObjectSys.unref(bw.win)
-    adw.AdwSys.app_release(bw.app)
-    gobject.GObjectSys.unref(bw.app)
+    gobject.Sys.unref(bw.win)
+    adw.Sys.app_release(bw.app)
+    gobject.Sys.unref(bw.app)
 }
 
 @overflow(wrap)
@@ -806,15 +806,15 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
         }
     }
 
-    provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } {
+    provide { gobject.Sys, gtk.Sys, adw.Sys } {
         let out = std.bytes.Bytes.with_capacity(256u64)
 
         if mode == "startup" {
             let bw = create_bench_window(false)
             let frames = wait_for_frames(bw.win, 1u64)
             let elapsed_ns = std.perf.now_ns() - t_entry
-            let w = gtk.GtkSys.widget_get_width(bw.win)
-            let h = gtk.GtkSys.widget_get_height(bw.win)
+            let w = gtk.Sys.widget_get_width(bw.win)
+            let h = gtk.Sys.widget_get_height(bw.win)
             put_b(mut out, b"BENCH_JSON:{\"impl\":\"blood-direct\",\"mode\":\"startup\",\"elapsed_ms\":")
             push_fixed4(mut out, elapsed_ns, 1000000u64)
             put_b(mut out, b",\"width\":")
@@ -837,7 +837,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 {
                     let buf = std.bytes.Bytes.with_capacity(13631488u64)
                     matched = filter_corpus(q_empty, mut buf)
-                    gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
+                    gtk.Sys.vlist_set_rows(bw.vlist, buf.view_of())
                 }
                 let _ = std.mem.trim_heap()
             }
@@ -856,11 +856,11 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             for _ in 0..256u64 { text_buf.push(0u8) }
 
             let hold_end = std.perf.now_ns() + 1500000000u64
-            let sid = gobject.GObjectSys.timeout_once(1500u32, TIMER_SLOT, 0i64)
+            let sid = gobject.Sys.timeout_once(1500u32, TIMER_SLOT, 0i64)
             let timer_fired = false
             while std.perf.now_ns() < hold_end {
                 let tw: u64 = 0u64
-                let n = gobject.GObjectSys.poll_events(1i32, mut ev_buf, mut text_buf, mut tw)
+                let n = gobject.Sys.poll_events(1i32, mut ev_buf, mut text_buf, mut tw)
                 let k: u64 = 0u64
                 while k < n {
                     if ev_buf[k].kind == gobject.EV_TIMEOUT && ev_buf[k].slot == TIMER_SLOT {
@@ -871,7 +871,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 if timer_fired { break }
             }
             if !timer_fired {
-                let _ = gobject.GObjectSys.source_remove(sid)
+                let _ = gobject.Sys.source_remove(sid)
             }
             out.clear()
             put_b(mut out, b"BENCH_JSON:{\"impl\":\"blood-direct\",\"mode\":\"")
@@ -898,7 +898,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             let w: u64 = 0u64
             while w < 50u64 {
                 let n = fmt_u64_slice(mut sbuf[..], 5u64, w)
-                gtk.GtkSys.label_set_text(lbl25, sbuf[0u64..n])
+                gtk.Sys.label_set_text(lbl25, sbuf[0u64..n])
                 w += 1u64
             }
 
@@ -908,7 +908,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             let it: u64 = 0u64
             while it < 1000u64 {
                 last_n = fmt_u64_slice(mut sbuf[..], 5u64, it)
-                gtk.GtkSys.label_set_text(lbl25, sbuf[0u64..last_n])
+                gtk.Sys.label_set_text(lbl25, sbuf[0u64..last_n])
                 it += 1u64
             }
             let dt_ns = std.perf.now_ns() - t0
@@ -958,7 +958,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                     }
                     let m: u64 = 0u64
                     while m < it_len { sbuf[pos + m] = it_buf[m]; m += 1u64 }
-                    gtk.GtkSys.label_set_text(bw.labels[j], sbuf[0u64..pos + it_len])
+                    gtk.Sys.label_set_text(bw.labels[j], sbuf[0u64..pos + it_len])
                     j += 1u64
                 }
                 w += 1u64
@@ -984,7 +984,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                     let m: u64 = 0u64
                     while m < it_len { sbuf[pos + m] = it_buf[m]; m += 1u64 }
                     last_n = pos + it_len
-                    gtk.GtkSys.label_set_text(bw.labels[j], sbuf[0u64..last_n])
+                    gtk.Sys.label_set_text(bw.labels[j], sbuf[0u64..last_n])
                     j += 1u64
                 }
                 it += 1u64
@@ -1052,10 +1052,10 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             }
 
             let _ = filter_corpus(q_err, mut buf)
-            gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
+            gtk.Sys.vlist_set_rows(bw.vlist, buf.view_of())
             drain_main_context()
             let _ = filter_corpus(q_vulk, mut buf)
-            gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
+            gtk.Sys.vlist_set_rows(bw.vlist, buf.view_of())
             drain_main_context()
 
             let err_full_ns: u64 = 0u64
@@ -1064,14 +1064,14 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             while r < 5u64 {
                 let t0 = std.perf.now_ns()
                 let c1 = filter_corpus(q_err, mut buf)
-                gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
+                gtk.Sys.vlist_set_rows(bw.vlist, buf.view_of())
                 drain_main_context()
                 err_full_ns += std.perf.now_ns() - t0
                 if c1 != 5000u64 { return 3u8 }
 
                 let t1 = std.perf.now_ns()
                 let c2 = filter_corpus(q_vulk, mut buf)
-                gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
+                gtk.Sys.vlist_set_rows(bw.vlist, buf.view_of())
                 drain_main_context()
                 vulk_full_ns += std.perf.now_ns() - t1
                 if c2 != 16667u64 { return 3u8 }

@@ -2,180 +2,180 @@
 /// Source namespace: Adw 1 (libadwaita-1.so.0)
 namespace adw
 
-pub fn Application.get_style_manager(obj: gobject.Handle) -> gobject.Handle needs { AdwGirSys } { gobject.Handle.from_raw(AdwGirSys.adw_application_get_style_manager(obj.raw())) }
-pub fn ApplicationWindow.new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<ApplicationWindow>(AdwGirSys.adw_application_window_new(app.raw()), "AdwApplicationWindow")? }
-pub fn ApplicationWindow.get_adaptive_preview(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_application_window_get_adaptive_preview(obj.raw()) != 0i32 }
-pub fn ApplicationWindow.get_content(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_application_window_get_content(obj.raw())) }
-pub fn ApplicationWindow.get_current_breakpoint(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_application_window_get_current_breakpoint(obj.raw())) }
-pub fn ApplicationWindow.get_visible_dialog(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_application_window_get_visible_dialog(obj.raw())) }
-pub fn ApplicationWindow.set_adaptive_preview(obj: gobject.Handle, adaptive_preview: bool) needs { AdwGirSys } { AdwGirSys.adw_application_window_set_adaptive_preview(obj.raw(), if adaptive_preview { 1i32 } else { 0i32 }) }
-pub fn ApplicationWindow.set_content(obj: gobject.Handle, content: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_application_window_set_content(obj.raw(), gir_opt_handle_raw(content)) }
-pub fn Window.new() -> gobject.Owned<Window> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Window>(AdwGirSys.adw_window_new(), "AdwWindow")? }
-pub fn Window.get_adaptive_preview(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_window_get_adaptive_preview(obj.raw()) != 0i32 }
-pub fn Window.get_content(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_window_get_content(obj.raw())) }
-pub fn Window.get_current_breakpoint(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_window_get_current_breakpoint(obj.raw())) }
-pub fn Window.get_visible_dialog(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_window_get_visible_dialog(obj.raw())) }
-pub fn Window.set_adaptive_preview(obj: gobject.Handle, adaptive_preview: bool) needs { AdwGirSys } { AdwGirSys.adw_window_set_adaptive_preview(obj.raw(), if adaptive_preview { 1i32 } else { 0i32 }) }
-pub fn Window.set_content(obj: gobject.Handle, content: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_window_set_content(obj.raw(), gir_opt_handle_raw(content)) }
-pub fn ToolbarView.new() -> gobject.Owned<ToolbarView> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<ToolbarView>(AdwGirSys.adw_toolbar_view_new(), "AdwToolbarView")? }
-pub fn ToolbarView.add_bottom_bar(obj: gobject.Handle, widget: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_add_bottom_bar(obj.raw(), widget.raw()) }
-pub fn ToolbarView.add_top_bar(obj: gobject.Handle, widget: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_add_top_bar(obj.raw(), widget.raw()) }
-pub fn ToolbarView.get_bottom_bar_height(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_get_bottom_bar_height(obj.raw()) }
-pub fn ToolbarView.get_bottom_bar_style(obj: gobject.Handle) -> Option<ToolbarStyle> needs { AdwGirSys } { ToolbarStyle.from_raw(AdwGirSys.adw_toolbar_view_get_bottom_bar_style(obj.raw())) }
-pub fn ToolbarView.get_content(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_toolbar_view_get_content(obj.raw())) }
-pub fn ToolbarView.get_extend_content_to_bottom_edge(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_get_extend_content_to_bottom_edge(obj.raw()) != 0i32 }
-pub fn ToolbarView.get_extend_content_to_top_edge(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_get_extend_content_to_top_edge(obj.raw()) != 0i32 }
-pub fn ToolbarView.get_reveal_bottom_bars(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_get_reveal_bottom_bars(obj.raw()) != 0i32 }
-pub fn ToolbarView.get_reveal_top_bars(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_get_reveal_top_bars(obj.raw()) != 0i32 }
-pub fn ToolbarView.get_top_bar_height(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_get_top_bar_height(obj.raw()) }
-pub fn ToolbarView.get_top_bar_style(obj: gobject.Handle) -> Option<ToolbarStyle> needs { AdwGirSys } { ToolbarStyle.from_raw(AdwGirSys.adw_toolbar_view_get_top_bar_style(obj.raw())) }
-pub fn ToolbarView.remove(obj: gobject.Handle, widget: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_remove(obj.raw(), widget.raw()) }
-pub fn ToolbarView.set_bottom_bar_style(obj: gobject.Handle, style: ToolbarStyle) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_set_bottom_bar_style(obj.raw(), style.raw()) }
-pub fn ToolbarView.set_content(obj: gobject.Handle, content: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_set_content(obj.raw(), gir_opt_handle_raw(content)) }
-pub fn ToolbarView.set_extend_content_to_bottom_edge(obj: gobject.Handle, extend: bool) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_set_extend_content_to_bottom_edge(obj.raw(), if extend { 1i32 } else { 0i32 }) }
-pub fn ToolbarView.set_extend_content_to_top_edge(obj: gobject.Handle, extend: bool) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_set_extend_content_to_top_edge(obj.raw(), if extend { 1i32 } else { 0i32 }) }
-pub fn ToolbarView.set_reveal_bottom_bars(obj: gobject.Handle, reveal: bool) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_set_reveal_bottom_bars(obj.raw(), if reveal { 1i32 } else { 0i32 }) }
-pub fn ToolbarView.set_reveal_top_bars(obj: gobject.Handle, reveal: bool) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_set_reveal_top_bars(obj.raw(), if reveal { 1i32 } else { 0i32 }) }
-pub fn ToolbarView.set_top_bar_style(obj: gobject.Handle, style: ToolbarStyle) needs { AdwGirSys } { AdwGirSys.adw_toolbar_view_set_top_bar_style(obj.raw(), style.raw()) }
-pub fn HeaderBar.new() -> gobject.Owned<HeaderBar> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<HeaderBar>(AdwGirSys.adw_header_bar_new(), "AdwHeaderBar")? }
-pub fn HeaderBar.get_centering_policy(obj: gobject.Handle) -> Option<CenteringPolicy> needs { AdwGirSys } { CenteringPolicy.from_raw(AdwGirSys.adw_header_bar_get_centering_policy(obj.raw())) }
-pub fn HeaderBar.get_decoration_layout(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_header_bar_get_decoration_layout(obj.raw())) }
-pub fn HeaderBar.get_show_back_button(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_header_bar_get_show_back_button(obj.raw()) != 0i32 }
-pub fn HeaderBar.get_show_end_title_buttons(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_header_bar_get_show_end_title_buttons(obj.raw()) != 0i32 }
-pub fn HeaderBar.get_show_start_title_buttons(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_header_bar_get_show_start_title_buttons(obj.raw()) != 0i32 }
-pub fn HeaderBar.get_show_title(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_header_bar_get_show_title(obj.raw()) != 0i32 }
-pub fn HeaderBar.get_title_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_header_bar_get_title_widget(obj.raw())) }
-pub fn HeaderBar.pack_end(obj: gobject.Handle, child: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_header_bar_pack_end(obj.raw(), child.raw()) }
-pub fn HeaderBar.pack_start(obj: gobject.Handle, child: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_header_bar_pack_start(obj.raw(), child.raw()) }
-pub fn HeaderBar.remove(obj: gobject.Handle, child: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_header_bar_remove(obj.raw(), child.raw()) }
-pub fn HeaderBar.set_centering_policy(obj: gobject.Handle, centering_policy: CenteringPolicy) needs { AdwGirSys } { AdwGirSys.adw_header_bar_set_centering_policy(obj.raw(), centering_policy.raw()) }
-pub fn HeaderBar.set_decoration_layout(obj: gobject.Handle, layout: Option<str>) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_header_bar_set_decoration_layout(obj.raw(), gir_to_opt_cstr(layout)) } }
-pub fn HeaderBar.set_show_back_button(obj: gobject.Handle, show_back_button: bool) needs { AdwGirSys } { AdwGirSys.adw_header_bar_set_show_back_button(obj.raw(), if show_back_button { 1i32 } else { 0i32 }) }
-pub fn HeaderBar.set_show_end_title_buttons(obj: gobject.Handle, setting: bool) needs { AdwGirSys } { AdwGirSys.adw_header_bar_set_show_end_title_buttons(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn HeaderBar.set_show_start_title_buttons(obj: gobject.Handle, setting: bool) needs { AdwGirSys } { AdwGirSys.adw_header_bar_set_show_start_title_buttons(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn HeaderBar.set_show_title(obj: gobject.Handle, show_title: bool) needs { AdwGirSys } { AdwGirSys.adw_header_bar_set_show_title(obj.raw(), if show_title { 1i32 } else { 0i32 }) }
-pub fn HeaderBar.set_title_widget(obj: gobject.Handle, title_widget: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_header_bar_set_title_widget(obj.raw(), gir_opt_handle_raw(title_widget)) }
-pub fn WindowTitle.new(title: str, subtitle: str) -> gobject.Owned<WindowTitle> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { AdwGirSys.adw_window_title_new(gir_to_cstr(title), gir_to_cstr(subtitle)) }
+pub fn Application.get_style_manager(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.adw_application_get_style_manager(obj.raw())) }
+pub fn ApplicationWindow.new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<ApplicationWindow>(GirSys.adw_application_window_new(app.raw()), "AdwApplicationWindow")? }
+pub fn ApplicationWindow.get_adaptive_preview(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_application_window_get_adaptive_preview(obj.raw()) != 0i32 }
+pub fn ApplicationWindow.get_content(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_application_window_get_content(obj.raw())) }
+pub fn ApplicationWindow.get_current_breakpoint(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_application_window_get_current_breakpoint(obj.raw())) }
+pub fn ApplicationWindow.get_visible_dialog(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_application_window_get_visible_dialog(obj.raw())) }
+pub fn ApplicationWindow.set_adaptive_preview(obj: gobject.Handle, adaptive_preview: bool) needs { GirSys } { GirSys.adw_application_window_set_adaptive_preview(obj.raw(), if adaptive_preview { 1i32 } else { 0i32 }) }
+pub fn ApplicationWindow.set_content(obj: gobject.Handle, content: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_application_window_set_content(obj.raw(), gir_opt_handle_raw(content)) }
+pub fn Window.new() -> gobject.Owned<Window> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Window>(GirSys.adw_window_new(), "AdwWindow")? }
+pub fn Window.get_adaptive_preview(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_window_get_adaptive_preview(obj.raw()) != 0i32 }
+pub fn Window.get_content(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_window_get_content(obj.raw())) }
+pub fn Window.get_current_breakpoint(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_window_get_current_breakpoint(obj.raw())) }
+pub fn Window.get_visible_dialog(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_window_get_visible_dialog(obj.raw())) }
+pub fn Window.set_adaptive_preview(obj: gobject.Handle, adaptive_preview: bool) needs { GirSys } { GirSys.adw_window_set_adaptive_preview(obj.raw(), if adaptive_preview { 1i32 } else { 0i32 }) }
+pub fn Window.set_content(obj: gobject.Handle, content: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_window_set_content(obj.raw(), gir_opt_handle_raw(content)) }
+pub fn ToolbarView.new() -> gobject.Owned<ToolbarView> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<ToolbarView>(GirSys.adw_toolbar_view_new(), "AdwToolbarView")? }
+pub fn ToolbarView.add_bottom_bar(obj: gobject.Handle, widget: gobject.Handle) needs { GirSys } { GirSys.adw_toolbar_view_add_bottom_bar(obj.raw(), widget.raw()) }
+pub fn ToolbarView.add_top_bar(obj: gobject.Handle, widget: gobject.Handle) needs { GirSys } { GirSys.adw_toolbar_view_add_top_bar(obj.raw(), widget.raw()) }
+pub fn ToolbarView.get_bottom_bar_height(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_toolbar_view_get_bottom_bar_height(obj.raw()) }
+pub fn ToolbarView.get_bottom_bar_style(obj: gobject.Handle) -> Option<ToolbarStyle> needs { GirSys } { ToolbarStyle.from_raw(GirSys.adw_toolbar_view_get_bottom_bar_style(obj.raw())) }
+pub fn ToolbarView.get_content(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_toolbar_view_get_content(obj.raw())) }
+pub fn ToolbarView.get_extend_content_to_bottom_edge(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_toolbar_view_get_extend_content_to_bottom_edge(obj.raw()) != 0i32 }
+pub fn ToolbarView.get_extend_content_to_top_edge(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_toolbar_view_get_extend_content_to_top_edge(obj.raw()) != 0i32 }
+pub fn ToolbarView.get_reveal_bottom_bars(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_toolbar_view_get_reveal_bottom_bars(obj.raw()) != 0i32 }
+pub fn ToolbarView.get_reveal_top_bars(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_toolbar_view_get_reveal_top_bars(obj.raw()) != 0i32 }
+pub fn ToolbarView.get_top_bar_height(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_toolbar_view_get_top_bar_height(obj.raw()) }
+pub fn ToolbarView.get_top_bar_style(obj: gobject.Handle) -> Option<ToolbarStyle> needs { GirSys } { ToolbarStyle.from_raw(GirSys.adw_toolbar_view_get_top_bar_style(obj.raw())) }
+pub fn ToolbarView.remove(obj: gobject.Handle, widget: gobject.Handle) needs { GirSys } { GirSys.adw_toolbar_view_remove(obj.raw(), widget.raw()) }
+pub fn ToolbarView.set_bottom_bar_style(obj: gobject.Handle, style: ToolbarStyle) needs { GirSys } { GirSys.adw_toolbar_view_set_bottom_bar_style(obj.raw(), style.raw()) }
+pub fn ToolbarView.set_content(obj: gobject.Handle, content: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_toolbar_view_set_content(obj.raw(), gir_opt_handle_raw(content)) }
+pub fn ToolbarView.set_extend_content_to_bottom_edge(obj: gobject.Handle, extend: bool) needs { GirSys } { GirSys.adw_toolbar_view_set_extend_content_to_bottom_edge(obj.raw(), if extend { 1i32 } else { 0i32 }) }
+pub fn ToolbarView.set_extend_content_to_top_edge(obj: gobject.Handle, extend: bool) needs { GirSys } { GirSys.adw_toolbar_view_set_extend_content_to_top_edge(obj.raw(), if extend { 1i32 } else { 0i32 }) }
+pub fn ToolbarView.set_reveal_bottom_bars(obj: gobject.Handle, reveal: bool) needs { GirSys } { GirSys.adw_toolbar_view_set_reveal_bottom_bars(obj.raw(), if reveal { 1i32 } else { 0i32 }) }
+pub fn ToolbarView.set_reveal_top_bars(obj: gobject.Handle, reveal: bool) needs { GirSys } { GirSys.adw_toolbar_view_set_reveal_top_bars(obj.raw(), if reveal { 1i32 } else { 0i32 }) }
+pub fn ToolbarView.set_top_bar_style(obj: gobject.Handle, style: ToolbarStyle) needs { GirSys } { GirSys.adw_toolbar_view_set_top_bar_style(obj.raw(), style.raw()) }
+pub fn HeaderBar.new() -> gobject.Owned<HeaderBar> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<HeaderBar>(GirSys.adw_header_bar_new(), "AdwHeaderBar")? }
+pub fn HeaderBar.get_centering_policy(obj: gobject.Handle) -> Option<CenteringPolicy> needs { GirSys } { CenteringPolicy.from_raw(GirSys.adw_header_bar_get_centering_policy(obj.raw())) }
+pub fn HeaderBar.get_decoration_layout(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_header_bar_get_decoration_layout(obj.raw())) }
+pub fn HeaderBar.get_show_back_button(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_header_bar_get_show_back_button(obj.raw()) != 0i32 }
+pub fn HeaderBar.get_show_end_title_buttons(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_header_bar_get_show_end_title_buttons(obj.raw()) != 0i32 }
+pub fn HeaderBar.get_show_start_title_buttons(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_header_bar_get_show_start_title_buttons(obj.raw()) != 0i32 }
+pub fn HeaderBar.get_show_title(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_header_bar_get_show_title(obj.raw()) != 0i32 }
+pub fn HeaderBar.get_title_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_header_bar_get_title_widget(obj.raw())) }
+pub fn HeaderBar.pack_end(obj: gobject.Handle, child: gobject.Handle) needs { GirSys } { GirSys.adw_header_bar_pack_end(obj.raw(), child.raw()) }
+pub fn HeaderBar.pack_start(obj: gobject.Handle, child: gobject.Handle) needs { GirSys } { GirSys.adw_header_bar_pack_start(obj.raw(), child.raw()) }
+pub fn HeaderBar.remove(obj: gobject.Handle, child: gobject.Handle) needs { GirSys } { GirSys.adw_header_bar_remove(obj.raw(), child.raw()) }
+pub fn HeaderBar.set_centering_policy(obj: gobject.Handle, centering_policy: CenteringPolicy) needs { GirSys } { GirSys.adw_header_bar_set_centering_policy(obj.raw(), centering_policy.raw()) }
+pub fn HeaderBar.set_decoration_layout(obj: gobject.Handle, layout: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_header_bar_set_decoration_layout(obj.raw(), gir_to_opt_cstr(layout)) } }
+pub fn HeaderBar.set_show_back_button(obj: gobject.Handle, show_back_button: bool) needs { GirSys } { GirSys.adw_header_bar_set_show_back_button(obj.raw(), if show_back_button { 1i32 } else { 0i32 }) }
+pub fn HeaderBar.set_show_end_title_buttons(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.adw_header_bar_set_show_end_title_buttons(obj.raw(), if setting { 1i32 } else { 0i32 }) }
+pub fn HeaderBar.set_show_start_title_buttons(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.adw_header_bar_set_show_start_title_buttons(obj.raw(), if setting { 1i32 } else { 0i32 }) }
+pub fn HeaderBar.set_show_title(obj: gobject.Handle, show_title: bool) needs { GirSys } { GirSys.adw_header_bar_set_show_title(obj.raw(), if show_title { 1i32 } else { 0i32 }) }
+pub fn HeaderBar.set_title_widget(obj: gobject.Handle, title_widget: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_header_bar_set_title_widget(obj.raw(), gir_opt_handle_raw(title_widget)) }
+pub fn WindowTitle.new(title: str, subtitle: str) -> gobject.Owned<WindowTitle> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.adw_window_title_new(gir_to_cstr(title), gir_to_cstr(subtitle)) }
     gobject.adopt_floating<WindowTitle>(raw, "AdwWindowTitle")?
 }
-pub fn WindowTitle.get_subtitle(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_window_title_get_subtitle(obj.raw())) }
-pub fn WindowTitle.get_title(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_window_title_get_title(obj.raw())) }
-pub fn WindowTitle.set_subtitle(obj: gobject.Handle, subtitle: str) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_window_title_set_subtitle(obj.raw(), gir_to_cstr(subtitle)) } }
-pub fn WindowTitle.set_title(obj: gobject.Handle, title: str) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_window_title_set_title(obj.raw(), gir_to_cstr(title)) } }
-pub fn Clamp.new() -> gobject.Owned<Clamp> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Clamp>(AdwGirSys.adw_clamp_new(), "AdwClamp")? }
-pub fn Clamp.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_clamp_get_child(obj.raw())) }
-pub fn Clamp.get_maximum_size(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_clamp_get_maximum_size(obj.raw()) }
-pub fn Clamp.get_tightening_threshold(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_clamp_get_tightening_threshold(obj.raw()) }
-pub fn Clamp.get_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { AdwGirSys } { LengthUnit.from_raw(AdwGirSys.adw_clamp_get_unit(obj.raw())) }
-pub fn Clamp.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_clamp_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn Clamp.set_maximum_size(obj: gobject.Handle, maximum_size: i32) needs { AdwGirSys } { AdwGirSys.adw_clamp_set_maximum_size(obj.raw(), maximum_size) }
-pub fn Clamp.set_tightening_threshold(obj: gobject.Handle, tightening_threshold: i32) needs { AdwGirSys } { AdwGirSys.adw_clamp_set_tightening_threshold(obj.raw(), tightening_threshold) }
-pub fn Clamp.set_unit(obj: gobject.Handle, unit: LengthUnit) needs { AdwGirSys } { AdwGirSys.adw_clamp_set_unit(obj.raw(), unit.raw()) }
-pub fn ClampLayout.new() -> gobject.Owned<ClampLayout> needs { AdwGirSys } fails { gobject.GError } { gobject.adopt_full<ClampLayout>(AdwGirSys.adw_clamp_layout_new(), "AdwClampLayout")? }
-pub fn ClampLayout.get_maximum_size(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_clamp_layout_get_maximum_size(obj.raw()) }
-pub fn ClampLayout.get_tightening_threshold(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_clamp_layout_get_tightening_threshold(obj.raw()) }
-pub fn ClampLayout.get_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { AdwGirSys } { LengthUnit.from_raw(AdwGirSys.adw_clamp_layout_get_unit(obj.raw())) }
-pub fn ClampLayout.set_maximum_size(obj: gobject.Handle, maximum_size: i32) needs { AdwGirSys } { AdwGirSys.adw_clamp_layout_set_maximum_size(obj.raw(), maximum_size) }
-pub fn ClampLayout.set_tightening_threshold(obj: gobject.Handle, tightening_threshold: i32) needs { AdwGirSys } { AdwGirSys.adw_clamp_layout_set_tightening_threshold(obj.raw(), tightening_threshold) }
-pub fn ClampLayout.set_unit(obj: gobject.Handle, unit: LengthUnit) needs { AdwGirSys } { AdwGirSys.adw_clamp_layout_set_unit(obj.raw(), unit.raw()) }
-pub fn ClampScrollable.new() -> gobject.Owned<ClampScrollable> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<ClampScrollable>(AdwGirSys.adw_clamp_scrollable_new(), "AdwClampScrollable")? }
-pub fn ClampScrollable.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_clamp_scrollable_get_child(obj.raw())) }
-pub fn ClampScrollable.get_maximum_size(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_clamp_scrollable_get_maximum_size(obj.raw()) }
-pub fn ClampScrollable.get_tightening_threshold(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_clamp_scrollable_get_tightening_threshold(obj.raw()) }
-pub fn ClampScrollable.get_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { AdwGirSys } { LengthUnit.from_raw(AdwGirSys.adw_clamp_scrollable_get_unit(obj.raw())) }
-pub fn ClampScrollable.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_clamp_scrollable_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn ClampScrollable.set_maximum_size(obj: gobject.Handle, maximum_size: i32) needs { AdwGirSys } { AdwGirSys.adw_clamp_scrollable_set_maximum_size(obj.raw(), maximum_size) }
-pub fn ClampScrollable.set_tightening_threshold(obj: gobject.Handle, tightening_threshold: i32) needs { AdwGirSys } { AdwGirSys.adw_clamp_scrollable_set_tightening_threshold(obj.raw(), tightening_threshold) }
-pub fn ClampScrollable.set_unit(obj: gobject.Handle, unit: LengthUnit) needs { AdwGirSys } { AdwGirSys.adw_clamp_scrollable_set_unit(obj.raw(), unit.raw()) }
-pub fn Bin.new() -> gobject.Owned<Bin> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Bin>(AdwGirSys.adw_bin_new(), "AdwBin")? }
-pub fn Bin.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_bin_get_child(obj.raw())) }
-pub fn Bin.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_bin_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn BreakpointBin.new() -> gobject.Owned<BreakpointBin> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<BreakpointBin>(AdwGirSys.adw_breakpoint_bin_new(), "AdwBreakpointBin")? }
-pub fn BreakpointBin.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_breakpoint_bin_get_child(obj.raw())) }
-pub fn BreakpointBin.get_current_breakpoint(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_breakpoint_bin_get_current_breakpoint(obj.raw())) }
-pub fn BreakpointBin.remove_breakpoint(obj: gobject.Handle, breakpoint: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_breakpoint_bin_remove_breakpoint(obj.raw(), breakpoint.raw()) }
-pub fn BreakpointBin.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_breakpoint_bin_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn ToastOverlay.new() -> gobject.Owned<ToastOverlay> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<ToastOverlay>(AdwGirSys.adw_toast_overlay_new(), "AdwToastOverlay")? }
-pub fn ToastOverlay.dismiss_all(obj: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_toast_overlay_dismiss_all(obj.raw()) }
-pub fn ToastOverlay.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_toast_overlay_get_child(obj.raw())) }
-pub fn ToastOverlay.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_toast_overlay_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn Toast.new(title: str) -> gobject.Owned<Toast> needs { AdwGirSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { AdwGirSys.adw_toast_new(gir_to_cstr(title)) }
+pub fn WindowTitle.get_subtitle(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_window_title_get_subtitle(obj.raw())) }
+pub fn WindowTitle.get_title(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_window_title_get_title(obj.raw())) }
+pub fn WindowTitle.set_subtitle(obj: gobject.Handle, subtitle: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_window_title_set_subtitle(obj.raw(), gir_to_cstr(subtitle)) } }
+pub fn WindowTitle.set_title(obj: gobject.Handle, title: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_window_title_set_title(obj.raw(), gir_to_cstr(title)) } }
+pub fn Clamp.new() -> gobject.Owned<Clamp> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Clamp>(GirSys.adw_clamp_new(), "AdwClamp")? }
+pub fn Clamp.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_clamp_get_child(obj.raw())) }
+pub fn Clamp.get_maximum_size(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_clamp_get_maximum_size(obj.raw()) }
+pub fn Clamp.get_tightening_threshold(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_clamp_get_tightening_threshold(obj.raw()) }
+pub fn Clamp.get_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { GirSys } { LengthUnit.from_raw(GirSys.adw_clamp_get_unit(obj.raw())) }
+pub fn Clamp.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_clamp_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn Clamp.set_maximum_size(obj: gobject.Handle, maximum_size: i32) needs { GirSys } { GirSys.adw_clamp_set_maximum_size(obj.raw(), maximum_size) }
+pub fn Clamp.set_tightening_threshold(obj: gobject.Handle, tightening_threshold: i32) needs { GirSys } { GirSys.adw_clamp_set_tightening_threshold(obj.raw(), tightening_threshold) }
+pub fn Clamp.set_unit(obj: gobject.Handle, unit: LengthUnit) needs { GirSys } { GirSys.adw_clamp_set_unit(obj.raw(), unit.raw()) }
+pub fn ClampLayout.new() -> gobject.Owned<ClampLayout> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<ClampLayout>(GirSys.adw_clamp_layout_new(), "AdwClampLayout")? }
+pub fn ClampLayout.get_maximum_size(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_clamp_layout_get_maximum_size(obj.raw()) }
+pub fn ClampLayout.get_tightening_threshold(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_clamp_layout_get_tightening_threshold(obj.raw()) }
+pub fn ClampLayout.get_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { GirSys } { LengthUnit.from_raw(GirSys.adw_clamp_layout_get_unit(obj.raw())) }
+pub fn ClampLayout.set_maximum_size(obj: gobject.Handle, maximum_size: i32) needs { GirSys } { GirSys.adw_clamp_layout_set_maximum_size(obj.raw(), maximum_size) }
+pub fn ClampLayout.set_tightening_threshold(obj: gobject.Handle, tightening_threshold: i32) needs { GirSys } { GirSys.adw_clamp_layout_set_tightening_threshold(obj.raw(), tightening_threshold) }
+pub fn ClampLayout.set_unit(obj: gobject.Handle, unit: LengthUnit) needs { GirSys } { GirSys.adw_clamp_layout_set_unit(obj.raw(), unit.raw()) }
+pub fn ClampScrollable.new() -> gobject.Owned<ClampScrollable> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<ClampScrollable>(GirSys.adw_clamp_scrollable_new(), "AdwClampScrollable")? }
+pub fn ClampScrollable.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_clamp_scrollable_get_child(obj.raw())) }
+pub fn ClampScrollable.get_maximum_size(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_clamp_scrollable_get_maximum_size(obj.raw()) }
+pub fn ClampScrollable.get_tightening_threshold(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_clamp_scrollable_get_tightening_threshold(obj.raw()) }
+pub fn ClampScrollable.get_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { GirSys } { LengthUnit.from_raw(GirSys.adw_clamp_scrollable_get_unit(obj.raw())) }
+pub fn ClampScrollable.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_clamp_scrollable_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn ClampScrollable.set_maximum_size(obj: gobject.Handle, maximum_size: i32) needs { GirSys } { GirSys.adw_clamp_scrollable_set_maximum_size(obj.raw(), maximum_size) }
+pub fn ClampScrollable.set_tightening_threshold(obj: gobject.Handle, tightening_threshold: i32) needs { GirSys } { GirSys.adw_clamp_scrollable_set_tightening_threshold(obj.raw(), tightening_threshold) }
+pub fn ClampScrollable.set_unit(obj: gobject.Handle, unit: LengthUnit) needs { GirSys } { GirSys.adw_clamp_scrollable_set_unit(obj.raw(), unit.raw()) }
+pub fn Bin.new() -> gobject.Owned<Bin> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Bin>(GirSys.adw_bin_new(), "AdwBin")? }
+pub fn Bin.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_bin_get_child(obj.raw())) }
+pub fn Bin.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_bin_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn BreakpointBin.new() -> gobject.Owned<BreakpointBin> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<BreakpointBin>(GirSys.adw_breakpoint_bin_new(), "AdwBreakpointBin")? }
+pub fn BreakpointBin.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_breakpoint_bin_get_child(obj.raw())) }
+pub fn BreakpointBin.get_current_breakpoint(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_breakpoint_bin_get_current_breakpoint(obj.raw())) }
+pub fn BreakpointBin.remove_breakpoint(obj: gobject.Handle, breakpoint: gobject.Handle) needs { GirSys } { GirSys.adw_breakpoint_bin_remove_breakpoint(obj.raw(), breakpoint.raw()) }
+pub fn BreakpointBin.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_breakpoint_bin_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn ToastOverlay.new() -> gobject.Owned<ToastOverlay> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<ToastOverlay>(GirSys.adw_toast_overlay_new(), "AdwToastOverlay")? }
+pub fn ToastOverlay.dismiss_all(obj: gobject.Handle) needs { GirSys } { GirSys.adw_toast_overlay_dismiss_all(obj.raw()) }
+pub fn ToastOverlay.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_toast_overlay_get_child(obj.raw())) }
+pub fn ToastOverlay.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_toast_overlay_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn Toast.new(title: str) -> gobject.Owned<Toast> needs { GirSys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.adw_toast_new(gir_to_cstr(title)) }
     gobject.adopt_full<Toast>(raw, "AdwToast")?
 }
-pub fn Toast.dismiss(obj: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_toast_dismiss(obj.raw()) }
-pub fn Toast.get_action_name(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_toast_get_action_name(obj.raw())) }
-pub fn Toast.get_button_label(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_toast_get_button_label(obj.raw())) }
-pub fn Toast.get_custom_title(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_toast_get_custom_title(obj.raw())) }
-pub fn Toast.get_priority(obj: gobject.Handle) -> Option<ToastPriority> needs { AdwGirSys } { ToastPriority.from_raw(AdwGirSys.adw_toast_get_priority(obj.raw())) }
-pub fn Toast.get_timeout(obj: gobject.Handle) -> u32 needs { AdwGirSys } { AdwGirSys.adw_toast_get_timeout(obj.raw()) }
-pub fn Toast.get_title(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_toast_get_title(obj.raw())) }
-pub fn Toast.get_use_markup(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_toast_get_use_markup(obj.raw()) != 0i32 }
-pub fn Toast.set_action_name(obj: gobject.Handle, action_name: Option<str>) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_toast_set_action_name(obj.raw(), gir_to_opt_cstr(action_name)) } }
-pub fn Toast.set_button_label(obj: gobject.Handle, button_label: Option<str>) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_toast_set_button_label(obj.raw(), gir_to_opt_cstr(button_label)) } }
-pub fn Toast.set_custom_title(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_toast_set_custom_title(obj.raw(), gir_opt_handle_raw(widget)) }
-pub fn Toast.set_detailed_action_name(obj: gobject.Handle, detailed_action_name: Option<str>) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_toast_set_detailed_action_name(obj.raw(), gir_to_opt_cstr(detailed_action_name)) } }
-pub fn Toast.set_priority(obj: gobject.Handle, priority: ToastPriority) needs { AdwGirSys } { AdwGirSys.adw_toast_set_priority(obj.raw(), priority.raw()) }
-pub fn Toast.set_timeout(obj: gobject.Handle, timeout: u32) needs { AdwGirSys } { AdwGirSys.adw_toast_set_timeout(obj.raw(), timeout) }
-pub fn Toast.set_title(obj: gobject.Handle, title: str) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_toast_set_title(obj.raw(), gir_to_cstr(title)) } }
-pub fn Toast.set_use_markup(obj: gobject.Handle, use_markup: bool) needs { AdwGirSys } { AdwGirSys.adw_toast_set_use_markup(obj.raw(), if use_markup { 1i32 } else { 0i32 }) }
-pub fn StatusPage.new() -> gobject.Owned<StatusPage> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<StatusPage>(AdwGirSys.adw_status_page_new(), "AdwStatusPage")? }
-pub fn StatusPage.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_status_page_get_child(obj.raw())) }
-pub fn StatusPage.get_description(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_status_page_get_description(obj.raw())) }
-pub fn StatusPage.get_icon_name(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_status_page_get_icon_name(obj.raw())) }
-pub fn StatusPage.get_paintable(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_status_page_get_paintable(obj.raw())) }
-pub fn StatusPage.get_title(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_status_page_get_title(obj.raw())) }
-pub fn StatusPage.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_status_page_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn StatusPage.set_description(obj: gobject.Handle, description: Option<str>) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_status_page_set_description(obj.raw(), gir_to_opt_cstr(description)) } }
-pub fn StatusPage.set_icon_name(obj: gobject.Handle, icon_name: Option<str>) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_status_page_set_icon_name(obj.raw(), gir_to_opt_cstr(icon_name)) } }
-pub fn StatusPage.set_paintable(obj: gobject.Handle, paintable: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_status_page_set_paintable(obj.raw(), gir_opt_handle_raw(paintable)) }
-pub fn StatusPage.set_title(obj: gobject.Handle, title: str) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_status_page_set_title(obj.raw(), gir_to_cstr(title)) } }
-pub fn Banner.new(title: str) -> gobject.Owned<Banner> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { AdwGirSys.adw_banner_new(gir_to_cstr(title)) }
+pub fn Toast.dismiss(obj: gobject.Handle) needs { GirSys } { GirSys.adw_toast_dismiss(obj.raw()) }
+pub fn Toast.get_action_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_toast_get_action_name(obj.raw())) }
+pub fn Toast.get_button_label(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_toast_get_button_label(obj.raw())) }
+pub fn Toast.get_custom_title(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_toast_get_custom_title(obj.raw())) }
+pub fn Toast.get_priority(obj: gobject.Handle) -> Option<ToastPriority> needs { GirSys } { ToastPriority.from_raw(GirSys.adw_toast_get_priority(obj.raw())) }
+pub fn Toast.get_timeout(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.adw_toast_get_timeout(obj.raw()) }
+pub fn Toast.get_title(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_toast_get_title(obj.raw())) }
+pub fn Toast.get_use_markup(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_toast_get_use_markup(obj.raw()) != 0i32 }
+pub fn Toast.set_action_name(obj: gobject.Handle, action_name: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_toast_set_action_name(obj.raw(), gir_to_opt_cstr(action_name)) } }
+pub fn Toast.set_button_label(obj: gobject.Handle, button_label: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_toast_set_button_label(obj.raw(), gir_to_opt_cstr(button_label)) } }
+pub fn Toast.set_custom_title(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_toast_set_custom_title(obj.raw(), gir_opt_handle_raw(widget)) }
+pub fn Toast.set_detailed_action_name(obj: gobject.Handle, detailed_action_name: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_toast_set_detailed_action_name(obj.raw(), gir_to_opt_cstr(detailed_action_name)) } }
+pub fn Toast.set_priority(obj: gobject.Handle, priority: ToastPriority) needs { GirSys } { GirSys.adw_toast_set_priority(obj.raw(), priority.raw()) }
+pub fn Toast.set_timeout(obj: gobject.Handle, timeout: u32) needs { GirSys } { GirSys.adw_toast_set_timeout(obj.raw(), timeout) }
+pub fn Toast.set_title(obj: gobject.Handle, title: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_toast_set_title(obj.raw(), gir_to_cstr(title)) } }
+pub fn Toast.set_use_markup(obj: gobject.Handle, use_markup: bool) needs { GirSys } { GirSys.adw_toast_set_use_markup(obj.raw(), if use_markup { 1i32 } else { 0i32 }) }
+pub fn StatusPage.new() -> gobject.Owned<StatusPage> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<StatusPage>(GirSys.adw_status_page_new(), "AdwStatusPage")? }
+pub fn StatusPage.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_status_page_get_child(obj.raw())) }
+pub fn StatusPage.get_description(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_status_page_get_description(obj.raw())) }
+pub fn StatusPage.get_icon_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_status_page_get_icon_name(obj.raw())) }
+pub fn StatusPage.get_paintable(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_status_page_get_paintable(obj.raw())) }
+pub fn StatusPage.get_title(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_status_page_get_title(obj.raw())) }
+pub fn StatusPage.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_status_page_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn StatusPage.set_description(obj: gobject.Handle, description: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_status_page_set_description(obj.raw(), gir_to_opt_cstr(description)) } }
+pub fn StatusPage.set_icon_name(obj: gobject.Handle, icon_name: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_status_page_set_icon_name(obj.raw(), gir_to_opt_cstr(icon_name)) } }
+pub fn StatusPage.set_paintable(obj: gobject.Handle, paintable: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_status_page_set_paintable(obj.raw(), gir_opt_handle_raw(paintable)) }
+pub fn StatusPage.set_title(obj: gobject.Handle, title: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_status_page_set_title(obj.raw(), gir_to_cstr(title)) } }
+pub fn Banner.new(title: str) -> gobject.Owned<Banner> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.adw_banner_new(gir_to_cstr(title)) }
     gobject.adopt_floating<Banner>(raw, "AdwBanner")?
 }
-pub fn Banner.get_button_label(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_banner_get_button_label(obj.raw())) }
-pub fn Banner.get_button_style(obj: gobject.Handle) -> Option<BannerButtonStyle> needs { AdwGirSys } { BannerButtonStyle.from_raw(AdwGirSys.adw_banner_get_button_style(obj.raw())) }
-pub fn Banner.get_revealed(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_banner_get_revealed(obj.raw()) != 0i32 }
-pub fn Banner.get_title(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_banner_get_title(obj.raw())) }
-pub fn Banner.get_use_markup(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_banner_get_use_markup(obj.raw()) != 0i32 }
-pub fn Banner.set_button_label(obj: gobject.Handle, label: Option<str>) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_banner_set_button_label(obj.raw(), gir_to_opt_cstr(label)) } }
-pub fn Banner.set_button_style(obj: gobject.Handle, style: BannerButtonStyle) needs { AdwGirSys } { AdwGirSys.adw_banner_set_button_style(obj.raw(), style.raw()) }
-pub fn Banner.set_revealed(obj: gobject.Handle, revealed: bool) needs { AdwGirSys } { AdwGirSys.adw_banner_set_revealed(obj.raw(), if revealed { 1i32 } else { 0i32 }) }
-pub fn Banner.set_title(obj: gobject.Handle, title: str) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_banner_set_title(obj.raw(), gir_to_cstr(title)) } }
-pub fn Banner.set_use_markup(obj: gobject.Handle, use_markup: bool) needs { AdwGirSys } { AdwGirSys.adw_banner_set_use_markup(obj.raw(), if use_markup { 1i32 } else { 0i32 }) }
-pub fn MultiLayoutView.new() -> gobject.Owned<MultiLayoutView> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<MultiLayoutView>(AdwGirSys.adw_multi_layout_view_new(), "AdwMultiLayoutView")? }
-pub fn MultiLayoutView.get_child(obj: gobject.Handle, id: str) -> Option<gobject.Handle> needs { AdwGirSys } { provide { std.mem.Arena } { gir_opt_handle(AdwGirSys.adw_multi_layout_view_get_child(obj.raw(), gir_to_cstr(id))) } }
-pub fn MultiLayoutView.get_layout(obj: gobject.Handle) -> Option<gobject.Handle> needs { AdwGirSys } { gir_opt_handle(AdwGirSys.adw_multi_layout_view_get_layout(obj.raw())) }
-pub fn MultiLayoutView.get_layout_by_name(obj: gobject.Handle, name: str) -> Option<gobject.Handle> needs { AdwGirSys } { provide { std.mem.Arena } { gir_opt_handle(AdwGirSys.adw_multi_layout_view_get_layout_by_name(obj.raw(), gir_to_cstr(name))) } }
-pub fn MultiLayoutView.get_layout_name(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_multi_layout_view_get_layout_name(obj.raw())) }
-pub fn MultiLayoutView.remove_layout(obj: gobject.Handle, layout: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_multi_layout_view_remove_layout(obj.raw(), layout.raw()) }
-pub fn MultiLayoutView.set_child(obj: gobject.Handle, id: str, child: gobject.Handle) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_multi_layout_view_set_child(obj.raw(), gir_to_cstr(id), child.raw()) } }
-pub fn MultiLayoutView.set_layout(obj: gobject.Handle, layout: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_multi_layout_view_set_layout(obj.raw(), layout.raw()) }
-pub fn MultiLayoutView.set_layout_name(obj: gobject.Handle, name: str) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_multi_layout_view_set_layout_name(obj.raw(), gir_to_cstr(name)) } }
-pub fn Layout.new(content: gobject.Handle) -> gobject.Owned<Layout> needs { AdwGirSys } fails { gobject.GError } { gobject.adopt_full<Layout>(AdwGirSys.adw_layout_new(content.raw()), "AdwLayout")? }
-pub fn Layout.get_content(obj: gobject.Handle) -> gobject.Handle needs { AdwGirSys } { gobject.Handle.from_raw(AdwGirSys.adw_layout_get_content(obj.raw())) }
-pub fn Layout.get_name(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_layout_get_name(obj.raw())) }
-pub fn Layout.set_name(obj: gobject.Handle, name: Option<str>) needs { AdwGirSys } { provide { std.mem.Arena } { AdwGirSys.adw_layout_set_name(obj.raw(), gir_to_opt_cstr(name)) } }
-pub fn LayoutSlot.new(id: str) -> gobject.Owned<LayoutSlot> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { AdwGirSys.adw_layout_slot_new(gir_to_cstr(id)) }
+pub fn Banner.get_button_label(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_banner_get_button_label(obj.raw())) }
+pub fn Banner.get_button_style(obj: gobject.Handle) -> Option<BannerButtonStyle> needs { GirSys } { BannerButtonStyle.from_raw(GirSys.adw_banner_get_button_style(obj.raw())) }
+pub fn Banner.get_revealed(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_banner_get_revealed(obj.raw()) != 0i32 }
+pub fn Banner.get_title(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_banner_get_title(obj.raw())) }
+pub fn Banner.get_use_markup(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_banner_get_use_markup(obj.raw()) != 0i32 }
+pub fn Banner.set_button_label(obj: gobject.Handle, label: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_banner_set_button_label(obj.raw(), gir_to_opt_cstr(label)) } }
+pub fn Banner.set_button_style(obj: gobject.Handle, style: BannerButtonStyle) needs { GirSys } { GirSys.adw_banner_set_button_style(obj.raw(), style.raw()) }
+pub fn Banner.set_revealed(obj: gobject.Handle, revealed: bool) needs { GirSys } { GirSys.adw_banner_set_revealed(obj.raw(), if revealed { 1i32 } else { 0i32 }) }
+pub fn Banner.set_title(obj: gobject.Handle, title: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_banner_set_title(obj.raw(), gir_to_cstr(title)) } }
+pub fn Banner.set_use_markup(obj: gobject.Handle, use_markup: bool) needs { GirSys } { GirSys.adw_banner_set_use_markup(obj.raw(), if use_markup { 1i32 } else { 0i32 }) }
+pub fn MultiLayoutView.new() -> gobject.Owned<MultiLayoutView> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<MultiLayoutView>(GirSys.adw_multi_layout_view_new(), "AdwMultiLayoutView")? }
+pub fn MultiLayoutView.get_child(obj: gobject.Handle, id: str) -> Option<gobject.Handle> needs { GirSys } { provide { std.mem.Arena } { gir_opt_handle(GirSys.adw_multi_layout_view_get_child(obj.raw(), gir_to_cstr(id))) } }
+pub fn MultiLayoutView.get_layout(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.adw_multi_layout_view_get_layout(obj.raw())) }
+pub fn MultiLayoutView.get_layout_by_name(obj: gobject.Handle, name: str) -> Option<gobject.Handle> needs { GirSys } { provide { std.mem.Arena } { gir_opt_handle(GirSys.adw_multi_layout_view_get_layout_by_name(obj.raw(), gir_to_cstr(name))) } }
+pub fn MultiLayoutView.get_layout_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_multi_layout_view_get_layout_name(obj.raw())) }
+pub fn MultiLayoutView.remove_layout(obj: gobject.Handle, layout: gobject.Handle) needs { GirSys } { GirSys.adw_multi_layout_view_remove_layout(obj.raw(), layout.raw()) }
+pub fn MultiLayoutView.set_child(obj: gobject.Handle, id: str, child: gobject.Handle) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_multi_layout_view_set_child(obj.raw(), gir_to_cstr(id), child.raw()) } }
+pub fn MultiLayoutView.set_layout(obj: gobject.Handle, layout: gobject.Handle) needs { GirSys } { GirSys.adw_multi_layout_view_set_layout(obj.raw(), layout.raw()) }
+pub fn MultiLayoutView.set_layout_name(obj: gobject.Handle, name: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_multi_layout_view_set_layout_name(obj.raw(), gir_to_cstr(name)) } }
+pub fn Layout.new(content: gobject.Handle) -> gobject.Owned<Layout> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<Layout>(GirSys.adw_layout_new(content.raw()), "AdwLayout")? }
+pub fn Layout.get_content(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.adw_layout_get_content(obj.raw())) }
+pub fn Layout.get_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_layout_get_name(obj.raw())) }
+pub fn Layout.set_name(obj: gobject.Handle, name: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.adw_layout_set_name(obj.raw(), gir_to_opt_cstr(name)) } }
+pub fn LayoutSlot.new(id: str) -> gobject.Owned<LayoutSlot> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.adw_layout_slot_new(gir_to_cstr(id)) }
     gobject.adopt_floating<LayoutSlot>(raw, "AdwLayoutSlot")?
 }
-pub fn LayoutSlot.get_slot_id(obj: gobject.Handle) -> Option<str> needs { AdwGirSys } { gir_from_cstr_borrowed(AdwGirSys.adw_layout_slot_get_slot_id(obj.raw())) }
-pub fn WrapBox.new() -> gobject.Owned<WrapBox> needs { AdwGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<WrapBox>(AdwGirSys.adw_wrap_box_new(), "AdwWrapBox")? }
-pub fn WrapBox.append(obj: gobject.Handle, child: gobject.Handle) needs { AdwGirSys } { AdwGirSys.adw_wrap_box_append(obj.raw(), child.raw()) }
-pub fn WrapBox.get_align(obj: gobject.Handle) -> f32 needs { AdwGirSys } { AdwGirSys.adw_wrap_box_get_align(obj.raw()) }
-pub fn WrapBox.get_child_spacing(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_wrap_box_get_child_spacing(obj.raw()) }
-pub fn WrapBox.get_child_spacing_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { AdwGirSys } { LengthUnit.from_raw(AdwGirSys.adw_wrap_box_get_child_spacing_unit(obj.raw())) }
-pub fn WrapBox.get_justify(obj: gobject.Handle) -> Option<JustifyMode> needs { AdwGirSys } { JustifyMode.from_raw(AdwGirSys.adw_wrap_box_get_justify(obj.raw())) }
-pub fn WrapBox.get_justify_last_line(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_wrap_box_get_justify_last_line(obj.raw()) != 0i32 }
-pub fn WrapBox.get_line_homogeneous(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_wrap_box_get_line_homogeneous(obj.raw()) != 0i32 }
-pub fn WrapBox.get_line_spacing(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_wrap_box_get_line_spacing(obj.raw()) }
-pub fn WrapBox.get_line_spacing_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { AdwGirSys } { LengthUnit.from_raw(AdwGirSys.adw_wrap_box_get_line_spacing_unit(obj.raw())) }
-pub fn WrapBox.get_natural_line_length(obj: gobject.Handle) -> i32 needs { AdwGirSys } { AdwGirSys.adw_wrap_box_get_natural_line_length(obj.raw()) }
-pub fn WrapBox.get_natural_line_length_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { AdwGirSys } { LengthUnit.from_raw(AdwGirSys.adw_wrap_box_get_natural_line_length_unit(obj.raw())) }
-pub fn WrapBox.get_pack_direction(obj: gobject.Handle) -> Option<PackDirection> needs { AdwGirSys } { PackDirection.from_raw(AdwGirSys.adw_wrap_box_get_pack_direction(obj.raw())) }
-pub fn WrapBox.get_wrap_policy(obj: gobject.Handle) -> Option<WrapPolicy> needs { AdwGirSys } { WrapPolicy.from_raw(AdwGirSys.adw_wrap_box_get_wrap_policy(obj.raw())) }
-pub fn WrapBox.get_wrap_reverse(obj: gobject.Handle) -> bool needs { AdwGirSys } { AdwGirSys.adw_wrap_box_get_wrap_reverse(obj.raw()) != 0i32 }
-pub fn WrapBox.insert_child_after(obj: gobject.Handle, child: gobject.Handle, sibling: Option<gobject.Handle>) needs { AdwGirSys } { AdwGirSys.adw_wrap_box_insert_child_after(obj.raw(), child.raw(), gir_opt_handle_raw(sibling)) }
+pub fn LayoutSlot.get_slot_id(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.adw_layout_slot_get_slot_id(obj.raw())) }
+pub fn WrapBox.new() -> gobject.Owned<WrapBox> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<WrapBox>(GirSys.adw_wrap_box_new(), "AdwWrapBox")? }
+pub fn WrapBox.append(obj: gobject.Handle, child: gobject.Handle) needs { GirSys } { GirSys.adw_wrap_box_append(obj.raw(), child.raw()) }
+pub fn WrapBox.get_align(obj: gobject.Handle) -> f32 needs { GirSys } { GirSys.adw_wrap_box_get_align(obj.raw()) }
+pub fn WrapBox.get_child_spacing(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_wrap_box_get_child_spacing(obj.raw()) }
+pub fn WrapBox.get_child_spacing_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { GirSys } { LengthUnit.from_raw(GirSys.adw_wrap_box_get_child_spacing_unit(obj.raw())) }
+pub fn WrapBox.get_justify(obj: gobject.Handle) -> Option<JustifyMode> needs { GirSys } { JustifyMode.from_raw(GirSys.adw_wrap_box_get_justify(obj.raw())) }
+pub fn WrapBox.get_justify_last_line(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_wrap_box_get_justify_last_line(obj.raw()) != 0i32 }
+pub fn WrapBox.get_line_homogeneous(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_wrap_box_get_line_homogeneous(obj.raw()) != 0i32 }
+pub fn WrapBox.get_line_spacing(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_wrap_box_get_line_spacing(obj.raw()) }
+pub fn WrapBox.get_line_spacing_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { GirSys } { LengthUnit.from_raw(GirSys.adw_wrap_box_get_line_spacing_unit(obj.raw())) }
+pub fn WrapBox.get_natural_line_length(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.adw_wrap_box_get_natural_line_length(obj.raw()) }
+pub fn WrapBox.get_natural_line_length_unit(obj: gobject.Handle) -> Option<LengthUnit> needs { GirSys } { LengthUnit.from_raw(GirSys.adw_wrap_box_get_natural_line_length_unit(obj.raw())) }
+pub fn WrapBox.get_pack_direction(obj: gobject.Handle) -> Option<PackDirection> needs { GirSys } { PackDirection.from_raw(GirSys.adw_wrap_box_get_pack_direction(obj.raw())) }
+pub fn WrapBox.get_wrap_policy(obj: gobject.Handle) -> Option<WrapPolicy> needs { GirSys } { WrapPolicy.from_raw(GirSys.adw_wrap_box_get_wrap_policy(obj.raw())) }
+pub fn WrapBox.get_wrap_reverse(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.adw_wrap_box_get_wrap_reverse(obj.raw()) != 0i32 }
+pub fn WrapBox.insert_child_after(obj: gobject.Handle, child: gobject.Handle, sibling: Option<gobject.Handle>) needs { GirSys } { GirSys.adw_wrap_box_insert_child_after(obj.raw(), child.raw(), gir_opt_handle_raw(sibling)) }

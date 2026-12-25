@@ -72,7 +72,7 @@ pub linear struct Ref<T> {
 }
 
 /// Low-level C ABI for GLib / GObject refcounting and the pull-mode event queue.
-pub extern service GObjectSys {
+pub extern service Sys {
     fn ref_sink(raw: u64) -> u64 = "blood_gobj_ref_sink"
     fn ref_inc(raw: u64) -> u64 = "blood_gobj_ref"
     fn unref(raw: u64) = "blood_gobj_unref"
@@ -108,11 +108,11 @@ pub extern service GObjectSys {
 }
 
 /// Adopt a newly constructed GObject pointer, sinking any floating reference into a `+1` `Owned<T>`.
-pub fn adopt_floating<T>(raw: u64, what: str) -> Owned<T> needs { GObjectSys } fails { GError } {
+pub fn adopt_floating<T>(raw: u64, what: str) -> Owned<T> needs { Sys } fails { GError } {
     if raw == 0u64 {
         fail GError.NullObject { what: what.clone() }
     }
-    let sunk = GObjectSys.ref_sink(raw)
+    let sunk = Sys.ref_sink(raw)
     if sunk == 0u64 {
         fail GError.NullObject { what: what.clone() }
     }
@@ -128,14 +128,14 @@ pub fn adopt_full<T>(raw: u64, what: str) -> Owned<T> fails { GError } {
 }
 
 /// Release a `+1` `Owned<T>` via `g_object_unref`.
-pub fn unref<T>(move obj: Owned<T>) needs { GObjectSys } {
+pub fn unref<T>(move obj: Owned<T>) needs { Sys } {
     let Owned { raw } = obj
-    GObjectSys.unref(raw)
+    Sys.unref(raw)
 }
 
 /// Increment refcount and obtain an independent `+1` `Owned<T>` handle.
-pub fn clone_ref<T>(obj: Owned<T>) -> Owned<T> needs { GObjectSys } {
-    let kept = GObjectSys.ref_inc(obj.raw)
+pub fn clone_ref<T>(obj: Owned<T>) -> Owned<T> needs { Sys } {
+    let kept = Sys.ref_inc(obj.raw)
     Owned<T> { raw: kept }
 }
 
@@ -146,7 +146,7 @@ pub fn upcast<Sub, Super>(move obj: Owned<Sub>) -> Owned<Super> {
 }
 
 /// Consume `Owned<T>` into a raw `Handle` for storage inside an owning registry table.
-/// Caller becomes responsible for calling `GObjectSys.unref(h.raw())` on teardown.
+/// Caller becomes responsible for calling `Sys.unref(h.raw())` on teardown.
 pub fn into_handle<T>(move obj: Owned<T>) -> Handle {
     let Owned { raw } = obj
     Handle { raw }
@@ -185,12 +185,12 @@ pub fn with_upcast<Sub, Super, R: ?Discard>(r: Ref<Sub>, f: Ref<Super> -> R from
 }
 
 /// Query the runtime GObject type name (e.g. `"GtkButton"`, `"AdwHeaderBar"`).
-pub fn type_name(h: Handle) -> str needs { GObjectSys } {
+pub fn type_name(h: Handle) -> str needs { Sys } {
     let buf: Vec<u8> = []
     for _ in 0..128u64 {
         buf.push(0u8)
     }
-    let n = GObjectSys.type_name(h.raw, mut buf)
+    let n = Sys.type_name(h.raw, mut buf)
     if n == 0u64 {
         return ""
     }

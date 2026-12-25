@@ -2,145 +2,145 @@
 /// Source namespace: Gtk 4.0 (libgtk-4.so.1)
 namespace gtk
 
-pub fn ScrolledWindow.set_propagate_natural_height(obj: gobject.Handle, propagate: bool) needs { GtkGirSys } { GtkGirSys.gtk_scrolled_window_set_propagate_natural_height(obj.raw(), if propagate { 1i32 } else { 0i32 }) }
-pub fn ScrolledWindow.set_propagate_natural_width(obj: gobject.Handle, propagate: bool) needs { GtkGirSys } { GtkGirSys.gtk_scrolled_window_set_propagate_natural_width(obj.raw(), if propagate { 1i32 } else { 0i32 }) }
-pub fn ScrolledWindow.set_vadjustment(obj: gobject.Handle, vadjustment: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_scrolled_window_set_vadjustment(obj.raw(), gir_opt_handle_raw(vadjustment)) }
-pub fn ScrolledWindow.unset_placement(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_scrolled_window_unset_placement(obj.raw()) }
-pub fn Scrollbar.new(orientation: Orientation, adjustment: Option<gobject.Handle>) -> gobject.Owned<Scrollbar> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Scrollbar>(GtkGirSys.gtk_scrollbar_new(orientation.raw(), gir_opt_handle_raw(adjustment)), "GtkScrollbar")? }
-pub fn Scrollbar.get_adjustment(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_scrollbar_get_adjustment(obj.raw())) }
-pub fn Scrollbar.set_adjustment(obj: gobject.Handle, adjustment: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_scrollbar_set_adjustment(obj.raw(), gir_opt_handle_raw(adjustment)) }
-pub fn Viewport.new(hadjustment: Option<gobject.Handle>, vadjustment: Option<gobject.Handle>) -> gobject.Owned<Viewport> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Viewport>(GtkGirSys.gtk_viewport_new(gir_opt_handle_raw(hadjustment), gir_opt_handle_raw(vadjustment)), "GtkViewport")? }
-pub fn Viewport.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_viewport_get_child(obj.raw())) }
-pub fn Viewport.get_scroll_to_focus(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_viewport_get_scroll_to_focus(obj.raw()) != 0i32 }
-pub fn Viewport.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_viewport_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn Viewport.set_scroll_to_focus(obj: gobject.Handle, scroll_to_focus: bool) needs { GtkGirSys } { GtkGirSys.gtk_viewport_set_scroll_to_focus(obj.raw(), if scroll_to_focus { 1i32 } else { 0i32 }) }
-pub fn Stack.new() -> gobject.Owned<Stack> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Stack>(GtkGirSys.gtk_stack_new(), "GtkStack")? }
-pub fn Stack.add_child(obj: gobject.Handle, child: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_stack_add_child(obj.raw(), child.raw())) }
-pub fn Stack.add_named(obj: gobject.Handle, child: gobject.Handle, name: Option<str>) -> gobject.Handle needs { GtkGirSys } { provide { std.mem.Arena } { gobject.Handle.from_raw(GtkGirSys.gtk_stack_add_named(obj.raw(), child.raw(), gir_to_opt_cstr(name))) } }
-pub fn Stack.add_titled(obj: gobject.Handle, child: gobject.Handle, name: Option<str>, title: str) -> gobject.Handle needs { GtkGirSys } { provide { std.mem.Arena } { gobject.Handle.from_raw(GtkGirSys.gtk_stack_add_titled(obj.raw(), child.raw(), gir_to_opt_cstr(name), gir_to_cstr(title))) } }
-pub fn Stack.get_child_by_name(obj: gobject.Handle, name: str) -> Option<gobject.Handle> needs { GtkGirSys } { provide { std.mem.Arena } { gir_opt_handle(GtkGirSys.gtk_stack_get_child_by_name(obj.raw(), gir_to_cstr(name))) } }
-pub fn Stack.get_hhomogeneous(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_stack_get_hhomogeneous(obj.raw()) != 0i32 }
-pub fn Stack.get_interpolate_size(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_stack_get_interpolate_size(obj.raw()) != 0i32 }
-pub fn Stack.get_page(obj: gobject.Handle, child: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_stack_get_page(obj.raw(), child.raw())) }
-pub fn Stack.get_transition_duration(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_stack_get_transition_duration(obj.raw()) }
-pub fn Stack.get_transition_running(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_stack_get_transition_running(obj.raw()) != 0i32 }
-pub fn Stack.get_transition_type(obj: gobject.Handle) -> Option<StackTransitionType> needs { GtkGirSys } { StackTransitionType.from_raw(GtkGirSys.gtk_stack_get_transition_type(obj.raw())) }
-pub fn Stack.get_vhomogeneous(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_stack_get_vhomogeneous(obj.raw()) != 0i32 }
-pub fn Stack.get_visible_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_stack_get_visible_child(obj.raw())) }
-pub fn Stack.get_visible_child_name(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_stack_get_visible_child_name(obj.raw())) }
-pub fn Stack.remove(obj: gobject.Handle, child: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_stack_remove(obj.raw(), child.raw()) }
-pub fn Stack.set_hhomogeneous(obj: gobject.Handle, hhomogeneous: bool) needs { GtkGirSys } { GtkGirSys.gtk_stack_set_hhomogeneous(obj.raw(), if hhomogeneous { 1i32 } else { 0i32 }) }
-pub fn Stack.set_interpolate_size(obj: gobject.Handle, interpolate_size: bool) needs { GtkGirSys } { GtkGirSys.gtk_stack_set_interpolate_size(obj.raw(), if interpolate_size { 1i32 } else { 0i32 }) }
-pub fn Stack.set_transition_duration(obj: gobject.Handle, duration: u32) needs { GtkGirSys } { GtkGirSys.gtk_stack_set_transition_duration(obj.raw(), duration) }
-pub fn Stack.set_transition_type(obj: gobject.Handle, transition: StackTransitionType) needs { GtkGirSys } { GtkGirSys.gtk_stack_set_transition_type(obj.raw(), transition.raw()) }
-pub fn Stack.set_vhomogeneous(obj: gobject.Handle, vhomogeneous: bool) needs { GtkGirSys } { GtkGirSys.gtk_stack_set_vhomogeneous(obj.raw(), if vhomogeneous { 1i32 } else { 0i32 }) }
-pub fn Stack.set_visible_child(obj: gobject.Handle, child: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_stack_set_visible_child(obj.raw(), child.raw()) }
-pub fn Stack.set_visible_child_full(obj: gobject.Handle, name: str, transition: StackTransitionType) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_stack_set_visible_child_full(obj.raw(), gir_to_cstr(name), transition.raw()) } }
-pub fn Stack.set_visible_child_name(obj: gobject.Handle, name: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_stack_set_visible_child_name(obj.raw(), gir_to_cstr(name)) } }
-pub fn StackPage.get_child(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_stack_page_get_child(obj.raw())) }
-pub fn StackPage.get_icon_name(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_stack_page_get_icon_name(obj.raw())) }
-pub fn StackPage.get_name(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_stack_page_get_name(obj.raw())) }
-pub fn StackPage.get_needs_attention(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_stack_page_get_needs_attention(obj.raw()) != 0i32 }
-pub fn StackPage.get_title(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_stack_page_get_title(obj.raw())) }
-pub fn StackPage.get_use_underline(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_stack_page_get_use_underline(obj.raw()) != 0i32 }
-pub fn StackPage.get_visible(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_stack_page_get_visible(obj.raw()) != 0i32 }
-pub fn StackPage.set_icon_name(obj: gobject.Handle, setting: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_stack_page_set_icon_name(obj.raw(), gir_to_cstr(setting)) } }
-pub fn StackPage.set_name(obj: gobject.Handle, setting: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_stack_page_set_name(obj.raw(), gir_to_cstr(setting)) } }
-pub fn StackPage.set_needs_attention(obj: gobject.Handle, setting: bool) needs { GtkGirSys } { GtkGirSys.gtk_stack_page_set_needs_attention(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn StackPage.set_title(obj: gobject.Handle, setting: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_stack_page_set_title(obj.raw(), gir_to_cstr(setting)) } }
-pub fn StackPage.set_use_underline(obj: gobject.Handle, setting: bool) needs { GtkGirSys } { GtkGirSys.gtk_stack_page_set_use_underline(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn StackPage.set_visible(obj: gobject.Handle, visible: bool) needs { GtkGirSys } { GtkGirSys.gtk_stack_page_set_visible(obj.raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn StackSwitcher.new() -> gobject.Owned<StackSwitcher> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<StackSwitcher>(GtkGirSys.gtk_stack_switcher_new(), "GtkStackSwitcher")? }
-pub fn StackSwitcher.get_stack(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_stack_switcher_get_stack(obj.raw())) }
-pub fn StackSwitcher.set_stack(obj: gobject.Handle, stack: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_stack_switcher_set_stack(obj.raw(), gir_opt_handle_raw(stack)) }
-pub fn StackSidebar.new() -> gobject.Owned<StackSidebar> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<StackSidebar>(GtkGirSys.gtk_stack_sidebar_new(), "GtkStackSidebar")? }
-pub fn StackSidebar.get_stack(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_stack_sidebar_get_stack(obj.raw())) }
-pub fn StackSidebar.set_stack(obj: gobject.Handle, stack: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_stack_sidebar_set_stack(obj.raw(), stack.raw()) }
-pub fn Notebook.new() -> gobject.Owned<Notebook> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<Notebook>(GtkGirSys.gtk_notebook_new(), "GtkNotebook")? }
-pub fn Notebook.append_page(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_notebook_append_page(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label)) }
-pub fn Notebook.append_page_menu(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>, menu_label: Option<gobject.Handle>) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_notebook_append_page_menu(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label), gir_opt_handle_raw(menu_label)) }
-pub fn Notebook.detach_tab(obj: gobject.Handle, child: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_notebook_detach_tab(obj.raw(), child.raw()) }
-pub fn Notebook.get_action_widget(obj: gobject.Handle, pack_type: PackType) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_notebook_get_action_widget(obj.raw(), pack_type.raw())) }
-pub fn Notebook.get_current_page(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_notebook_get_current_page(obj.raw()) }
-pub fn Notebook.get_group_name(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_notebook_get_group_name(obj.raw())) }
-pub fn Notebook.get_menu_label(obj: gobject.Handle, child: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_notebook_get_menu_label(obj.raw(), child.raw())) }
-pub fn Notebook.get_menu_label_text(obj: gobject.Handle, child: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_notebook_get_menu_label_text(obj.raw(), child.raw())) }
-pub fn Notebook.get_n_pages(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_notebook_get_n_pages(obj.raw()) }
-pub fn Notebook.get_nth_page(obj: gobject.Handle, page_num: i32) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_notebook_get_nth_page(obj.raw(), page_num)) }
-pub fn Notebook.get_page(obj: gobject.Handle, child: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_notebook_get_page(obj.raw(), child.raw())) }
-pub fn Notebook.get_scrollable(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_notebook_get_scrollable(obj.raw()) != 0i32 }
-pub fn Notebook.get_show_border(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_notebook_get_show_border(obj.raw()) != 0i32 }
-pub fn Notebook.get_show_tabs(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_notebook_get_show_tabs(obj.raw()) != 0i32 }
-pub fn Notebook.get_tab_detachable(obj: gobject.Handle, child: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_notebook_get_tab_detachable(obj.raw(), child.raw()) != 0i32 }
-pub fn Notebook.get_tab_label(obj: gobject.Handle, child: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_notebook_get_tab_label(obj.raw(), child.raw())) }
-pub fn Notebook.get_tab_label_text(obj: gobject.Handle, child: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_notebook_get_tab_label_text(obj.raw(), child.raw())) }
-pub fn Notebook.get_tab_pos(obj: gobject.Handle) -> Option<PositionType> needs { GtkGirSys } { PositionType.from_raw(GtkGirSys.gtk_notebook_get_tab_pos(obj.raw())) }
-pub fn Notebook.get_tab_reorderable(obj: gobject.Handle, child: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_notebook_get_tab_reorderable(obj.raw(), child.raw()) != 0i32 }
-pub fn Notebook.insert_page(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>, position: i32) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_notebook_insert_page(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label), position) }
-pub fn Notebook.insert_page_menu(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>, menu_label: Option<gobject.Handle>, position: i32) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_notebook_insert_page_menu(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label), gir_opt_handle_raw(menu_label), position) }
-pub fn Notebook.next_page(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_notebook_next_page(obj.raw()) }
-pub fn Notebook.page_num(obj: gobject.Handle, child: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_notebook_page_num(obj.raw(), child.raw()) }
-pub fn Notebook.popup_disable(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_notebook_popup_disable(obj.raw()) }
-pub fn Notebook.popup_enable(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_notebook_popup_enable(obj.raw()) }
-pub fn Notebook.prepend_page(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_notebook_prepend_page(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label)) }
-pub fn Notebook.prepend_page_menu(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>, menu_label: Option<gobject.Handle>) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_notebook_prepend_page_menu(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label), gir_opt_handle_raw(menu_label)) }
-pub fn Notebook.prev_page(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_notebook_prev_page(obj.raw()) }
-pub fn Notebook.remove_page(obj: gobject.Handle, page_num: i32) needs { GtkGirSys } { GtkGirSys.gtk_notebook_remove_page(obj.raw(), page_num) }
-pub fn Notebook.reorder_child(obj: gobject.Handle, child: gobject.Handle, position: i32) needs { GtkGirSys } { GtkGirSys.gtk_notebook_reorder_child(obj.raw(), child.raw(), position) }
-pub fn Notebook.set_action_widget(obj: gobject.Handle, widget: gobject.Handle, pack_type: PackType) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_action_widget(obj.raw(), widget.raw(), pack_type.raw()) }
-pub fn Notebook.set_current_page(obj: gobject.Handle, page_num: i32) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_current_page(obj.raw(), page_num) }
-pub fn Notebook.set_group_name(obj: gobject.Handle, group_name: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_notebook_set_group_name(obj.raw(), gir_to_opt_cstr(group_name)) } }
-pub fn Notebook.set_menu_label(obj: gobject.Handle, child: gobject.Handle, menu_label: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_menu_label(obj.raw(), child.raw(), gir_opt_handle_raw(menu_label)) }
-pub fn Notebook.set_menu_label_text(obj: gobject.Handle, child: gobject.Handle, menu_text: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_notebook_set_menu_label_text(obj.raw(), child.raw(), gir_to_cstr(menu_text)) } }
-pub fn Notebook.set_scrollable(obj: gobject.Handle, scrollable: bool) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_scrollable(obj.raw(), if scrollable { 1i32 } else { 0i32 }) }
-pub fn Notebook.set_show_border(obj: gobject.Handle, show_border: bool) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_show_border(obj.raw(), if show_border { 1i32 } else { 0i32 }) }
-pub fn Notebook.set_show_tabs(obj: gobject.Handle, show_tabs: bool) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_show_tabs(obj.raw(), if show_tabs { 1i32 } else { 0i32 }) }
-pub fn Notebook.set_tab_detachable(obj: gobject.Handle, child: gobject.Handle, detachable: bool) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_tab_detachable(obj.raw(), child.raw(), if detachable { 1i32 } else { 0i32 }) }
-pub fn Notebook.set_tab_label(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_tab_label(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label)) }
-pub fn Notebook.set_tab_label_text(obj: gobject.Handle, child: gobject.Handle, tab_text: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_notebook_set_tab_label_text(obj.raw(), child.raw(), gir_to_cstr(tab_text)) } }
-pub fn Notebook.set_tab_pos(obj: gobject.Handle, pos: PositionType) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_tab_pos(obj.raw(), pos.raw()) }
-pub fn Notebook.set_tab_reorderable(obj: gobject.Handle, child: gobject.Handle, reorderable: bool) needs { GtkGirSys } { GtkGirSys.gtk_notebook_set_tab_reorderable(obj.raw(), child.raw(), if reorderable { 1i32 } else { 0i32 }) }
-pub fn NotebookPage.get_child(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_notebook_page_get_child(obj.raw())) }
-pub fn SearchBar.new() -> gobject.Owned<SearchBar> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } { gobject.adopt_floating<SearchBar>(GtkGirSys.gtk_search_bar_new(), "GtkSearchBar")? }
-pub fn SearchBar.connect_entry(obj: gobject.Handle, entry: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_search_bar_connect_entry(obj.raw(), entry.raw()) }
-pub fn SearchBar.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_search_bar_get_child(obj.raw())) }
-pub fn SearchBar.get_key_capture_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_search_bar_get_key_capture_widget(obj.raw())) }
-pub fn SearchBar.get_search_mode(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_search_bar_get_search_mode(obj.raw()) != 0i32 }
-pub fn SearchBar.get_show_close_button(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_search_bar_get_show_close_button(obj.raw()) != 0i32 }
-pub fn SearchBar.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_search_bar_set_child(obj.raw(), gir_opt_handle_raw(child)) }
-pub fn SearchBar.set_key_capture_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_search_bar_set_key_capture_widget(obj.raw(), gir_opt_handle_raw(widget)) }
-pub fn SearchBar.set_search_mode(obj: gobject.Handle, search_mode: bool) needs { GtkGirSys } { GtkGirSys.gtk_search_bar_set_search_mode(obj.raw(), if search_mode { 1i32 } else { 0i32 }) }
-pub fn SearchBar.set_show_close_button(obj: gobject.Handle, visible: bool) needs { GtkGirSys } { GtkGirSys.gtk_search_bar_set_show_close_button(obj.raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn Label.new(str_: Option<str>) -> gobject.Owned<Label> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_label_new(gir_to_opt_cstr(str_)) }
+pub fn ScrolledWindow.set_propagate_natural_height(obj: gobject.Handle, propagate: bool) needs { GirSys } { GirSys.gtk_scrolled_window_set_propagate_natural_height(obj.raw(), if propagate { 1i32 } else { 0i32 }) }
+pub fn ScrolledWindow.set_propagate_natural_width(obj: gobject.Handle, propagate: bool) needs { GirSys } { GirSys.gtk_scrolled_window_set_propagate_natural_width(obj.raw(), if propagate { 1i32 } else { 0i32 }) }
+pub fn ScrolledWindow.set_vadjustment(obj: gobject.Handle, vadjustment: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_scrolled_window_set_vadjustment(obj.raw(), gir_opt_handle_raw(vadjustment)) }
+pub fn ScrolledWindow.unset_placement(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_scrolled_window_unset_placement(obj.raw()) }
+pub fn Scrollbar.new(orientation: Orientation, adjustment: Option<gobject.Handle>) -> gobject.Owned<Scrollbar> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Scrollbar>(GirSys.gtk_scrollbar_new(orientation.raw(), gir_opt_handle_raw(adjustment)), "GtkScrollbar")? }
+pub fn Scrollbar.get_adjustment(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_scrollbar_get_adjustment(obj.raw())) }
+pub fn Scrollbar.set_adjustment(obj: gobject.Handle, adjustment: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_scrollbar_set_adjustment(obj.raw(), gir_opt_handle_raw(adjustment)) }
+pub fn Viewport.new(hadjustment: Option<gobject.Handle>, vadjustment: Option<gobject.Handle>) -> gobject.Owned<Viewport> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Viewport>(GirSys.gtk_viewport_new(gir_opt_handle_raw(hadjustment), gir_opt_handle_raw(vadjustment)), "GtkViewport")? }
+pub fn Viewport.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_viewport_get_child(obj.raw())) }
+pub fn Viewport.get_scroll_to_focus(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_viewport_get_scroll_to_focus(obj.raw()) != 0i32 }
+pub fn Viewport.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_viewport_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn Viewport.set_scroll_to_focus(obj: gobject.Handle, scroll_to_focus: bool) needs { GirSys } { GirSys.gtk_viewport_set_scroll_to_focus(obj.raw(), if scroll_to_focus { 1i32 } else { 0i32 }) }
+pub fn Stack.new() -> gobject.Owned<Stack> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Stack>(GirSys.gtk_stack_new(), "GtkStack")? }
+pub fn Stack.add_child(obj: gobject.Handle, child: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_stack_add_child(obj.raw(), child.raw())) }
+pub fn Stack.add_named(obj: gobject.Handle, child: gobject.Handle, name: Option<str>) -> gobject.Handle needs { GirSys } { provide { std.mem.Arena } { gobject.Handle.from_raw(GirSys.gtk_stack_add_named(obj.raw(), child.raw(), gir_to_opt_cstr(name))) } }
+pub fn Stack.add_titled(obj: gobject.Handle, child: gobject.Handle, name: Option<str>, title: str) -> gobject.Handle needs { GirSys } { provide { std.mem.Arena } { gobject.Handle.from_raw(GirSys.gtk_stack_add_titled(obj.raw(), child.raw(), gir_to_opt_cstr(name), gir_to_cstr(title))) } }
+pub fn Stack.get_child_by_name(obj: gobject.Handle, name: str) -> Option<gobject.Handle> needs { GirSys } { provide { std.mem.Arena } { gir_opt_handle(GirSys.gtk_stack_get_child_by_name(obj.raw(), gir_to_cstr(name))) } }
+pub fn Stack.get_hhomogeneous(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_stack_get_hhomogeneous(obj.raw()) != 0i32 }
+pub fn Stack.get_interpolate_size(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_stack_get_interpolate_size(obj.raw()) != 0i32 }
+pub fn Stack.get_page(obj: gobject.Handle, child: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_stack_get_page(obj.raw(), child.raw())) }
+pub fn Stack.get_transition_duration(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_stack_get_transition_duration(obj.raw()) }
+pub fn Stack.get_transition_running(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_stack_get_transition_running(obj.raw()) != 0i32 }
+pub fn Stack.get_transition_type(obj: gobject.Handle) -> Option<StackTransitionType> needs { GirSys } { StackTransitionType.from_raw(GirSys.gtk_stack_get_transition_type(obj.raw())) }
+pub fn Stack.get_vhomogeneous(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_stack_get_vhomogeneous(obj.raw()) != 0i32 }
+pub fn Stack.get_visible_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_stack_get_visible_child(obj.raw())) }
+pub fn Stack.get_visible_child_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_stack_get_visible_child_name(obj.raw())) }
+pub fn Stack.remove(obj: gobject.Handle, child: gobject.Handle) needs { GirSys } { GirSys.gtk_stack_remove(obj.raw(), child.raw()) }
+pub fn Stack.set_hhomogeneous(obj: gobject.Handle, hhomogeneous: bool) needs { GirSys } { GirSys.gtk_stack_set_hhomogeneous(obj.raw(), if hhomogeneous { 1i32 } else { 0i32 }) }
+pub fn Stack.set_interpolate_size(obj: gobject.Handle, interpolate_size: bool) needs { GirSys } { GirSys.gtk_stack_set_interpolate_size(obj.raw(), if interpolate_size { 1i32 } else { 0i32 }) }
+pub fn Stack.set_transition_duration(obj: gobject.Handle, duration: u32) needs { GirSys } { GirSys.gtk_stack_set_transition_duration(obj.raw(), duration) }
+pub fn Stack.set_transition_type(obj: gobject.Handle, transition: StackTransitionType) needs { GirSys } { GirSys.gtk_stack_set_transition_type(obj.raw(), transition.raw()) }
+pub fn Stack.set_vhomogeneous(obj: gobject.Handle, vhomogeneous: bool) needs { GirSys } { GirSys.gtk_stack_set_vhomogeneous(obj.raw(), if vhomogeneous { 1i32 } else { 0i32 }) }
+pub fn Stack.set_visible_child(obj: gobject.Handle, child: gobject.Handle) needs { GirSys } { GirSys.gtk_stack_set_visible_child(obj.raw(), child.raw()) }
+pub fn Stack.set_visible_child_full(obj: gobject.Handle, name: str, transition: StackTransitionType) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_stack_set_visible_child_full(obj.raw(), gir_to_cstr(name), transition.raw()) } }
+pub fn Stack.set_visible_child_name(obj: gobject.Handle, name: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_stack_set_visible_child_name(obj.raw(), gir_to_cstr(name)) } }
+pub fn StackPage.get_child(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_stack_page_get_child(obj.raw())) }
+pub fn StackPage.get_icon_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_stack_page_get_icon_name(obj.raw())) }
+pub fn StackPage.get_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_stack_page_get_name(obj.raw())) }
+pub fn StackPage.get_needs_attention(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_stack_page_get_needs_attention(obj.raw()) != 0i32 }
+pub fn StackPage.get_title(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_stack_page_get_title(obj.raw())) }
+pub fn StackPage.get_use_underline(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_stack_page_get_use_underline(obj.raw()) != 0i32 }
+pub fn StackPage.get_visible(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_stack_page_get_visible(obj.raw()) != 0i32 }
+pub fn StackPage.set_icon_name(obj: gobject.Handle, setting: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_stack_page_set_icon_name(obj.raw(), gir_to_cstr(setting)) } }
+pub fn StackPage.set_name(obj: gobject.Handle, setting: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_stack_page_set_name(obj.raw(), gir_to_cstr(setting)) } }
+pub fn StackPage.set_needs_attention(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.gtk_stack_page_set_needs_attention(obj.raw(), if setting { 1i32 } else { 0i32 }) }
+pub fn StackPage.set_title(obj: gobject.Handle, setting: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_stack_page_set_title(obj.raw(), gir_to_cstr(setting)) } }
+pub fn StackPage.set_use_underline(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.gtk_stack_page_set_use_underline(obj.raw(), if setting { 1i32 } else { 0i32 }) }
+pub fn StackPage.set_visible(obj: gobject.Handle, visible: bool) needs { GirSys } { GirSys.gtk_stack_page_set_visible(obj.raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn StackSwitcher.new() -> gobject.Owned<StackSwitcher> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<StackSwitcher>(GirSys.gtk_stack_switcher_new(), "GtkStackSwitcher")? }
+pub fn StackSwitcher.get_stack(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_stack_switcher_get_stack(obj.raw())) }
+pub fn StackSwitcher.set_stack(obj: gobject.Handle, stack: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_stack_switcher_set_stack(obj.raw(), gir_opt_handle_raw(stack)) }
+pub fn StackSidebar.new() -> gobject.Owned<StackSidebar> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<StackSidebar>(GirSys.gtk_stack_sidebar_new(), "GtkStackSidebar")? }
+pub fn StackSidebar.get_stack(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_stack_sidebar_get_stack(obj.raw())) }
+pub fn StackSidebar.set_stack(obj: gobject.Handle, stack: gobject.Handle) needs { GirSys } { GirSys.gtk_stack_sidebar_set_stack(obj.raw(), stack.raw()) }
+pub fn Notebook.new() -> gobject.Owned<Notebook> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<Notebook>(GirSys.gtk_notebook_new(), "GtkNotebook")? }
+pub fn Notebook.append_page(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>) -> i32 needs { GirSys } { GirSys.gtk_notebook_append_page(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label)) }
+pub fn Notebook.append_page_menu(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>, menu_label: Option<gobject.Handle>) -> i32 needs { GirSys } { GirSys.gtk_notebook_append_page_menu(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label), gir_opt_handle_raw(menu_label)) }
+pub fn Notebook.detach_tab(obj: gobject.Handle, child: gobject.Handle) needs { GirSys } { GirSys.gtk_notebook_detach_tab(obj.raw(), child.raw()) }
+pub fn Notebook.get_action_widget(obj: gobject.Handle, pack_type: PackType) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_notebook_get_action_widget(obj.raw(), pack_type.raw())) }
+pub fn Notebook.get_current_page(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_notebook_get_current_page(obj.raw()) }
+pub fn Notebook.get_group_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_notebook_get_group_name(obj.raw())) }
+pub fn Notebook.get_menu_label(obj: gobject.Handle, child: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_notebook_get_menu_label(obj.raw(), child.raw())) }
+pub fn Notebook.get_menu_label_text(obj: gobject.Handle, child: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_notebook_get_menu_label_text(obj.raw(), child.raw())) }
+pub fn Notebook.get_n_pages(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_notebook_get_n_pages(obj.raw()) }
+pub fn Notebook.get_nth_page(obj: gobject.Handle, page_num: i32) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_notebook_get_nth_page(obj.raw(), page_num)) }
+pub fn Notebook.get_page(obj: gobject.Handle, child: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_notebook_get_page(obj.raw(), child.raw())) }
+pub fn Notebook.get_scrollable(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_notebook_get_scrollable(obj.raw()) != 0i32 }
+pub fn Notebook.get_show_border(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_notebook_get_show_border(obj.raw()) != 0i32 }
+pub fn Notebook.get_show_tabs(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_notebook_get_show_tabs(obj.raw()) != 0i32 }
+pub fn Notebook.get_tab_detachable(obj: gobject.Handle, child: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_notebook_get_tab_detachable(obj.raw(), child.raw()) != 0i32 }
+pub fn Notebook.get_tab_label(obj: gobject.Handle, child: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_notebook_get_tab_label(obj.raw(), child.raw())) }
+pub fn Notebook.get_tab_label_text(obj: gobject.Handle, child: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_notebook_get_tab_label_text(obj.raw(), child.raw())) }
+pub fn Notebook.get_tab_pos(obj: gobject.Handle) -> Option<PositionType> needs { GirSys } { PositionType.from_raw(GirSys.gtk_notebook_get_tab_pos(obj.raw())) }
+pub fn Notebook.get_tab_reorderable(obj: gobject.Handle, child: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_notebook_get_tab_reorderable(obj.raw(), child.raw()) != 0i32 }
+pub fn Notebook.insert_page(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>, position: i32) -> i32 needs { GirSys } { GirSys.gtk_notebook_insert_page(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label), position) }
+pub fn Notebook.insert_page_menu(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>, menu_label: Option<gobject.Handle>, position: i32) -> i32 needs { GirSys } { GirSys.gtk_notebook_insert_page_menu(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label), gir_opt_handle_raw(menu_label), position) }
+pub fn Notebook.next_page(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_notebook_next_page(obj.raw()) }
+pub fn Notebook.page_num(obj: gobject.Handle, child: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_notebook_page_num(obj.raw(), child.raw()) }
+pub fn Notebook.popup_disable(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_notebook_popup_disable(obj.raw()) }
+pub fn Notebook.popup_enable(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_notebook_popup_enable(obj.raw()) }
+pub fn Notebook.prepend_page(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>) -> i32 needs { GirSys } { GirSys.gtk_notebook_prepend_page(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label)) }
+pub fn Notebook.prepend_page_menu(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>, menu_label: Option<gobject.Handle>) -> i32 needs { GirSys } { GirSys.gtk_notebook_prepend_page_menu(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label), gir_opt_handle_raw(menu_label)) }
+pub fn Notebook.prev_page(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_notebook_prev_page(obj.raw()) }
+pub fn Notebook.remove_page(obj: gobject.Handle, page_num: i32) needs { GirSys } { GirSys.gtk_notebook_remove_page(obj.raw(), page_num) }
+pub fn Notebook.reorder_child(obj: gobject.Handle, child: gobject.Handle, position: i32) needs { GirSys } { GirSys.gtk_notebook_reorder_child(obj.raw(), child.raw(), position) }
+pub fn Notebook.set_action_widget(obj: gobject.Handle, widget: gobject.Handle, pack_type: PackType) needs { GirSys } { GirSys.gtk_notebook_set_action_widget(obj.raw(), widget.raw(), pack_type.raw()) }
+pub fn Notebook.set_current_page(obj: gobject.Handle, page_num: i32) needs { GirSys } { GirSys.gtk_notebook_set_current_page(obj.raw(), page_num) }
+pub fn Notebook.set_group_name(obj: gobject.Handle, group_name: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_notebook_set_group_name(obj.raw(), gir_to_opt_cstr(group_name)) } }
+pub fn Notebook.set_menu_label(obj: gobject.Handle, child: gobject.Handle, menu_label: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_notebook_set_menu_label(obj.raw(), child.raw(), gir_opt_handle_raw(menu_label)) }
+pub fn Notebook.set_menu_label_text(obj: gobject.Handle, child: gobject.Handle, menu_text: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_notebook_set_menu_label_text(obj.raw(), child.raw(), gir_to_cstr(menu_text)) } }
+pub fn Notebook.set_scrollable(obj: gobject.Handle, scrollable: bool) needs { GirSys } { GirSys.gtk_notebook_set_scrollable(obj.raw(), if scrollable { 1i32 } else { 0i32 }) }
+pub fn Notebook.set_show_border(obj: gobject.Handle, show_border: bool) needs { GirSys } { GirSys.gtk_notebook_set_show_border(obj.raw(), if show_border { 1i32 } else { 0i32 }) }
+pub fn Notebook.set_show_tabs(obj: gobject.Handle, show_tabs: bool) needs { GirSys } { GirSys.gtk_notebook_set_show_tabs(obj.raw(), if show_tabs { 1i32 } else { 0i32 }) }
+pub fn Notebook.set_tab_detachable(obj: gobject.Handle, child: gobject.Handle, detachable: bool) needs { GirSys } { GirSys.gtk_notebook_set_tab_detachable(obj.raw(), child.raw(), if detachable { 1i32 } else { 0i32 }) }
+pub fn Notebook.set_tab_label(obj: gobject.Handle, child: gobject.Handle, tab_label: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_notebook_set_tab_label(obj.raw(), child.raw(), gir_opt_handle_raw(tab_label)) }
+pub fn Notebook.set_tab_label_text(obj: gobject.Handle, child: gobject.Handle, tab_text: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_notebook_set_tab_label_text(obj.raw(), child.raw(), gir_to_cstr(tab_text)) } }
+pub fn Notebook.set_tab_pos(obj: gobject.Handle, pos: PositionType) needs { GirSys } { GirSys.gtk_notebook_set_tab_pos(obj.raw(), pos.raw()) }
+pub fn Notebook.set_tab_reorderable(obj: gobject.Handle, child: gobject.Handle, reorderable: bool) needs { GirSys } { GirSys.gtk_notebook_set_tab_reorderable(obj.raw(), child.raw(), if reorderable { 1i32 } else { 0i32 }) }
+pub fn NotebookPage.get_child(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_notebook_page_get_child(obj.raw())) }
+pub fn SearchBar.new() -> gobject.Owned<SearchBar> needs { GirSys, gobject.Sys } fails { gobject.GError } { gobject.adopt_floating<SearchBar>(GirSys.gtk_search_bar_new(), "GtkSearchBar")? }
+pub fn SearchBar.connect_entry(obj: gobject.Handle, entry: gobject.Handle) needs { GirSys } { GirSys.gtk_search_bar_connect_entry(obj.raw(), entry.raw()) }
+pub fn SearchBar.get_child(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_search_bar_get_child(obj.raw())) }
+pub fn SearchBar.get_key_capture_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_search_bar_get_key_capture_widget(obj.raw())) }
+pub fn SearchBar.get_search_mode(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_search_bar_get_search_mode(obj.raw()) != 0i32 }
+pub fn SearchBar.get_show_close_button(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_search_bar_get_show_close_button(obj.raw()) != 0i32 }
+pub fn SearchBar.set_child(obj: gobject.Handle, child: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_search_bar_set_child(obj.raw(), gir_opt_handle_raw(child)) }
+pub fn SearchBar.set_key_capture_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_search_bar_set_key_capture_widget(obj.raw(), gir_opt_handle_raw(widget)) }
+pub fn SearchBar.set_search_mode(obj: gobject.Handle, search_mode: bool) needs { GirSys } { GirSys.gtk_search_bar_set_search_mode(obj.raw(), if search_mode { 1i32 } else { 0i32 }) }
+pub fn SearchBar.set_show_close_button(obj: gobject.Handle, visible: bool) needs { GirSys } { GirSys.gtk_search_bar_set_show_close_button(obj.raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn Label.new(str_: Option<str>) -> gobject.Owned<Label> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_label_new(gir_to_opt_cstr(str_)) }
     gobject.adopt_floating<Label>(raw, "GtkLabel")?
 }
-pub fn Label.new_with_mnemonic(str_: Option<str>) -> gobject.Owned<Label> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GtkGirSys.gtk_label_new_with_mnemonic(gir_to_opt_cstr(str_)) }
+pub fn Label.new_with_mnemonic(str_: Option<str>) -> gobject.Owned<Label> needs { GirSys, gobject.Sys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_label_new_with_mnemonic(gir_to_opt_cstr(str_)) }
     gobject.adopt_floating<Label>(raw, "GtkLabel")?
 }
-pub fn Label.get_current_uri(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_label_get_current_uri(obj.raw())) }
-pub fn Label.get_extra_menu(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_label_get_extra_menu(obj.raw())) }
-pub fn Label.get_justify(obj: gobject.Handle) -> Option<Justification> needs { GtkGirSys } { Justification.from_raw(GtkGirSys.gtk_label_get_justify(obj.raw())) }
-pub fn Label.get_label(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_label_get_label(obj.raw())) }
-pub fn Label.get_layout(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_label_get_layout(obj.raw())) }
-pub fn Label.get_lines(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_label_get_lines(obj.raw()) }
-pub fn Label.get_max_width_chars(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_label_get_max_width_chars(obj.raw()) }
-pub fn Label.get_mnemonic_keyval(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_label_get_mnemonic_keyval(obj.raw()) }
-pub fn Label.get_mnemonic_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_label_get_mnemonic_widget(obj.raw())) }
-pub fn Label.get_natural_wrap_mode(obj: gobject.Handle) -> Option<NaturalWrapMode> needs { GtkGirSys } { NaturalWrapMode.from_raw(GtkGirSys.gtk_label_get_natural_wrap_mode(obj.raw())) }
-pub fn Label.get_selectable(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_label_get_selectable(obj.raw()) != 0i32 }
-pub fn Label.get_single_line_mode(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_label_get_single_line_mode(obj.raw()) != 0i32 }
-pub fn Label.get_text(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_label_get_text(obj.raw())) }
-pub fn Label.get_use_markup(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_label_get_use_markup(obj.raw()) != 0i32 }
-pub fn Label.get_use_underline(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_label_get_use_underline(obj.raw()) != 0i32 }
-pub fn Label.get_width_chars(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_label_get_width_chars(obj.raw()) }
-pub fn Label.get_wrap(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_label_get_wrap(obj.raw()) != 0i32 }
-pub fn Label.get_xalign(obj: gobject.Handle) -> f32 needs { GtkGirSys } { GtkGirSys.gtk_label_get_xalign(obj.raw()) }
-pub fn Label.get_yalign(obj: gobject.Handle) -> f32 needs { GtkGirSys } { GtkGirSys.gtk_label_get_yalign(obj.raw()) }
-pub fn Label.select_region(obj: gobject.Handle, start_offset: i32, end_offset: i32) needs { GtkGirSys } { GtkGirSys.gtk_label_select_region(obj.raw(), start_offset, end_offset) }
-pub fn Label.set_extra_menu(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_label_set_extra_menu(obj.raw(), gir_opt_handle_raw(model)) }
-pub fn Label.set_justify(obj: gobject.Handle, jtype: Justification) needs { GtkGirSys } { GtkGirSys.gtk_label_set_justify(obj.raw(), jtype.raw()) }
-pub fn Label.set_label(obj: gobject.Handle, str_: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_label_set_label(obj.raw(), gir_to_cstr(str_)) } }
-pub fn Label.set_lines(obj: gobject.Handle, lines: i32) needs { GtkGirSys } { GtkGirSys.gtk_label_set_lines(obj.raw(), lines) }
-pub fn Label.set_markup(obj: gobject.Handle, str_: str) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_label_set_markup(obj.raw(), gir_to_cstr(str_)) } }
+pub fn Label.get_current_uri(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_label_get_current_uri(obj.raw())) }
+pub fn Label.get_extra_menu(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_label_get_extra_menu(obj.raw())) }
+pub fn Label.get_justify(obj: gobject.Handle) -> Option<Justification> needs { GirSys } { Justification.from_raw(GirSys.gtk_label_get_justify(obj.raw())) }
+pub fn Label.get_label(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_label_get_label(obj.raw())) }
+pub fn Label.get_layout(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_label_get_layout(obj.raw())) }
+pub fn Label.get_lines(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_label_get_lines(obj.raw()) }
+pub fn Label.get_max_width_chars(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_label_get_max_width_chars(obj.raw()) }
+pub fn Label.get_mnemonic_keyval(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_label_get_mnemonic_keyval(obj.raw()) }
+pub fn Label.get_mnemonic_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_label_get_mnemonic_widget(obj.raw())) }
+pub fn Label.get_natural_wrap_mode(obj: gobject.Handle) -> Option<NaturalWrapMode> needs { GirSys } { NaturalWrapMode.from_raw(GirSys.gtk_label_get_natural_wrap_mode(obj.raw())) }
+pub fn Label.get_selectable(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_label_get_selectable(obj.raw()) != 0i32 }
+pub fn Label.get_single_line_mode(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_label_get_single_line_mode(obj.raw()) != 0i32 }
+pub fn Label.get_text(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_label_get_text(obj.raw())) }
+pub fn Label.get_use_markup(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_label_get_use_markup(obj.raw()) != 0i32 }
+pub fn Label.get_use_underline(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_label_get_use_underline(obj.raw()) != 0i32 }
+pub fn Label.get_width_chars(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_label_get_width_chars(obj.raw()) }
+pub fn Label.get_wrap(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_label_get_wrap(obj.raw()) != 0i32 }
+pub fn Label.get_xalign(obj: gobject.Handle) -> f32 needs { GirSys } { GirSys.gtk_label_get_xalign(obj.raw()) }
+pub fn Label.get_yalign(obj: gobject.Handle) -> f32 needs { GirSys } { GirSys.gtk_label_get_yalign(obj.raw()) }
+pub fn Label.select_region(obj: gobject.Handle, start_offset: i32, end_offset: i32) needs { GirSys } { GirSys.gtk_label_select_region(obj.raw(), start_offset, end_offset) }
+pub fn Label.set_extra_menu(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_label_set_extra_menu(obj.raw(), gir_opt_handle_raw(model)) }
+pub fn Label.set_justify(obj: gobject.Handle, jtype: Justification) needs { GirSys } { GirSys.gtk_label_set_justify(obj.raw(), jtype.raw()) }
+pub fn Label.set_label(obj: gobject.Handle, str_: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_label_set_label(obj.raw(), gir_to_cstr(str_)) } }
+pub fn Label.set_lines(obj: gobject.Handle, lines: i32) needs { GirSys } { GirSys.gtk_label_set_lines(obj.raw(), lines) }
+pub fn Label.set_markup(obj: gobject.Handle, str_: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_label_set_markup(obj.raw(), gir_to_cstr(str_)) } }

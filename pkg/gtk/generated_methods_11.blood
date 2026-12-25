@@ -2,139 +2,139 @@
 /// Source namespace: Gtk 4.0 (libgtk-4.so.1)
 namespace gtk
 
-pub fn FilterListModel.get_pending(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_filter_list_model_get_pending(obj.raw()) }
-pub fn FilterListModel.get_watch_items(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_filter_list_model_get_watch_items(obj.raw()) != 0i32 }
-pub fn FilterListModel.set_filter(obj: gobject.Handle, filter: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_filter_list_model_set_filter(obj.raw(), gir_opt_handle_raw(filter)) }
-pub fn FilterListModel.set_incremental(obj: gobject.Handle, incremental: bool) needs { GtkGirSys } { GtkGirSys.gtk_filter_list_model_set_incremental(obj.raw(), if incremental { 1i32 } else { 0i32 }) }
-pub fn FilterListModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_filter_list_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
-pub fn FilterListModel.set_watch_items(obj: gobject.Handle, watch_items: bool) needs { GtkGirSys } { GtkGirSys.gtk_filter_list_model_set_watch_items(obj.raw(), if watch_items { 1i32 } else { 0i32 }) }
-pub fn SortListModel.get_incremental(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_sort_list_model_get_incremental(obj.raw()) != 0i32 }
-pub fn SortListModel.get_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_sort_list_model_get_model(obj.raw())) }
-pub fn SortListModel.get_pending(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_sort_list_model_get_pending(obj.raw()) }
-pub fn SortListModel.get_section_sorter(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_sort_list_model_get_section_sorter(obj.raw())) }
-pub fn SortListModel.get_sorter(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_sort_list_model_get_sorter(obj.raw())) }
-pub fn SortListModel.set_incremental(obj: gobject.Handle, incremental: bool) needs { GtkGirSys } { GtkGirSys.gtk_sort_list_model_set_incremental(obj.raw(), if incremental { 1i32 } else { 0i32 }) }
-pub fn SortListModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_sort_list_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
-pub fn SortListModel.set_section_sorter(obj: gobject.Handle, sorter: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_sort_list_model_set_section_sorter(obj.raw(), gir_opt_handle_raw(sorter)) }
-pub fn SortListModel.set_sorter(obj: gobject.Handle, sorter: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_sort_list_model_set_sorter(obj.raw(), gir_opt_handle_raw(sorter)) }
-pub fn SliceListModel.get_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_slice_list_model_get_model(obj.raw())) }
-pub fn SliceListModel.get_offset(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_slice_list_model_get_offset(obj.raw()) }
-pub fn SliceListModel.get_size(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_slice_list_model_get_size(obj.raw()) }
-pub fn SliceListModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_slice_list_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
-pub fn SliceListModel.set_offset(obj: gobject.Handle, offset: u32) needs { GtkGirSys } { GtkGirSys.gtk_slice_list_model_set_offset(obj.raw(), offset) }
-pub fn SliceListModel.set_size(obj: gobject.Handle, size: u32) needs { GtkGirSys } { GtkGirSys.gtk_slice_list_model_set_size(obj.raw(), size) }
-pub fn TreeListModel.get_autoexpand(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_tree_list_model_get_autoexpand(obj.raw()) != 0i32 }
-pub fn TreeListModel.get_model(obj: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_tree_list_model_get_model(obj.raw())) }
-pub fn TreeListModel.get_passthrough(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_tree_list_model_get_passthrough(obj.raw()) != 0i32 }
-pub fn TreeListModel.set_autoexpand(obj: gobject.Handle, autoexpand: bool) needs { GtkGirSys } { GtkGirSys.gtk_tree_list_model_set_autoexpand(obj.raw(), if autoexpand { 1i32 } else { 0i32 }) }
-pub fn TreeListRow.get_children(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_tree_list_row_get_children(obj.raw())) }
-pub fn TreeListRow.get_depth(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_tree_list_row_get_depth(obj.raw()) }
-pub fn TreeListRow.get_expanded(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_tree_list_row_get_expanded(obj.raw()) != 0i32 }
-pub fn TreeListRow.get_position(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_tree_list_row_get_position(obj.raw()) }
-pub fn TreeListRow.is_expandable(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_tree_list_row_is_expandable(obj.raw()) != 0i32 }
-pub fn TreeListRow.set_expanded(obj: gobject.Handle, expanded: bool) needs { GtkGirSys } { GtkGirSys.gtk_tree_list_row_set_expanded(obj.raw(), if expanded { 1i32 } else { 0i32 }) }
-pub fn SelectionFilterModel.new(model: Option<gobject.Handle>) -> gobject.Owned<SelectionFilterModel> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<SelectionFilterModel>(GtkGirSys.gtk_selection_filter_model_new(gir_opt_handle_raw(model)), "GtkSelectionFilterModel")? }
-pub fn SelectionFilterModel.get_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_selection_filter_model_get_model(obj.raw())) }
-pub fn SelectionFilterModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_selection_filter_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
-pub fn FlattenListModel.get_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_flatten_list_model_get_model(obj.raw())) }
-pub fn FlattenListModel.get_model_for_item(obj: gobject.Handle, position: u32) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_flatten_list_model_get_model_for_item(obj.raw(), position)) }
-pub fn FlattenListModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_flatten_list_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
-pub fn StringFilter.get_ignore_case(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_string_filter_get_ignore_case(obj.raw()) != 0i32 }
-pub fn StringFilter.get_match_mode(obj: gobject.Handle) -> Option<StringFilterMatchMode> needs { GtkGirSys } { StringFilterMatchMode.from_raw(GtkGirSys.gtk_string_filter_get_match_mode(obj.raw())) }
-pub fn StringFilter.get_search(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_string_filter_get_search(obj.raw())) }
-pub fn StringFilter.set_ignore_case(obj: gobject.Handle, ignore_case: bool) needs { GtkGirSys } { GtkGirSys.gtk_string_filter_set_ignore_case(obj.raw(), if ignore_case { 1i32 } else { 0i32 }) }
-pub fn StringFilter.set_match_mode(obj: gobject.Handle, mode: StringFilterMatchMode) needs { GtkGirSys } { GtkGirSys.gtk_string_filter_set_match_mode(obj.raw(), mode.raw()) }
-pub fn StringFilter.set_search(obj: gobject.Handle, search: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_string_filter_set_search(obj.raw(), gir_to_opt_cstr(search)) } }
-pub fn StringSorter.get_collation(obj: gobject.Handle) -> Option<Collation> needs { GtkGirSys } { Collation.from_raw(GtkGirSys.gtk_string_sorter_get_collation(obj.raw())) }
-pub fn StringSorter.get_ignore_case(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_string_sorter_get_ignore_case(obj.raw()) != 0i32 }
-pub fn StringSorter.set_collation(obj: gobject.Handle, collation: Collation) needs { GtkGirSys } { GtkGirSys.gtk_string_sorter_set_collation(obj.raw(), collation.raw()) }
-pub fn StringSorter.set_ignore_case(obj: gobject.Handle, ignore_case: bool) needs { GtkGirSys } { GtkGirSys.gtk_string_sorter_set_ignore_case(obj.raw(), if ignore_case { 1i32 } else { 0i32 }) }
-pub fn LayoutManager.allocate(obj: gobject.Handle, widget: gobject.Handle, width: i32, height: i32, baseline: i32) needs { GtkGirSys } { GtkGirSys.gtk_layout_manager_allocate(obj.raw(), widget.raw(), width, height, baseline) }
-pub fn LayoutManager.get_layout_child(obj: gobject.Handle, child: gobject.Handle) -> gobject.Handle needs { GtkGirSys } { gobject.Handle.from_raw(GtkGirSys.gtk_layout_manager_get_layout_child(obj.raw(), child.raw())) }
-pub fn LayoutManager.get_request_mode(obj: gobject.Handle) -> Option<SizeRequestMode> needs { GtkGirSys } { SizeRequestMode.from_raw(GtkGirSys.gtk_layout_manager_get_request_mode(obj.raw())) }
-pub fn LayoutManager.get_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_layout_manager_get_widget(obj.raw())) }
-pub fn LayoutManager.layout_changed(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_layout_manager_layout_changed(obj.raw()) }
-pub fn BoxLayout.new(orientation: Orientation) -> gobject.Owned<BoxLayout> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<BoxLayout>(GtkGirSys.gtk_box_layout_new(orientation.raw()), "GtkBoxLayout")? }
-pub fn BoxLayout.get_baseline_child(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_box_layout_get_baseline_child(obj.raw()) }
-pub fn BoxLayout.get_baseline_position(obj: gobject.Handle) -> Option<BaselinePosition> needs { GtkGirSys } { BaselinePosition.from_raw(GtkGirSys.gtk_box_layout_get_baseline_position(obj.raw())) }
-pub fn BoxLayout.get_homogeneous(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_box_layout_get_homogeneous(obj.raw()) != 0i32 }
-pub fn BoxLayout.get_spacing(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_box_layout_get_spacing(obj.raw()) }
-pub fn BoxLayout.set_baseline_child(obj: gobject.Handle, child: i32) needs { GtkGirSys } { GtkGirSys.gtk_box_layout_set_baseline_child(obj.raw(), child) }
-pub fn BoxLayout.set_baseline_position(obj: gobject.Handle, position: BaselinePosition) needs { GtkGirSys } { GtkGirSys.gtk_box_layout_set_baseline_position(obj.raw(), position.raw()) }
-pub fn BoxLayout.set_homogeneous(obj: gobject.Handle, homogeneous: bool) needs { GtkGirSys } { GtkGirSys.gtk_box_layout_set_homogeneous(obj.raw(), if homogeneous { 1i32 } else { 0i32 }) }
-pub fn BoxLayout.set_spacing(obj: gobject.Handle, spacing: u32) needs { GtkGirSys } { GtkGirSys.gtk_box_layout_set_spacing(obj.raw(), spacing) }
-pub fn BinLayout.new() -> gobject.Owned<BinLayout> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<BinLayout>(GtkGirSys.gtk_bin_layout_new(), "GtkBinLayout")? }
-pub fn CenterLayout.new() -> gobject.Owned<CenterLayout> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<CenterLayout>(GtkGirSys.gtk_center_layout_new(), "GtkCenterLayout")? }
-pub fn CenterLayout.get_baseline_position(obj: gobject.Handle) -> Option<BaselinePosition> needs { GtkGirSys } { BaselinePosition.from_raw(GtkGirSys.gtk_center_layout_get_baseline_position(obj.raw())) }
-pub fn CenterLayout.get_center_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_center_layout_get_center_widget(obj.raw())) }
-pub fn CenterLayout.get_end_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_center_layout_get_end_widget(obj.raw())) }
-pub fn CenterLayout.get_orientation(obj: gobject.Handle) -> Option<Orientation> needs { GtkGirSys } { Orientation.from_raw(GtkGirSys.gtk_center_layout_get_orientation(obj.raw())) }
-pub fn CenterLayout.get_shrink_center_last(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_center_layout_get_shrink_center_last(obj.raw()) != 0i32 }
-pub fn CenterLayout.get_start_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_center_layout_get_start_widget(obj.raw())) }
-pub fn CenterLayout.set_baseline_position(obj: gobject.Handle, baseline_position: BaselinePosition) needs { GtkGirSys } { GtkGirSys.gtk_center_layout_set_baseline_position(obj.raw(), baseline_position.raw()) }
-pub fn CenterLayout.set_center_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_center_layout_set_center_widget(obj.raw(), gir_opt_handle_raw(widget)) }
-pub fn CenterLayout.set_end_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_center_layout_set_end_widget(obj.raw(), gir_opt_handle_raw(widget)) }
-pub fn CenterLayout.set_orientation(obj: gobject.Handle, orientation: Orientation) needs { GtkGirSys } { GtkGirSys.gtk_center_layout_set_orientation(obj.raw(), orientation.raw()) }
-pub fn CenterLayout.set_shrink_center_last(obj: gobject.Handle, shrink_center_last: bool) needs { GtkGirSys } { GtkGirSys.gtk_center_layout_set_shrink_center_last(obj.raw(), if shrink_center_last { 1i32 } else { 0i32 }) }
-pub fn CenterLayout.set_start_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_center_layout_set_start_widget(obj.raw(), gir_opt_handle_raw(widget)) }
-pub fn GridLayout.new() -> gobject.Owned<GridLayout> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<GridLayout>(GtkGirSys.gtk_grid_layout_new(), "GtkGridLayout")? }
-pub fn GridLayout.get_baseline_row(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_get_baseline_row(obj.raw()) }
-pub fn GridLayout.get_column_homogeneous(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_get_column_homogeneous(obj.raw()) != 0i32 }
-pub fn GridLayout.get_column_spacing(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_get_column_spacing(obj.raw()) }
-pub fn GridLayout.get_row_baseline_position(obj: gobject.Handle, row: i32) -> Option<BaselinePosition> needs { GtkGirSys } { BaselinePosition.from_raw(GtkGirSys.gtk_grid_layout_get_row_baseline_position(obj.raw(), row)) }
-pub fn GridLayout.get_row_homogeneous(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_get_row_homogeneous(obj.raw()) != 0i32 }
-pub fn GridLayout.get_row_spacing(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_get_row_spacing(obj.raw()) }
-pub fn GridLayout.set_baseline_row(obj: gobject.Handle, row: i32) needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_set_baseline_row(obj.raw(), row) }
-pub fn GridLayout.set_column_homogeneous(obj: gobject.Handle, homogeneous: bool) needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_set_column_homogeneous(obj.raw(), if homogeneous { 1i32 } else { 0i32 }) }
-pub fn GridLayout.set_column_spacing(obj: gobject.Handle, spacing: u32) needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_set_column_spacing(obj.raw(), spacing) }
-pub fn GridLayout.set_row_baseline_position(obj: gobject.Handle, row: i32, pos: BaselinePosition) needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_set_row_baseline_position(obj.raw(), row, pos.raw()) }
-pub fn GridLayout.set_row_homogeneous(obj: gobject.Handle, homogeneous: bool) needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_set_row_homogeneous(obj.raw(), if homogeneous { 1i32 } else { 0i32 }) }
-pub fn GridLayout.set_row_spacing(obj: gobject.Handle, spacing: u32) needs { GtkGirSys } { GtkGirSys.gtk_grid_layout_set_row_spacing(obj.raw(), spacing) }
-pub fn OverlayLayout.new() -> gobject.Owned<OverlayLayout> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<OverlayLayout>(GtkGirSys.gtk_overlay_layout_new(), "GtkOverlayLayout")? }
-pub fn FixedLayout.new() -> gobject.Owned<FixedLayout> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<FixedLayout>(GtkGirSys.gtk_fixed_layout_new(), "GtkFixedLayout")? }
-pub fn EventController.get_current_event_device(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_event_controller_get_current_event_device(obj.raw())) }
-pub fn EventController.get_current_event_time(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_event_controller_get_current_event_time(obj.raw()) }
-pub fn EventController.get_name(obj: gobject.Handle) -> Option<str> needs { GtkGirSys } { gir_from_cstr_borrowed(GtkGirSys.gtk_event_controller_get_name(obj.raw())) }
-pub fn EventController.get_propagation_limit(obj: gobject.Handle) -> Option<PropagationLimit> needs { GtkGirSys } { PropagationLimit.from_raw(GtkGirSys.gtk_event_controller_get_propagation_limit(obj.raw())) }
-pub fn EventController.get_propagation_phase(obj: gobject.Handle) -> Option<PropagationPhase> needs { GtkGirSys } { PropagationPhase.from_raw(GtkGirSys.gtk_event_controller_get_propagation_phase(obj.raw())) }
-pub fn EventController.get_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_event_controller_get_widget(obj.raw())) }
-pub fn EventController.reset(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_event_controller_reset(obj.raw()) }
-pub fn EventController.set_name(obj: gobject.Handle, name: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_event_controller_set_name(obj.raw(), gir_to_opt_cstr(name)) } }
-pub fn EventController.set_propagation_limit(obj: gobject.Handle, limit: PropagationLimit) needs { GtkGirSys } { GtkGirSys.gtk_event_controller_set_propagation_limit(obj.raw(), limit.raw()) }
-pub fn EventController.set_propagation_phase(obj: gobject.Handle, phase: PropagationPhase) needs { GtkGirSys } { GtkGirSys.gtk_event_controller_set_propagation_phase(obj.raw(), phase.raw()) }
-pub fn EventController.set_static_name(obj: gobject.Handle, name: Option<str>) needs { GtkGirSys } { provide { std.mem.Arena } { GtkGirSys.gtk_event_controller_set_static_name(obj.raw(), gir_to_opt_cstr(name)) } }
-pub fn EventControllerKey.new() -> gobject.Owned<EventControllerKey> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<EventControllerKey>(GtkGirSys.gtk_event_controller_key_new(), "GtkEventControllerKey")? }
-pub fn EventControllerKey.get_group(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_event_controller_key_get_group(obj.raw()) }
-pub fn EventControllerKey.get_im_context(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_event_controller_key_get_im_context(obj.raw())) }
-pub fn EventControllerKey.set_im_context(obj: gobject.Handle, im_context: Option<gobject.Handle>) needs { GtkGirSys } { GtkGirSys.gtk_event_controller_key_set_im_context(obj.raw(), gir_opt_handle_raw(im_context)) }
-pub fn EventControllerMotion.new() -> gobject.Owned<EventControllerMotion> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<EventControllerMotion>(GtkGirSys.gtk_event_controller_motion_new(), "GtkEventControllerMotion")? }
-pub fn EventControllerMotion.contains_pointer(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_event_controller_motion_contains_pointer(obj.raw()) != 0i32 }
-pub fn EventControllerMotion.is_pointer(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_event_controller_motion_is_pointer(obj.raw()) != 0i32 }
-pub fn EventControllerFocus.new() -> gobject.Owned<EventControllerFocus> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<EventControllerFocus>(GtkGirSys.gtk_event_controller_focus_new(), "GtkEventControllerFocus")? }
-pub fn EventControllerFocus.contains_focus(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_event_controller_focus_contains_focus(obj.raw()) != 0i32 }
-pub fn EventControllerFocus.is_focus(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_event_controller_focus_is_focus(obj.raw()) != 0i32 }
-pub fn EventControllerScroll.new(flags: EventControllerScrollFlags) -> gobject.Owned<EventControllerScroll> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<EventControllerScroll>(GtkGirSys.gtk_event_controller_scroll_new(flags.raw()), "GtkEventControllerScroll")? }
-pub fn EventControllerScroll.get_flags(obj: gobject.Handle) -> EventControllerScrollFlags needs { GtkGirSys } { EventControllerScrollFlags.from_raw(GtkGirSys.gtk_event_controller_scroll_get_flags(obj.raw())) }
-pub fn EventControllerScroll.set_flags(obj: gobject.Handle, flags: EventControllerScrollFlags) needs { GtkGirSys } { GtkGirSys.gtk_event_controller_scroll_set_flags(obj.raw(), flags.raw()) }
-pub fn Gesture.get_device(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys } { gir_opt_handle(GtkGirSys.gtk_gesture_get_device(obj.raw())) }
-pub fn Gesture.group(obj: gobject.Handle, gesture: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_gesture_group(obj.raw(), gesture.raw()) }
-pub fn Gesture.is_active(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_gesture_is_active(obj.raw()) != 0i32 }
-pub fn Gesture.is_grouped_with(obj: gobject.Handle, other: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_gesture_is_grouped_with(obj.raw(), other.raw()) != 0i32 }
-pub fn Gesture.is_recognized(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_gesture_is_recognized(obj.raw()) != 0i32 }
-pub fn Gesture.set_state(obj: gobject.Handle, state: EventSequenceState) -> bool needs { GtkGirSys } { GtkGirSys.gtk_gesture_set_state(obj.raw(), state.raw()) != 0i32 }
-pub fn Gesture.ungroup(obj: gobject.Handle) needs { GtkGirSys } { GtkGirSys.gtk_gesture_ungroup(obj.raw()) }
-pub fn GestureSingle.get_button(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_gesture_single_get_button(obj.raw()) }
-pub fn GestureSingle.get_current_button(obj: gobject.Handle) -> u32 needs { GtkGirSys } { GtkGirSys.gtk_gesture_single_get_current_button(obj.raw()) }
-pub fn GestureSingle.get_exclusive(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_gesture_single_get_exclusive(obj.raw()) != 0i32 }
-pub fn GestureSingle.get_touch_only(obj: gobject.Handle) -> bool needs { GtkGirSys } { GtkGirSys.gtk_gesture_single_get_touch_only(obj.raw()) != 0i32 }
-pub fn GestureSingle.set_button(obj: gobject.Handle, button: u32) needs { GtkGirSys } { GtkGirSys.gtk_gesture_single_set_button(obj.raw(), button) }
-pub fn GestureSingle.set_exclusive(obj: gobject.Handle, exclusive: bool) needs { GtkGirSys } { GtkGirSys.gtk_gesture_single_set_exclusive(obj.raw(), if exclusive { 1i32 } else { 0i32 }) }
-pub fn GestureSingle.set_touch_only(obj: gobject.Handle, touch_only: bool) needs { GtkGirSys } { GtkGirSys.gtk_gesture_single_set_touch_only(obj.raw(), if touch_only { 1i32 } else { 0i32 }) }
-pub fn GestureClick.new() -> gobject.Owned<GestureClick> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<GestureClick>(GtkGirSys.gtk_gesture_click_new(), "GtkGestureClick")? }
-pub fn GestureDrag.new() -> gobject.Owned<GestureDrag> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<GestureDrag>(GtkGirSys.gtk_gesture_drag_new(), "GtkGestureDrag")? }
-pub fn GestureLongPress.new() -> gobject.Owned<GestureLongPress> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<GestureLongPress>(GtkGirSys.gtk_gesture_long_press_new(), "GtkGestureLongPress")? }
-pub fn GestureLongPress.get_delay_factor(obj: gobject.Handle) -> f64 needs { GtkGirSys } { GtkGirSys.gtk_gesture_long_press_get_delay_factor(obj.raw()) }
-pub fn GestureLongPress.set_delay_factor(obj: gobject.Handle, delay_factor: f64) needs { GtkGirSys } { GtkGirSys.gtk_gesture_long_press_set_delay_factor(obj.raw(), delay_factor) }
-pub fn GestureSwipe.new() -> gobject.Owned<GestureSwipe> needs { GtkGirSys } fails { gobject.GError } { gobject.adopt_full<GestureSwipe>(GtkGirSys.gtk_gesture_swipe_new(), "GtkGestureSwipe")? }
-pub fn AlertDialog.get_cancel_button(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_alert_dialog_get_cancel_button(obj.raw()) }
-pub fn AlertDialog.get_default_button(obj: gobject.Handle) -> i32 needs { GtkGirSys } { GtkGirSys.gtk_alert_dialog_get_default_button(obj.raw()) }
+pub fn FilterListModel.get_pending(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_filter_list_model_get_pending(obj.raw()) }
+pub fn FilterListModel.get_watch_items(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_filter_list_model_get_watch_items(obj.raw()) != 0i32 }
+pub fn FilterListModel.set_filter(obj: gobject.Handle, filter: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_filter_list_model_set_filter(obj.raw(), gir_opt_handle_raw(filter)) }
+pub fn FilterListModel.set_incremental(obj: gobject.Handle, incremental: bool) needs { GirSys } { GirSys.gtk_filter_list_model_set_incremental(obj.raw(), if incremental { 1i32 } else { 0i32 }) }
+pub fn FilterListModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_filter_list_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
+pub fn FilterListModel.set_watch_items(obj: gobject.Handle, watch_items: bool) needs { GirSys } { GirSys.gtk_filter_list_model_set_watch_items(obj.raw(), if watch_items { 1i32 } else { 0i32 }) }
+pub fn SortListModel.get_incremental(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_sort_list_model_get_incremental(obj.raw()) != 0i32 }
+pub fn SortListModel.get_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_sort_list_model_get_model(obj.raw())) }
+pub fn SortListModel.get_pending(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_sort_list_model_get_pending(obj.raw()) }
+pub fn SortListModel.get_section_sorter(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_sort_list_model_get_section_sorter(obj.raw())) }
+pub fn SortListModel.get_sorter(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_sort_list_model_get_sorter(obj.raw())) }
+pub fn SortListModel.set_incremental(obj: gobject.Handle, incremental: bool) needs { GirSys } { GirSys.gtk_sort_list_model_set_incremental(obj.raw(), if incremental { 1i32 } else { 0i32 }) }
+pub fn SortListModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_sort_list_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
+pub fn SortListModel.set_section_sorter(obj: gobject.Handle, sorter: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_sort_list_model_set_section_sorter(obj.raw(), gir_opt_handle_raw(sorter)) }
+pub fn SortListModel.set_sorter(obj: gobject.Handle, sorter: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_sort_list_model_set_sorter(obj.raw(), gir_opt_handle_raw(sorter)) }
+pub fn SliceListModel.get_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_slice_list_model_get_model(obj.raw())) }
+pub fn SliceListModel.get_offset(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_slice_list_model_get_offset(obj.raw()) }
+pub fn SliceListModel.get_size(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_slice_list_model_get_size(obj.raw()) }
+pub fn SliceListModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_slice_list_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
+pub fn SliceListModel.set_offset(obj: gobject.Handle, offset: u32) needs { GirSys } { GirSys.gtk_slice_list_model_set_offset(obj.raw(), offset) }
+pub fn SliceListModel.set_size(obj: gobject.Handle, size: u32) needs { GirSys } { GirSys.gtk_slice_list_model_set_size(obj.raw(), size) }
+pub fn TreeListModel.get_autoexpand(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_tree_list_model_get_autoexpand(obj.raw()) != 0i32 }
+pub fn TreeListModel.get_model(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_tree_list_model_get_model(obj.raw())) }
+pub fn TreeListModel.get_passthrough(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_tree_list_model_get_passthrough(obj.raw()) != 0i32 }
+pub fn TreeListModel.set_autoexpand(obj: gobject.Handle, autoexpand: bool) needs { GirSys } { GirSys.gtk_tree_list_model_set_autoexpand(obj.raw(), if autoexpand { 1i32 } else { 0i32 }) }
+pub fn TreeListRow.get_children(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_tree_list_row_get_children(obj.raw())) }
+pub fn TreeListRow.get_depth(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_tree_list_row_get_depth(obj.raw()) }
+pub fn TreeListRow.get_expanded(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_tree_list_row_get_expanded(obj.raw()) != 0i32 }
+pub fn TreeListRow.get_position(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_tree_list_row_get_position(obj.raw()) }
+pub fn TreeListRow.is_expandable(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_tree_list_row_is_expandable(obj.raw()) != 0i32 }
+pub fn TreeListRow.set_expanded(obj: gobject.Handle, expanded: bool) needs { GirSys } { GirSys.gtk_tree_list_row_set_expanded(obj.raw(), if expanded { 1i32 } else { 0i32 }) }
+pub fn SelectionFilterModel.new(model: Option<gobject.Handle>) -> gobject.Owned<SelectionFilterModel> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<SelectionFilterModel>(GirSys.gtk_selection_filter_model_new(gir_opt_handle_raw(model)), "GtkSelectionFilterModel")? }
+pub fn SelectionFilterModel.get_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_selection_filter_model_get_model(obj.raw())) }
+pub fn SelectionFilterModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_selection_filter_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
+pub fn FlattenListModel.get_model(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_flatten_list_model_get_model(obj.raw())) }
+pub fn FlattenListModel.get_model_for_item(obj: gobject.Handle, position: u32) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_flatten_list_model_get_model_for_item(obj.raw(), position)) }
+pub fn FlattenListModel.set_model(obj: gobject.Handle, model: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_flatten_list_model_set_model(obj.raw(), gir_opt_handle_raw(model)) }
+pub fn StringFilter.get_ignore_case(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_string_filter_get_ignore_case(obj.raw()) != 0i32 }
+pub fn StringFilter.get_match_mode(obj: gobject.Handle) -> Option<StringFilterMatchMode> needs { GirSys } { StringFilterMatchMode.from_raw(GirSys.gtk_string_filter_get_match_mode(obj.raw())) }
+pub fn StringFilter.get_search(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_string_filter_get_search(obj.raw())) }
+pub fn StringFilter.set_ignore_case(obj: gobject.Handle, ignore_case: bool) needs { GirSys } { GirSys.gtk_string_filter_set_ignore_case(obj.raw(), if ignore_case { 1i32 } else { 0i32 }) }
+pub fn StringFilter.set_match_mode(obj: gobject.Handle, mode: StringFilterMatchMode) needs { GirSys } { GirSys.gtk_string_filter_set_match_mode(obj.raw(), mode.raw()) }
+pub fn StringFilter.set_search(obj: gobject.Handle, search: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_string_filter_set_search(obj.raw(), gir_to_opt_cstr(search)) } }
+pub fn StringSorter.get_collation(obj: gobject.Handle) -> Option<Collation> needs { GirSys } { Collation.from_raw(GirSys.gtk_string_sorter_get_collation(obj.raw())) }
+pub fn StringSorter.get_ignore_case(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_string_sorter_get_ignore_case(obj.raw()) != 0i32 }
+pub fn StringSorter.set_collation(obj: gobject.Handle, collation: Collation) needs { GirSys } { GirSys.gtk_string_sorter_set_collation(obj.raw(), collation.raw()) }
+pub fn StringSorter.set_ignore_case(obj: gobject.Handle, ignore_case: bool) needs { GirSys } { GirSys.gtk_string_sorter_set_ignore_case(obj.raw(), if ignore_case { 1i32 } else { 0i32 }) }
+pub fn LayoutManager.allocate(obj: gobject.Handle, widget: gobject.Handle, width: i32, height: i32, baseline: i32) needs { GirSys } { GirSys.gtk_layout_manager_allocate(obj.raw(), widget.raw(), width, height, baseline) }
+pub fn LayoutManager.get_layout_child(obj: gobject.Handle, child: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_layout_manager_get_layout_child(obj.raw(), child.raw())) }
+pub fn LayoutManager.get_request_mode(obj: gobject.Handle) -> Option<SizeRequestMode> needs { GirSys } { SizeRequestMode.from_raw(GirSys.gtk_layout_manager_get_request_mode(obj.raw())) }
+pub fn LayoutManager.get_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_layout_manager_get_widget(obj.raw())) }
+pub fn LayoutManager.layout_changed(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_layout_manager_layout_changed(obj.raw()) }
+pub fn BoxLayout.new(orientation: Orientation) -> gobject.Owned<BoxLayout> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<BoxLayout>(GirSys.gtk_box_layout_new(orientation.raw()), "GtkBoxLayout")? }
+pub fn BoxLayout.get_baseline_child(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_box_layout_get_baseline_child(obj.raw()) }
+pub fn BoxLayout.get_baseline_position(obj: gobject.Handle) -> Option<BaselinePosition> needs { GirSys } { BaselinePosition.from_raw(GirSys.gtk_box_layout_get_baseline_position(obj.raw())) }
+pub fn BoxLayout.get_homogeneous(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_box_layout_get_homogeneous(obj.raw()) != 0i32 }
+pub fn BoxLayout.get_spacing(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_box_layout_get_spacing(obj.raw()) }
+pub fn BoxLayout.set_baseline_child(obj: gobject.Handle, child: i32) needs { GirSys } { GirSys.gtk_box_layout_set_baseline_child(obj.raw(), child) }
+pub fn BoxLayout.set_baseline_position(obj: gobject.Handle, position: BaselinePosition) needs { GirSys } { GirSys.gtk_box_layout_set_baseline_position(obj.raw(), position.raw()) }
+pub fn BoxLayout.set_homogeneous(obj: gobject.Handle, homogeneous: bool) needs { GirSys } { GirSys.gtk_box_layout_set_homogeneous(obj.raw(), if homogeneous { 1i32 } else { 0i32 }) }
+pub fn BoxLayout.set_spacing(obj: gobject.Handle, spacing: u32) needs { GirSys } { GirSys.gtk_box_layout_set_spacing(obj.raw(), spacing) }
+pub fn BinLayout.new() -> gobject.Owned<BinLayout> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<BinLayout>(GirSys.gtk_bin_layout_new(), "GtkBinLayout")? }
+pub fn CenterLayout.new() -> gobject.Owned<CenterLayout> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<CenterLayout>(GirSys.gtk_center_layout_new(), "GtkCenterLayout")? }
+pub fn CenterLayout.get_baseline_position(obj: gobject.Handle) -> Option<BaselinePosition> needs { GirSys } { BaselinePosition.from_raw(GirSys.gtk_center_layout_get_baseline_position(obj.raw())) }
+pub fn CenterLayout.get_center_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_center_layout_get_center_widget(obj.raw())) }
+pub fn CenterLayout.get_end_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_center_layout_get_end_widget(obj.raw())) }
+pub fn CenterLayout.get_orientation(obj: gobject.Handle) -> Option<Orientation> needs { GirSys } { Orientation.from_raw(GirSys.gtk_center_layout_get_orientation(obj.raw())) }
+pub fn CenterLayout.get_shrink_center_last(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_center_layout_get_shrink_center_last(obj.raw()) != 0i32 }
+pub fn CenterLayout.get_start_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_center_layout_get_start_widget(obj.raw())) }
+pub fn CenterLayout.set_baseline_position(obj: gobject.Handle, baseline_position: BaselinePosition) needs { GirSys } { GirSys.gtk_center_layout_set_baseline_position(obj.raw(), baseline_position.raw()) }
+pub fn CenterLayout.set_center_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_center_layout_set_center_widget(obj.raw(), gir_opt_handle_raw(widget)) }
+pub fn CenterLayout.set_end_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_center_layout_set_end_widget(obj.raw(), gir_opt_handle_raw(widget)) }
+pub fn CenterLayout.set_orientation(obj: gobject.Handle, orientation: Orientation) needs { GirSys } { GirSys.gtk_center_layout_set_orientation(obj.raw(), orientation.raw()) }
+pub fn CenterLayout.set_shrink_center_last(obj: gobject.Handle, shrink_center_last: bool) needs { GirSys } { GirSys.gtk_center_layout_set_shrink_center_last(obj.raw(), if shrink_center_last { 1i32 } else { 0i32 }) }
+pub fn CenterLayout.set_start_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_center_layout_set_start_widget(obj.raw(), gir_opt_handle_raw(widget)) }
+pub fn GridLayout.new() -> gobject.Owned<GridLayout> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<GridLayout>(GirSys.gtk_grid_layout_new(), "GtkGridLayout")? }
+pub fn GridLayout.get_baseline_row(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_grid_layout_get_baseline_row(obj.raw()) }
+pub fn GridLayout.get_column_homogeneous(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_grid_layout_get_column_homogeneous(obj.raw()) != 0i32 }
+pub fn GridLayout.get_column_spacing(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_grid_layout_get_column_spacing(obj.raw()) }
+pub fn GridLayout.get_row_baseline_position(obj: gobject.Handle, row: i32) -> Option<BaselinePosition> needs { GirSys } { BaselinePosition.from_raw(GirSys.gtk_grid_layout_get_row_baseline_position(obj.raw(), row)) }
+pub fn GridLayout.get_row_homogeneous(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_grid_layout_get_row_homogeneous(obj.raw()) != 0i32 }
+pub fn GridLayout.get_row_spacing(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_grid_layout_get_row_spacing(obj.raw()) }
+pub fn GridLayout.set_baseline_row(obj: gobject.Handle, row: i32) needs { GirSys } { GirSys.gtk_grid_layout_set_baseline_row(obj.raw(), row) }
+pub fn GridLayout.set_column_homogeneous(obj: gobject.Handle, homogeneous: bool) needs { GirSys } { GirSys.gtk_grid_layout_set_column_homogeneous(obj.raw(), if homogeneous { 1i32 } else { 0i32 }) }
+pub fn GridLayout.set_column_spacing(obj: gobject.Handle, spacing: u32) needs { GirSys } { GirSys.gtk_grid_layout_set_column_spacing(obj.raw(), spacing) }
+pub fn GridLayout.set_row_baseline_position(obj: gobject.Handle, row: i32, pos: BaselinePosition) needs { GirSys } { GirSys.gtk_grid_layout_set_row_baseline_position(obj.raw(), row, pos.raw()) }
+pub fn GridLayout.set_row_homogeneous(obj: gobject.Handle, homogeneous: bool) needs { GirSys } { GirSys.gtk_grid_layout_set_row_homogeneous(obj.raw(), if homogeneous { 1i32 } else { 0i32 }) }
+pub fn GridLayout.set_row_spacing(obj: gobject.Handle, spacing: u32) needs { GirSys } { GirSys.gtk_grid_layout_set_row_spacing(obj.raw(), spacing) }
+pub fn OverlayLayout.new() -> gobject.Owned<OverlayLayout> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<OverlayLayout>(GirSys.gtk_overlay_layout_new(), "GtkOverlayLayout")? }
+pub fn FixedLayout.new() -> gobject.Owned<FixedLayout> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<FixedLayout>(GirSys.gtk_fixed_layout_new(), "GtkFixedLayout")? }
+pub fn EventController.get_current_event_device(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_event_controller_get_current_event_device(obj.raw())) }
+pub fn EventController.get_current_event_time(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_event_controller_get_current_event_time(obj.raw()) }
+pub fn EventController.get_name(obj: gobject.Handle) -> Option<str> needs { GirSys } { gir_from_cstr_borrowed(GirSys.gtk_event_controller_get_name(obj.raw())) }
+pub fn EventController.get_propagation_limit(obj: gobject.Handle) -> Option<PropagationLimit> needs { GirSys } { PropagationLimit.from_raw(GirSys.gtk_event_controller_get_propagation_limit(obj.raw())) }
+pub fn EventController.get_propagation_phase(obj: gobject.Handle) -> Option<PropagationPhase> needs { GirSys } { PropagationPhase.from_raw(GirSys.gtk_event_controller_get_propagation_phase(obj.raw())) }
+pub fn EventController.get_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_event_controller_get_widget(obj.raw())) }
+pub fn EventController.reset(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_event_controller_reset(obj.raw()) }
+pub fn EventController.set_name(obj: gobject.Handle, name: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_event_controller_set_name(obj.raw(), gir_to_opt_cstr(name)) } }
+pub fn EventController.set_propagation_limit(obj: gobject.Handle, limit: PropagationLimit) needs { GirSys } { GirSys.gtk_event_controller_set_propagation_limit(obj.raw(), limit.raw()) }
+pub fn EventController.set_propagation_phase(obj: gobject.Handle, phase: PropagationPhase) needs { GirSys } { GirSys.gtk_event_controller_set_propagation_phase(obj.raw(), phase.raw()) }
+pub fn EventController.set_static_name(obj: gobject.Handle, name: Option<str>) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_event_controller_set_static_name(obj.raw(), gir_to_opt_cstr(name)) } }
+pub fn EventControllerKey.new() -> gobject.Owned<EventControllerKey> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<EventControllerKey>(GirSys.gtk_event_controller_key_new(), "GtkEventControllerKey")? }
+pub fn EventControllerKey.get_group(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_event_controller_key_get_group(obj.raw()) }
+pub fn EventControllerKey.get_im_context(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_event_controller_key_get_im_context(obj.raw())) }
+pub fn EventControllerKey.set_im_context(obj: gobject.Handle, im_context: Option<gobject.Handle>) needs { GirSys } { GirSys.gtk_event_controller_key_set_im_context(obj.raw(), gir_opt_handle_raw(im_context)) }
+pub fn EventControllerMotion.new() -> gobject.Owned<EventControllerMotion> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<EventControllerMotion>(GirSys.gtk_event_controller_motion_new(), "GtkEventControllerMotion")? }
+pub fn EventControllerMotion.contains_pointer(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_event_controller_motion_contains_pointer(obj.raw()) != 0i32 }
+pub fn EventControllerMotion.is_pointer(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_event_controller_motion_is_pointer(obj.raw()) != 0i32 }
+pub fn EventControllerFocus.new() -> gobject.Owned<EventControllerFocus> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<EventControllerFocus>(GirSys.gtk_event_controller_focus_new(), "GtkEventControllerFocus")? }
+pub fn EventControllerFocus.contains_focus(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_event_controller_focus_contains_focus(obj.raw()) != 0i32 }
+pub fn EventControllerFocus.is_focus(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_event_controller_focus_is_focus(obj.raw()) != 0i32 }
+pub fn EventControllerScroll.new(flags: EventControllerScrollFlags) -> gobject.Owned<EventControllerScroll> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<EventControllerScroll>(GirSys.gtk_event_controller_scroll_new(flags.raw()), "GtkEventControllerScroll")? }
+pub fn EventControllerScroll.get_flags(obj: gobject.Handle) -> EventControllerScrollFlags needs { GirSys } { EventControllerScrollFlags.from_raw(GirSys.gtk_event_controller_scroll_get_flags(obj.raw())) }
+pub fn EventControllerScroll.set_flags(obj: gobject.Handle, flags: EventControllerScrollFlags) needs { GirSys } { GirSys.gtk_event_controller_scroll_set_flags(obj.raw(), flags.raw()) }
+pub fn Gesture.get_device(obj: gobject.Handle) -> Option<gobject.Handle> needs { GirSys } { gir_opt_handle(GirSys.gtk_gesture_get_device(obj.raw())) }
+pub fn Gesture.group(obj: gobject.Handle, gesture: gobject.Handle) needs { GirSys } { GirSys.gtk_gesture_group(obj.raw(), gesture.raw()) }
+pub fn Gesture.is_active(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_gesture_is_active(obj.raw()) != 0i32 }
+pub fn Gesture.is_grouped_with(obj: gobject.Handle, other: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_gesture_is_grouped_with(obj.raw(), other.raw()) != 0i32 }
+pub fn Gesture.is_recognized(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_gesture_is_recognized(obj.raw()) != 0i32 }
+pub fn Gesture.set_state(obj: gobject.Handle, state: EventSequenceState) -> bool needs { GirSys } { GirSys.gtk_gesture_set_state(obj.raw(), state.raw()) != 0i32 }
+pub fn Gesture.ungroup(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_gesture_ungroup(obj.raw()) }
+pub fn GestureSingle.get_button(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_gesture_single_get_button(obj.raw()) }
+pub fn GestureSingle.get_current_button(obj: gobject.Handle) -> u32 needs { GirSys } { GirSys.gtk_gesture_single_get_current_button(obj.raw()) }
+pub fn GestureSingle.get_exclusive(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_gesture_single_get_exclusive(obj.raw()) != 0i32 }
+pub fn GestureSingle.get_touch_only(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_gesture_single_get_touch_only(obj.raw()) != 0i32 }
+pub fn GestureSingle.set_button(obj: gobject.Handle, button: u32) needs { GirSys } { GirSys.gtk_gesture_single_set_button(obj.raw(), button) }
+pub fn GestureSingle.set_exclusive(obj: gobject.Handle, exclusive: bool) needs { GirSys } { GirSys.gtk_gesture_single_set_exclusive(obj.raw(), if exclusive { 1i32 } else { 0i32 }) }
+pub fn GestureSingle.set_touch_only(obj: gobject.Handle, touch_only: bool) needs { GirSys } { GirSys.gtk_gesture_single_set_touch_only(obj.raw(), if touch_only { 1i32 } else { 0i32 }) }
+pub fn GestureClick.new() -> gobject.Owned<GestureClick> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<GestureClick>(GirSys.gtk_gesture_click_new(), "GtkGestureClick")? }
+pub fn GestureDrag.new() -> gobject.Owned<GestureDrag> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<GestureDrag>(GirSys.gtk_gesture_drag_new(), "GtkGestureDrag")? }
+pub fn GestureLongPress.new() -> gobject.Owned<GestureLongPress> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<GestureLongPress>(GirSys.gtk_gesture_long_press_new(), "GtkGestureLongPress")? }
+pub fn GestureLongPress.get_delay_factor(obj: gobject.Handle) -> f64 needs { GirSys } { GirSys.gtk_gesture_long_press_get_delay_factor(obj.raw()) }
+pub fn GestureLongPress.set_delay_factor(obj: gobject.Handle, delay_factor: f64) needs { GirSys } { GirSys.gtk_gesture_long_press_set_delay_factor(obj.raw(), delay_factor) }
+pub fn GestureSwipe.new() -> gobject.Owned<GestureSwipe> needs { GirSys } fails { gobject.GError } { gobject.adopt_full<GestureSwipe>(GirSys.gtk_gesture_swipe_new(), "GtkGestureSwipe")? }
+pub fn AlertDialog.get_cancel_button(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_alert_dialog_get_cancel_button(obj.raw()) }
+pub fn AlertDialog.get_default_button(obj: gobject.Handle) -> i32 needs { GirSys } { GirSys.gtk_alert_dialog_get_default_button(obj.raw()) }

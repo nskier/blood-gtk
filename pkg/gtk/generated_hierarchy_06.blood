@@ -5,10 +5,10 @@ namespace gtk
 pub fn TreeExpander.into_widget(move obj: gobject.Owned<TreeExpander>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn TreeExpander.as_widget(obj: gobject.Owned<TreeExpander>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn TreeExpander.with_widget<R: ?Discard>(obj: gobject.Owned<TreeExpander>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn TreeExpander.set_visible(obj: gobject.Owned<TreeExpander>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn TreeExpander.set_sensitive(obj: gobject.Owned<TreeExpander>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn TreeExpander.add_css_class(obj: gobject.Owned<TreeExpander>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn TreeExpander.remove_css_class(obj: gobject.Owned<TreeExpander>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn TreeExpander.set_visible(obj: gobject.Owned<TreeExpander>, visible: bool) needs { Sys } { Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn TreeExpander.set_sensitive(obj: gobject.Owned<TreeExpander>, sensitive: bool) needs { Sys } { Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn TreeExpander.add_css_class(obj: gobject.Owned<TreeExpander>, css_class: str) needs { Sys } { Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn TreeExpander.remove_css_class(obj: gobject.Owned<TreeExpander>, css_class: str) needs { Sys } { Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn TreeExpander.into_accessible(move obj: gobject.Owned<TreeExpander>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn TreeExpander.as_accessible(obj: gobject.Owned<TreeExpander>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn TreeExpander.with_accessible<R: ?Discard>(obj: gobject.Owned<TreeExpander>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -21,10 +21,10 @@ pub fn TreeExpander.as_constraint_target(obj: gobject.Owned<TreeExpander>) -> go
 pub fn Popover.into_widget(move obj: gobject.Owned<Popover>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Popover.as_widget(obj: gobject.Owned<Popover>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn Popover.with_widget<R: ?Discard>(obj: gobject.Owned<Popover>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn Popover.set_visible(obj: gobject.Owned<Popover>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn Popover.set_sensitive(obj: gobject.Owned<Popover>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn Popover.add_css_class(obj: gobject.Owned<Popover>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn Popover.remove_css_class(obj: gobject.Owned<Popover>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn Popover.set_visible(obj: gobject.Owned<Popover>, visible: bool) needs { Sys } { Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn Popover.set_sensitive(obj: gobject.Owned<Popover>, sensitive: bool) needs { Sys } { Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn Popover.add_css_class(obj: gobject.Owned<Popover>, css_class: str) needs { Sys } { Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn Popover.remove_css_class(obj: gobject.Owned<Popover>, css_class: str) needs { Sys } { Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Popover.into_accessible(move obj: gobject.Owned<Popover>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn Popover.as_accessible(obj: gobject.Owned<Popover>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn Popover.with_accessible<R: ?Discard>(obj: gobject.Owned<Popover>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -43,10 +43,10 @@ pub fn Popover.as_shortcut_manager(obj: gobject.Owned<Popover>) -> gobject.Handl
 pub fn PopoverMenu.into_widget(move obj: gobject.Owned<PopoverMenu>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn PopoverMenu.as_widget(obj: gobject.Owned<PopoverMenu>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn PopoverMenu.with_widget<R: ?Discard>(obj: gobject.Owned<PopoverMenu>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn PopoverMenu.set_visible(obj: gobject.Owned<PopoverMenu>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn PopoverMenu.set_sensitive(obj: gobject.Owned<PopoverMenu>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn PopoverMenu.add_css_class(obj: gobject.Owned<PopoverMenu>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn PopoverMenu.remove_css_class(obj: gobject.Owned<PopoverMenu>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn PopoverMenu.set_visible(obj: gobject.Owned<PopoverMenu>, visible: bool) needs { Sys } { Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn PopoverMenu.set_sensitive(obj: gobject.Owned<PopoverMenu>, sensitive: bool) needs { Sys } { Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn PopoverMenu.add_css_class(obj: gobject.Owned<PopoverMenu>, css_class: str) needs { Sys } { Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn PopoverMenu.remove_css_class(obj: gobject.Owned<PopoverMenu>, css_class: str) needs { Sys } { Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn PopoverMenu.into_popover(move obj: gobject.Owned<PopoverMenu>) -> gobject.Owned<Popover> { gobject.upcast(move obj) }
 pub fn PopoverMenu.as_popover(obj: gobject.Owned<PopoverMenu>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn PopoverMenu.with_popover<R: ?Discard>(obj: gobject.Owned<PopoverMenu>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -68,10 +68,10 @@ pub fn PopoverMenu.as_shortcut_manager(obj: gobject.Owned<PopoverMenu>) -> gobje
 pub fn PopoverMenuBar.into_widget(move obj: gobject.Owned<PopoverMenuBar>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn PopoverMenuBar.as_widget(obj: gobject.Owned<PopoverMenuBar>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn PopoverMenuBar.with_widget<R: ?Discard>(obj: gobject.Owned<PopoverMenuBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn PopoverMenuBar.set_visible(obj: gobject.Owned<PopoverMenuBar>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn PopoverMenuBar.set_sensitive(obj: gobject.Owned<PopoverMenuBar>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn PopoverMenuBar.add_css_class(obj: gobject.Owned<PopoverMenuBar>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn PopoverMenuBar.remove_css_class(obj: gobject.Owned<PopoverMenuBar>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn PopoverMenuBar.set_visible(obj: gobject.Owned<PopoverMenuBar>, visible: bool) needs { Sys } { Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn PopoverMenuBar.set_sensitive(obj: gobject.Owned<PopoverMenuBar>, sensitive: bool) needs { Sys } { Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn PopoverMenuBar.add_css_class(obj: gobject.Owned<PopoverMenuBar>, css_class: str) needs { Sys } { Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn PopoverMenuBar.remove_css_class(obj: gobject.Owned<PopoverMenuBar>, css_class: str) needs { Sys } { Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn PopoverMenuBar.into_accessible(move obj: gobject.Owned<PopoverMenuBar>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn PopoverMenuBar.as_accessible(obj: gobject.Owned<PopoverMenuBar>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn PopoverMenuBar.with_accessible<R: ?Discard>(obj: gobject.Owned<PopoverMenuBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
@@ -84,10 +84,10 @@ pub fn PopoverMenuBar.as_constraint_target(obj: gobject.Owned<PopoverMenuBar>) -
 pub fn EmojiChooser.into_widget(move obj: gobject.Owned<EmojiChooser>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn EmojiChooser.as_widget(obj: gobject.Owned<EmojiChooser>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn EmojiChooser.with_widget<R: ?Discard>(obj: gobject.Owned<EmojiChooser>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
-pub fn EmojiChooser.set_visible(obj: gobject.Owned<EmojiChooser>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
-pub fn EmojiChooser.set_sensitive(obj: gobject.Owned<EmojiChooser>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
-pub fn EmojiChooser.add_css_class(obj: gobject.Owned<EmojiChooser>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
-pub fn EmojiChooser.remove_css_class(obj: gobject.Owned<EmojiChooser>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn EmojiChooser.set_visible(obj: gobject.Owned<EmojiChooser>, visible: bool) needs { Sys } { Sys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
+pub fn EmojiChooser.set_sensitive(obj: gobject.Owned<EmojiChooser>, sensitive: bool) needs { Sys } { Sys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
+pub fn EmojiChooser.add_css_class(obj: gobject.Owned<EmojiChooser>, css_class: str) needs { Sys } { Sys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
+pub fn EmojiChooser.remove_css_class(obj: gobject.Owned<EmojiChooser>, css_class: str) needs { Sys } { Sys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn EmojiChooser.into_popover(move obj: gobject.Owned<EmojiChooser>) -> gobject.Owned<Popover> { gobject.upcast(move obj) }
 pub fn EmojiChooser.as_popover(obj: gobject.Owned<EmojiChooser>) -> gobject.Handle { gobject.as_handle(obj) }
 @inline pub fn EmojiChooser.with_popover<R: ?Discard>(obj: gobject.Owned<EmojiChooser>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }

@@ -3,7 +3,7 @@
 namespace gtk
 
 /// Direct C-ABI service for allowlisted Gtk constructors and methods (safe FFI, 1624 symbols).
-pub extern service GtkGirSys {
+pub extern service GirSys {
     fn gtk_widget_action_set_enabled(obj: u64, action_name: std.ffi.CStr, enabled: i32) = "gtk_widget_action_set_enabled"
     fn gtk_widget_activate(obj: u64) -> i32 = "gtk_widget_activate"
     fn gtk_widget_activate_default(obj: u64) = "gtk_widget_activate_default"
@@ -1639,12 +1639,12 @@ priv fn gir_to_opt_cstr(s: Option<str>) -> Option<std.ffi.CStr> needs { std.mem.
 priv fn gir_from_cstr_borrowed(raw: Option<std.ffi.CStr>) -> Option<str> {
     match raw { .Some(cs) => try { .Some(cs.to_str()?) } catch { std.Malformed { at } => { let _ = at; .None } }, .None => .None }
 }
-priv fn gir_from_cstr_owned(raw: Option<std.ffi.CStr>) -> Option<str> needs { gobject.GObjectSys } {
+priv fn gir_from_cstr_owned(raw: Option<std.ffi.CStr>) -> Option<str> needs { gobject.Sys } {
     match raw {
         .Some(cs) => {
             let ptr = cs.as_ptr()
             let res: Option<str> = try { .Some(cs.to_str()?) } catch { std.Malformed { at } => { let _ = at; .None } }
-            gobject.GObjectSys.free_ptr(ptr)
+            gobject.Sys.free_ptr(ptr)
             res
         }
         .None => .None

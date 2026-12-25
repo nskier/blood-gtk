@@ -57,7 +57,7 @@ pub fn ResponseAppearance.raw(a: ResponseAppearance) -> i32 {
 pub const APP_DEFAULT_FLAGS: i32 = 0i32
 pub const APP_NON_UNIQUE: i32 = 32i32
 
-/// Signal kind constants for `AdwSys.connect_widget`.
+/// Signal kind constants for `Sys.connect_widget`.
 pub const CONN_SWITCH_ROW: u32 = 1u32
 pub const CONN_BANNER: u32 = 2u32
 pub const CONN_COMBO_ROW: u32 = 3u32
@@ -87,7 +87,7 @@ pub const CONN_BOTTOM_SHEET: u32 = 7u32
 /// Low-level C ABI for Libadwaita widgets (1:1 direct libadwaita-1 symbols + minimal C callback/GValue shims).
 /// Uncalled direct `"adw_*"` symbols are 100% dead-code-stripped by LLVM LTO (0 bytes `.text`/`.plt`).
 /// Uses zero-Arena `@ptr [u8]` / `@ptr Option<[u8]>` NUL-terminated slices for direct C string parameters.
-pub extern service AdwSys {
+pub extern service Sys {
     fn init() = "adw_init"
     fn app_new(app_id: [u8], flags: i32) -> u64 = "blood_adw_app_new"
     fn app_release(app: u64) = "blood_adw_app_release"
@@ -222,44 +222,44 @@ pub extern service AdwSys {
 }
 
 /// Pure-Blood Libadwaita helpers (100% LTO dead-code-stripped when unused).
-pub fn set_color_scheme(scheme: ColorScheme) needs { AdwSys } {
-    let sm = AdwSys.style_manager_get_default()
+pub fn set_color_scheme(scheme: ColorScheme) needs { Sys } {
+    let sm = Sys.style_manager_get_default()
     if sm != 0u64 {
-        AdwSys.style_manager_set_color_scheme(sm, scheme.raw())
+        Sys.style_manager_set_color_scheme(sm, scheme.raw())
     }
 }
 
-pub fn get_dark() -> bool needs { AdwSys } {
-    let sm = AdwSys.style_manager_get_default()
-    sm != 0u64 && AdwSys.style_manager_get_dark(sm) != 0i32
+pub fn get_dark() -> bool needs { Sys } {
+    let sm = Sys.style_manager_get_default()
+    sm != 0u64 && Sys.style_manager_get_dark(sm) != 0i32
 }
 
 @inline(never)
-pub fn toast_overlay_show(to: u64, title: str, timeout_sec: u32) needs { AdwSys } {
+pub fn toast_overlay_show(to: u64, title: str, timeout_sec: u32) needs { Sys } {
     if to == 0u64 { return }
     let tb = gtk.to_cstr_bytes(title, false)
-    let toast = AdwSys.toast_new_raw(tb.view_of())
+    let toast = Sys.toast_new_raw(tb.view_of())
     if toast == 0u64 { return }
     if timeout_sec > 0u32 {
-        AdwSys.toast_set_timeout(toast, timeout_sec)
+        Sys.toast_set_timeout(toast, timeout_sec)
     }
-    AdwSys.toast_overlay_add_toast(to, toast)
+    Sys.toast_overlay_add_toast(to, toast)
 }
 
 @inline(never)
-pub fn window_title_set(wt: u64, title: str, subtitle: str) needs { AdwSys } {
+pub fn window_title_set(wt: u64, title: str, subtitle: str) needs { Sys } {
     if wt == 0u64 { return }
     let tb = gtk.to_cstr_bytes(title, false)
     let sb = gtk.to_cstr_bytes(subtitle, false)
-    AdwSys.window_title_set_title_raw(wt, tb.view_of())
-    AdwSys.window_title_set_subtitle_raw(wt, sb.view_of())
+    Sys.window_title_set_title_raw(wt, tb.view_of())
+    Sys.window_title_set_subtitle_raw(wt, sb.view_of())
 }
 
 @inline(never)
 @overflow(wrap)
-pub fn combo_row_set_items(row: u64, items_nl: str) needs { AdwSys, gtk.GtkSys, gobject.GObjectSys } {
+pub fn combo_row_set_items(row: u64, items_nl: str) needs { Sys, gtk.Sys, gobject.Sys } {
     if row == 0u64 { return }
-    let sl = gtk.GtkSys.string_list_new_raw(0u64)
+    let sl = gtk.Sys.string_list_new_raw(0u64)
     if sl == 0u64 { return }
     let bs: [u8] = items_nl
     let n = bs.len()
@@ -270,7 +270,7 @@ pub fn combo_row_set_items(row: u64, items_nl: str) needs { AdwSys, gtk.GtkSys, 
             if i == n || bs[i] == 10u8 {
                 if i < n || buf.len() > 0u64 {
                     buf.push_byte(0u8)
-                    gtk.GtkSys.string_list_append_raw(sl, buf.view_of())
+                    gtk.Sys.string_list_append_raw(sl, buf.view_of())
                     buf.clear()
                 }
             } else {
@@ -279,45 +279,45 @@ pub fn combo_row_set_items(row: u64, items_nl: str) needs { AdwSys, gtk.GtkSys, 
             i += 1u64
         }
     }
-    AdwSys.combo_row_set_model(row, sl)
-    gobject.GObjectSys.unref(sl)
+    Sys.combo_row_set_model(row, sl)
+    gobject.Sys.unref(sl)
 }
 
 @inline(never)
-pub fn view_stack_add_page(stack: u64, child: u64, name: str, title: str, icon: str) needs { AdwSys } {
+pub fn view_stack_add_page(stack: u64, child: u64, name: str, title: str, icon: str) needs { Sys } {
     if stack == 0u64 || child == 0u64 { return }
     let nb = gtk.to_cstr_bytes(name, false)
     let tb = gtk.to_cstr_bytes(title, false)
     let ib = gtk.to_cstr_bytes(icon, false)
     let icon_opt: Option<[u8]> = if icon.is_empty() { .None } else { .Some(ib.view_of()) }
-    let _ = AdwSys.view_stack_add_page_raw(stack, child, nb.view_of(), tb.view_of(), icon_opt)
+    let _ = Sys.view_stack_add_page_raw(stack, child, nb.view_of(), tb.view_of(), icon_opt)
 }
 
 /// Safe typed constructors returning leak-checked `gobject.Owned<T>`.
-pub fn app_new(app_id: str, flags: i32) -> gobject.Owned<Application> needs { AdwSys } fails { gobject.GError } {
-    gobject.adopt_full<Application>(AdwSys.app_new(app_id, flags), "AdwApplication")?
+pub fn app_new(app_id: str, flags: i32) -> gobject.Owned<Application> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<Application>(Sys.app_new(app_id, flags), "AdwApplication")?
 }
 
-pub fn app_window_new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { AdwSys } fails { gobject.GError } {
-    gobject.adopt_full<ApplicationWindow>(AdwSys.app_window_new(app.raw()), "AdwApplicationWindow")?
+pub fn app_window_new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<ApplicationWindow>(Sys.app_window_new(app.raw()), "AdwApplicationWindow")?
 }
 
-pub fn toolbar_view_new() -> gobject.Owned<ToolbarView> needs { AdwSys } fails { gobject.GError } {
-    gobject.adopt_full<ToolbarView>(AdwSys.toolbar_view_new(), "AdwToolbarView")?
+pub fn toolbar_view_new() -> gobject.Owned<ToolbarView> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<ToolbarView>(Sys.toolbar_view_new(), "AdwToolbarView")?
 }
 
-pub fn header_bar_new() -> gobject.Owned<HeaderBar> needs { AdwSys } fails { gobject.GError } {
-    gobject.adopt_full<HeaderBar>(AdwSys.header_bar_new(), "AdwHeaderBar")?
+pub fn header_bar_new() -> gobject.Owned<HeaderBar> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<HeaderBar>(Sys.header_bar_new(), "AdwHeaderBar")?
 }
 
-pub fn window_title_new(title: str, subtitle: str) -> gobject.Owned<WindowTitle> needs { AdwSys } fails { gobject.GError } {
-    gobject.adopt_full<WindowTitle>(AdwSys.window_title_new(title, subtitle), "AdwWindowTitle")?
+pub fn window_title_new(title: str, subtitle: str) -> gobject.Owned<WindowTitle> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<WindowTitle>(Sys.window_title_new(title, subtitle), "AdwWindowTitle")?
 }
 
-pub fn clamp_new() -> gobject.Owned<Clamp> needs { AdwSys, gobject.GObjectSys } fails { gobject.GError } {
-    gobject.adopt_floating<Clamp>(AdwSys.clamp_new_raw(), "AdwClamp")?
+pub fn clamp_new() -> gobject.Owned<Clamp> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    gobject.adopt_floating<Clamp>(Sys.clamp_new_raw(), "AdwClamp")?
 }
 
-pub fn toast_overlay_new() -> gobject.Owned<ToastOverlay> needs { AdwSys, gobject.GObjectSys } fails { gobject.GError } {
-    gobject.adopt_floating<ToastOverlay>(AdwSys.toast_overlay_new_raw(), "AdwToastOverlay")?
+pub fn toast_overlay_new() -> gobject.Owned<ToastOverlay> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    gobject.adopt_floating<ToastOverlay>(Sys.toast_overlay_new_raw(), "AdwToastOverlay")?
 }

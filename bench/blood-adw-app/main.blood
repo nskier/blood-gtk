@@ -796,15 +796,15 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
     }
 }
 
-priv fn drain_main_context() needs { gobject.GObjectSys } {
-    while gobject.GObjectSys.main_pending() != 0i32 {
-        let _ = gobject.GObjectSys.main_iteration(0i32)
+priv fn drain_main_context() needs { gobject.Sys } {
+    while gobject.Sys.main_pending() != 0i32 {
+        let _ = gobject.Sys.main_iteration(0i32)
     }
 }
 
-priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.GObjectSys, gtk.GtkSys } {
-    let tick_id = gtk.GtkSys.widget_add_tick(win, TICK_SLOT)
-    gtk.GtkSys.window_present(win)
+priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.Sys, gtk.Sys } {
+    let tick_id = gtk.Sys.widget_add_tick(win, TICK_SLOT)
+    gtk.Sys.window_present(win)
 
     let ev_buf: Vec<gobject.RawEvent> = Vec.with_capacity<gobject.RawEvent>(64u64)
     for _ in 0..64u64 { ev_buf.push(gobject.RawEvent {}) }
@@ -815,7 +815,7 @@ priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.GOb
     let deadline = std.perf.now_ns() + 5000000000u64
     while std.perf.now_ns() < deadline {
         let text_written: u64 = 0u64
-        let n = gobject.GObjectSys.poll_events(0i32, mut ev_buf, mut text_buf, mut text_written)
+        let n = gobject.Sys.poll_events(0i32, mut ev_buf, mut text_buf, mut text_written)
         let i: u64 = 0u64
         while i < n {
             if ev_buf[i].kind == gobject.EV_TICK && ev_buf[i].slot == TICK_SLOT {
@@ -823,10 +823,10 @@ priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.GOb
             }
             i += 1u64
         }
-        if gtk.GtkSys.widget_get_width(win) > 0i32 && ticks >= target_frames {
+        if gtk.Sys.widget_get_width(win) > 0i32 && ticks >= target_frames {
             break
         }
-        let n2 = gobject.GObjectSys.poll_events(1i32, mut ev_buf, mut text_buf, mut text_written)
+        let n2 = gobject.Sys.poll_events(1i32, mut ev_buf, mut text_buf, mut text_written)
         let j: u64 = 0u64
         while j < n2 {
             if ev_buf[j].kind == gobject.EV_TICK && ev_buf[j].slot == TICK_SLOT {
@@ -834,12 +834,12 @@ priv fn wait_for_frames(win: u64, target_frames: u64) -> u64 needs { gobject.GOb
             }
             j += 1u64
         }
-        if gtk.GtkSys.widget_get_width(win) > 0i32 && ticks >= target_frames {
+        if gtk.Sys.widget_get_width(win) > 0i32 && ticks >= target_frames {
             break
         }
     }
 
-    gtk.GtkSys.widget_remove_tick(win, tick_id)
+    gtk.Sys.widget_remove_tick(win, tick_id)
     ticks
 }
 
@@ -921,7 +921,7 @@ priv fn load_corpus_into_session(mut sess: AppSession, query: str) -> u64 needs 
     matched
 }
 
-priv fn close_session(mut sess: AppSession) needs { gobject.GObjectSys, adw.app.Backend } {
+priv fn close_session(mut sess: AppSession) needs { gobject.Sys, adw.app.Backend } {
     sess.rec.close(sess.overlay)
     sess.view.clear_all()
     adw.app.Backend.destroy_window(sess.win, sess.overlay)
@@ -954,7 +954,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
         }
     }
 
-    provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys, adw.app.LiveBackend } {
+    provide { gobject.Sys, gtk.Sys, adw.Sys, adw.app.LiveBackend } {
         let out = std.bytes.Bytes.with_capacity(256u64)
         try {
             if mode == "startup" {
@@ -963,8 +963,8 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 let _ = render_session(mut sess)?
                 let frames = wait_for_frames(sess.win, 1u64)
                 let elapsed_ns = std.perf.now_ns() - t_entry
-                let w = gtk.GtkSys.widget_get_width(sess.win)
-                let h = gtk.GtkSys.widget_get_height(sess.win)
+                let w = gtk.Sys.widget_get_width(sess.win)
+                let h = gtk.Sys.widget_get_height(sess.win)
                 put_b(mut out, b"BENCH_JSON:{\"impl\":\"blood-adw-app\",\"mode\":\"startup\",\"elapsed_ms\":")
                 push_fixed4(mut out, elapsed_ns, 1000000u64)
                 put_b(mut out, b",\"width\":")
@@ -1005,11 +1005,11 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 for _ in 0..256u64 { text_buf.push(0u8) }
 
                 let hold_end = std.perf.now_ns() + 1500000000u64
-                let sid = gobject.GObjectSys.timeout_once(1500u32, TIMER_SLOT, 0i64)
+                let sid = gobject.Sys.timeout_once(1500u32, TIMER_SLOT, 0i64)
                 let timer_fired = false
                 while std.perf.now_ns() < hold_end {
                     let tw: u64 = 0u64
-                    let n = gobject.GObjectSys.poll_events(1i32, mut ev_buf, mut text_buf, mut tw)
+                    let n = gobject.Sys.poll_events(1i32, mut ev_buf, mut text_buf, mut tw)
                     let k: u64 = 0u64
                     while k < n {
                         if ev_buf[k].kind == gobject.EV_TIMEOUT && ev_buf[k].slot == TIMER_SLOT {
@@ -1020,7 +1020,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                     if timer_fired { break }
                 }
                 if !timer_fired {
-                    let _ = gobject.GObjectSys.source_remove(sid)
+                    let _ = gobject.Sys.source_remove(sid)
                 }
                 out.clear()
                 put_b(mut out, b"BENCH_JSON:{\"impl\":\"blood-adw-app\",\"mode\":\"")

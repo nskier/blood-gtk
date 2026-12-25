@@ -15,8 +15,8 @@ pub struct RunConfig {
 
 /// Thread-safe wakeup bridge: call from any background Blood task to wake the GTK/GLib
 /// main loop immediately and deliver `EV_WAKE` (`tag`, `payload`) to `v.on_wake(tag, ...)`.
-pub fn wake(tag: u32, payload: i64) needs { gobject.GObjectSys } {
-    let _ = gobject.GObjectSys.idle_wake(tag, payload)
+pub fn wake(tag: u32, payload: i64) needs { gobject.Sys } {
+    let _ = gobject.Sys.idle_wake(tag, payload)
 }
 
 @derive(Copy)
@@ -453,7 +453,7 @@ pub fn launch_with<S, Msg: std.Storable + std.Clone>(
     move state: S,
     draw: (S, mut View<Msg>) -> (),
     on: (mut S, move Msg, mut Cmds<Msg>) -> (),
-) -> u8 needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } fails { gobject.GError } {
+) -> u8 needs { gobject.Sys, gtk.Sys, adw.Sys } fails { gobject.GError } {
     provide { LiveBackend } {
         run(config, move state, draw, on)?
     }
@@ -465,6 +465,6 @@ pub fn launch<S, Msg: std.Storable + std.Clone>(
     move state: S,
     draw: (S, mut View<Msg>) -> (),
     on: (mut S, move Msg, mut Cmds<Msg>) -> (),
-) -> u8 needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } fails { gobject.GError } {
+) -> u8 needs { gobject.Sys, gtk.Sys, adw.Sys } fails { gobject.GError } {
     launch_with(RunConfig { title: title.clone() }, move state, draw, on)?
 }

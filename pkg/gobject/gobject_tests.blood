@@ -2,7 +2,7 @@
 namespace gobject
 
 test "gobject_event_queue_and_timeout_roundtrip" {
-    provide { gobject.GObjectSys } {
+    provide { gobject.Sys } {
         let events: Vec<gobject.RawEvent> = []
         for _ in 0..16u64 {
             events.push(gobject.RawEvent {})
@@ -13,11 +13,11 @@ test "gobject_event_queue_and_timeout_roundtrip" {
         }
 
         // Schedule an immediate cross-thread idle wakeup and verify it fires on GLib main context.
-        let src = gobject.GObjectSys.idle_wake(42u32, 999i64)
+        let src = gobject.Sys.idle_wake(42u32, 999i64)
         assert src != 0u32
 
         let written: u64 = 0u64
-        let n = gobject.GObjectSys.poll_events(1i32, mut events, mut text, mut written)
+        let n = gobject.Sys.poll_events(1i32, mut events, mut text, mut written)
         assert n >= 1u64
         let found = false
         for i in 0..n {
@@ -30,9 +30,9 @@ test "gobject_event_queue_and_timeout_roundtrip" {
 }
 
 test "gobject_batch_suppression_and_null_error" {
-    provide { gobject.GObjectSys } {
-        gobject.GObjectSys.begin_batch()
-        gobject.GObjectSys.end_batch()
+    provide { gobject.Sys } {
+        gobject.Sys.begin_batch()
+        gobject.Sys.end_batch()
 
         let null_err = try {
             let bad = gobject.adopt_full<gobject.AnyObject>(0u64, "TestObj")?

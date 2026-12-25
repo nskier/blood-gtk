@@ -8,31 +8,31 @@ pub linear struct Template {
 }
 
 /// Parse a GtkBuilder `.ui` XML document (including compiled Blueprint `.blp` output).
-pub fn Template.from_xml(ui_xml: str) -> Template needs { GtkSys } fails { gobject.GError } {
+pub fn Template.from_xml(ui_xml: str) -> Template needs { Sys } fails { gobject.GError } {
     let builder = builder_from_string(ui_xml)?
     Template { builder: move builder }
 }
 
 /// Look up any widget by its XML `id="..."` attribute as a leak-checked `gobject.Owned<T>`.
-pub fn Template.get<T>(t: Template, id: str) -> gobject.Owned<T> needs { GtkSys } fails { gobject.GError } {
-    let raw = GtkSys.builder_get_object(gobject.as_handle(t.builder).raw(), id)
+pub fn Template.get<T>(t: Template, id: str) -> gobject.Owned<T> needs { Sys } fails { gobject.GError } {
+    let raw = Sys.builder_get_object(gobject.as_handle(t.builder).raw(), id)
     gobject.adopt_full<T>(raw, id)?
 }
 
-pub fn Template.get_widget(t: Template, id: str) -> gobject.Owned<Widget> needs { GtkSys } fails { gobject.GError } {
+pub fn Template.get_widget(t: Template, id: str) -> gobject.Owned<Widget> needs { Sys } fails { gobject.GError } {
     t.get<Widget>(id)?
 }
 
-pub fn Template.get_label(t: Template, id: str) -> gobject.Owned<Label> needs { GtkSys } fails { gobject.GError } {
+pub fn Template.get_label(t: Template, id: str) -> gobject.Owned<Label> needs { Sys } fails { gobject.GError } {
     t.get<Label>(id)?
 }
 
-pub fn Template.get_button(t: Template, id: str) -> gobject.Owned<Button> needs { GtkSys } fails { gobject.GError } {
+pub fn Template.get_button(t: Template, id: str) -> gobject.Owned<Button> needs { Sys } fails { gobject.GError } {
     t.get<Button>(id)?
 }
 
 /// Release the underlying `GtkBuilder` cleanly.
-pub fn Template.close(move t: Template) needs { gobject.GObjectSys } {
+pub fn Template.close(move t: Template) needs { gobject.Sys } {
     let Template { builder } = t
     gobject.unref(move builder)
 }

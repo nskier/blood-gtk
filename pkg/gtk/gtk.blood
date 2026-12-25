@@ -71,7 +71,7 @@ pub fn SelectionMode.raw(m: SelectionMode) -> i32 {
     }
 }
 
-/// Signal kind constants for `GtkSys.connect_widget`.
+/// Signal kind constants for `Sys.connect_widget`.
 pub const CONN_TOGGLE_BUTTON: u32 = 1u32
 pub const CONN_SWITCH: u32 = 2u32
 pub const CONN_CHECK_BUTTON: u32 = 3u32
@@ -107,7 +107,7 @@ pub const CONN_LISTBOX: u32 = 7u32
 /// Low-level C ABI for GTK4 widgets (1:1 direct libgtk-4 symbols + minimal C callback/SWAR shims).
 /// Uncalled direct `"gtk_*"` symbols are 100% dead-code-stripped by LLVM LTO (0 bytes `.text`/`.plt`).
 /// Uses zero-Arena `@ptr [u8]` / `@ptr Option<[u8]>` NUL-terminated slices for direct C string parameters.
-pub extern service GtkSys {
+pub extern service Sys {
     fn init() = "gtk_init"
 
     // Widget (1:1 direct GTK4 FFI)
@@ -283,124 +283,124 @@ pub fn to_cstr_bytes(s: str, escape_markup: bool) -> std.bytes.Bytes {
 
 /// Pure-Blood GTK4 container/widget helpers (100% LTO dead-code-stripped when unused).
 @inline(never)
-pub fn box_clear(box_h: u64) needs { GtkSys } {
+pub fn box_clear(box_h: u64) needs { Sys } {
     if box_h == 0u64 { return }
-    let child = GtkSys.widget_get_first_child(box_h)
+    let child = Sys.widget_get_first_child(box_h)
     while child != 0u64 {
-        let next = GtkSys.widget_get_next_sibling(child)
-        GtkSys.box_remove(box_h, child)
+        let next = Sys.widget_get_next_sibling(child)
+        Sys.box_remove(box_h, child)
         child = next
     }
 }
 
 @inline(never)
-pub fn listbox_clear(lb: u64) needs { GtkSys } {
+pub fn listbox_clear(lb: u64) needs { Sys } {
     if lb == 0u64 { return }
-    let child = GtkSys.widget_get_first_child(lb)
+    let child = Sys.widget_get_first_child(lb)
     while child != 0u64 {
-        let next = GtkSys.widget_get_next_sibling(child)
-        GtkSys.listbox_remove(lb, child)
+        let next = Sys.widget_get_next_sibling(child)
+        Sys.listbox_remove(lb, child)
         child = next
     }
 }
 
 @inline(never)
-pub fn listbox_select_index(lb: u64, idx: i32) needs { GtkSys } {
+pub fn listbox_select_index(lb: u64, idx: i32) needs { Sys } {
     if lb == 0u64 { return }
-    let row = GtkSys.listbox_get_row_at_index(lb, idx)
+    let row = Sys.listbox_get_row_at_index(lb, idx)
     if row != 0u64 {
-        GtkSys.listbox_select_row(lb, row)
+        Sys.listbox_select_row(lb, row)
     }
 }
 
 @inline(never)
-pub fn widget_set_margins(w: u64, top: i32, bottom: i32, start: i32, end: i32) needs { GtkSys } {
+pub fn widget_set_margins(w: u64, top: i32, bottom: i32, start: i32, end: i32) needs { Sys } {
     if w == 0u64 { return }
-    GtkSys.widget_set_margin_top(w, top)
-    GtkSys.widget_set_margin_bottom(w, bottom)
-    GtkSys.widget_set_margin_start(w, start)
-    GtkSys.widget_set_margin_end(w, end)
+    Sys.widget_set_margin_top(w, top)
+    Sys.widget_set_margin_bottom(w, bottom)
+    Sys.widget_set_margin_start(w, start)
+    Sys.widget_set_margin_end(w, end)
 }
 
 @inline(never)
-pub fn widget_set_align(w: u64, halign: i32, valign: i32) needs { GtkSys } {
+pub fn widget_set_align(w: u64, halign: i32, valign: i32) needs { Sys } {
     if w == 0u64 { return }
-    GtkSys.widget_set_halign(w, halign)
-    GtkSys.widget_set_valign(w, valign)
+    Sys.widget_set_halign(w, halign)
+    Sys.widget_set_valign(w, valign)
 }
 
 @inline(never)
-pub fn canvas_set_size(canvas: u64, content_w: i32, content_h: i32) needs { GtkSys } {
+pub fn canvas_set_size(canvas: u64, content_w: i32, content_h: i32) needs { Sys } {
     if canvas == 0u64 { return }
-    if content_w > 0i32 { GtkSys.canvas_set_content_width(canvas, content_w) }
-    if content_h > 0i32 { GtkSys.canvas_set_content_height(canvas, content_h) }
+    if content_w > 0i32 { Sys.canvas_set_content_width(canvas, content_w) }
+    if content_h > 0i32 { Sys.canvas_set_content_height(canvas, content_h) }
 }
 
 /// Safe typed plain-GTK4 application & window constructors (zero Libadwaita dependency).
-pub fn app_new(app_id: str, flags: i32) -> gobject.Owned<Application> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<Application>(GtkSys.app_new(app_id, flags), "GtkApplication")?
+pub fn app_new(app_id: str, flags: i32) -> gobject.Owned<Application> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<Application>(Sys.app_new(app_id, flags), "GtkApplication")?
 }
 
-pub fn app_window_new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
+pub fn app_window_new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { Sys, gobject.Sys } fails { gobject.GError } {
     if app.is_null() {
         fail gobject.GError.NullObject { what: "GtkApplicationWindow" }
     }
-    gobject.adopt_floating<ApplicationWindow>(GtkSys.app_window_new_raw(app.raw()), "GtkApplicationWindow")?
+    gobject.adopt_floating<ApplicationWindow>(Sys.app_window_new_raw(app.raw()), "GtkApplicationWindow")?
 }
 
-pub fn header_bar_new() -> gobject.Owned<HeaderBar> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
-    gobject.adopt_floating<HeaderBar>(GtkSys.header_bar_new_raw(), "GtkHeaderBar")?
+pub fn header_bar_new() -> gobject.Owned<HeaderBar> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    gobject.adopt_floating<HeaderBar>(Sys.header_bar_new_raw(), "GtkHeaderBar")?
 }
 
 /// Safe typed constructors returning leak-checked `gobject.Owned<T>`.
-pub fn box_new(orientation: Orientation, spacing: i32) -> gobject.Owned<BoxWidget> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<BoxWidget>(GtkSys.box_new(orientation.raw(), spacing), "GtkBox")?
+pub fn box_new(orientation: Orientation, spacing: i32) -> gobject.Owned<BoxWidget> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<BoxWidget>(Sys.box_new(orientation.raw(), spacing), "GtkBox")?
 }
 
-pub fn label_new(text: str) -> gobject.Owned<Label> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<Label>(GtkSys.label_new(text), "GtkLabel")?
+pub fn label_new(text: str) -> gobject.Owned<Label> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<Label>(Sys.label_new(text), "GtkLabel")?
 }
 
-pub fn button_new(label: str) -> gobject.Owned<Button> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
+pub fn button_new(label: str) -> gobject.Owned<Button> needs { Sys, gobject.Sys } fails { gobject.GError } {
     let raw = if label.is_empty() {
-        GtkSys.button_new_raw()
+        Sys.button_new_raw()
     } else {
         let buf = to_cstr_bytes(label, false)
-        GtkSys.button_new_with_label_raw(buf.view_of())
+        Sys.button_new_with_label_raw(buf.view_of())
     }
     gobject.adopt_floating<Button>(raw, "GtkButton")?
 }
 
-pub fn switch_new() -> gobject.Owned<Switch> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
-    gobject.adopt_floating<Switch>(GtkSys.switch_new_raw(), "GtkSwitch")?
+pub fn switch_new() -> gobject.Owned<Switch> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    gobject.adopt_floating<Switch>(Sys.switch_new_raw(), "GtkSwitch")?
 }
 
-pub fn entry_new() -> gobject.Owned<Entry> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
-    gobject.adopt_floating<Entry>(GtkSys.entry_new_raw(), "GtkEntry")?
+pub fn entry_new() -> gobject.Owned<Entry> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    gobject.adopt_floating<Entry>(Sys.entry_new_raw(), "GtkEntry")?
 }
 
-pub fn search_entry_new() -> gobject.Owned<SearchEntry> needs { GtkSys, gobject.GObjectSys } fails { gobject.GError } {
-    gobject.adopt_floating<SearchEntry>(GtkSys.search_entry_new_raw(), "GtkSearchEntry")?
+pub fn search_entry_new() -> gobject.Owned<SearchEntry> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    gobject.adopt_floating<SearchEntry>(Sys.search_entry_new_raw(), "GtkSearchEntry")?
 }
 
-pub fn scrolled_window_new() -> gobject.Owned<ScrolledWindow> needs { GtkSys } fails { gobject.GError } {
-    gobject.adopt_full<ScrolledWindow>(GtkSys.scrolled_window_new(), "GtkScrolledWindow")?
+pub fn scrolled_window_new() -> gobject.Owned<ScrolledWindow> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<ScrolledWindow>(Sys.scrolled_window_new(), "GtkScrolledWindow")?
 }
 
-pub fn builder_from_string(ui_xml: str) -> gobject.Owned<Builder> needs { GtkSys } fails { gobject.GError } {
+pub fn builder_from_string(ui_xml: str) -> gobject.Owned<Builder> needs { Sys } fails { gobject.GError } {
     if ui_xml.is_empty() {
         fail gobject.GError.NullObject { what: "GtkBuilder" }
     }
-    gobject.adopt_full<Builder>(GtkSys.builder_from_string(ui_xml), "GtkBuilder")?
+    gobject.adopt_full<Builder>(Sys.builder_from_string(ui_xml), "GtkBuilder")?
 }
 
-pub fn apply_css(css: str) needs { GtkSys } {
-    GtkSys.apply_css(css)
+pub fn apply_css(css: str) needs { Sys } {
+    Sys.apply_css(css)
 }
 
 /// Capture a realized GTK4/Libadwaita window or widget directly to PNG via GSK.
-pub fn screenshot_widget(widget: gobject.Handle, path: str) needs { GtkSys } fails { gobject.GError } {
-    let rc = GtkSys.screenshot_widget(widget.raw(), path)
+pub fn screenshot_widget(widget: gobject.Handle, path: str) needs { Sys } fails { gobject.GError } {
+    let rc = Sys.screenshot_widget(widget.raw(), path)
     if rc != 0i32 {
         fail gobject.GError.IoFailed { detail: "screenshot_widget failed with code ${rc}" }
     }
