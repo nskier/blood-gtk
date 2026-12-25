@@ -15,6 +15,7 @@ priv struct CommittedNode {
 
     // Cached property values for zero-allocation diffing
     str1: str = ""
+    bytes1: std.bytes.Bytes = std.bytes.Bytes.new()
     str2: str = ""
     str3: str = ""
     tooltip: str = ""
@@ -29,8 +30,8 @@ priv struct CommittedNode {
     css_classes: Vec<str> = []
     menu_items: Vec<MenuItem> = []
 
-    // Logical child key hashes (used for Memo hit liveness traversal)
-    logical_children: Vec<u64> = []
+    // Flat committed-index descendant cache for O(1) Memo hits
+    memo_descendants: Vec<u64> = []
     // Flattened real widget handles produced by this Memo subtree
     memo_handles: Vec<u64> = []
 
@@ -40,21 +41,17 @@ priv struct CommittedNode {
     attached_aux_b: Vec<u64> = [] // ToolbarView.HeaderEnd
 }
 
+@inline
+@overflow(wrap)
 priv fn bytes_eq(a: [u8], b: [u8]) -> bool {
-    let n = a.len()
-    if n != b.len() {
+    if a.len() != b.len() {
         return false
     }
-    let i: u64 = 0u64
-    while i < n {
-        if a[i] != b[i] {
-            return false
-        }
-        i += 1u64
-    }
-    true
+    std.bytes.cmp(a, b) == .Equal
 }
 
+@inline
+@overflow(wrap)
 priv fn span_eq_str(pool: std.bytes.Bytes, span: StrSpan, s: str) -> bool {
     let sb: [u8] = s
     if span.len.to_u64() != sb.len() {
@@ -63,9 +60,11 @@ priv fn span_eq_str(pool: std.bytes.Bytes, span: StrSpan, s: str) -> bool {
     if span.len == 0u32 {
         return true
     }
-    bytes_eq(span_bytes(pool, span), sb)
+    std.bytes.cmp(span_bytes(pool, span), sb) == .Equal
 }
 
+@inline
+@overflow(wrap)
 priv fn vec_u64_eq_slice(a: Vec<u64>, b: [u64]) -> bool {
     let n = a.len()
     if n != b.len() {
@@ -81,6 +80,8 @@ priv fn vec_u64_eq_slice(a: Vec<u64>, b: [u64]) -> bool {
     true
 }
 
+@inline
+@overflow(wrap)
 priv fn vec_u64_is_prefix_slice(prefix: Vec<u64>, full: [u64]) -> bool {
     let pn = prefix.len()
     if pn > full.len() {
@@ -96,11 +97,18 @@ priv fn vec_u64_is_prefix_slice(prefix: Vec<u64>, full: [u64]) -> bool {
     true
 }
 
+priv const NO_C_IDX: u64 = 18446744073709551615u64
+
 /// Retained widget tree and diffing scratch buffers.
 pub struct Reconciler {
     priv nodes: Vec<CommittedNode> = []
     priv free_indices: Vec<u64> = []
     priv key_to_idx: Map<u64, u64> = Map.new<u64, u64>()
+    priv prev_order: Vec<u64> = []
+    priv desc_scratch: Vec<u64> = []
+    priv memo_depth: u32 = 0u32
+    priv live_count: u64 = 0u64
+    priv visited_in_gen: u64 = 0u64
     priv vlist_by_key: Map<str, u64> = Map.new<str, u64>()
     priv handle_scratch: Vec<u64> = []
     priv root_handle: u64 = 0u64
@@ -111,6 +119,8 @@ pub struct Reconciler {
 pub fn Reconciler.new() -> Reconciler {
     Reconciler {
         handle_scratch: Vec.with_capacity<u64>(256u64),
+        prev_order: Vec.with_capacity<u64>(128u64),
+        desc_scratch: Vec.with_capacity<u64>(128u64),
     }
 }
 
@@ -140,34 +150,34 @@ priv fn Reconciler.alloc_node_idx(mut r: Reconciler) -> u64 {
     idx
 }
 
-/// Mark a memoized subtree (and all of its committed descendants) as alive for `gen`.
-priv fn Reconciler.mark_subtree_alive(mut r: Reconciler, key_hash: u64, gen: u64) {
-    let idx = match r.key_to_idx.lookup(key_hash) {
-        .Some(i) => i
-        .None => return
-    }
-    r.nodes[idx].seen_gen = gen
-    let n_children = r.nodes[idx].logical_children.len()
-    let i: u64 = 0u64
-    while i < n_children {
-        let child_kh = r.nodes[idx].logical_children[i]
-        r.mark_subtree_alive(child_kh, gen)
-        i += 1u64
-    }
+@inline
+priv fn extra_layout<Msg>(decl: Decl<Msg>, extra_idx: u32) -> u32 {
+    if extra_idx != NO_NODE { decl.extras[extra_idx.to_u64()].layout_packed } else { 0u32 }
+}
+
+@inline
+priv fn extra_slot<Msg>(decl: Decl<Msg>, extra_idx: u32) -> u32 {
+    if extra_idx != NO_NODE { decl.extras[extra_idx.to_u64()].node_slot } else { 0u32 }
+}
+
+@inline
+priv fn extra_rev<Msg>(decl: Decl<Msg>, extra_idx: u32) -> u64 {
+    if extra_idx != NO_NODE { decl.extras[extra_idx.to_u64()].rev } else { 0u64 }
 }
 
 /// Compare CSS class linked list in `Decl` against `committed.css_classes` with zero allocs if equal.
+@overflow(wrap)
 priv fn Reconciler.sync_css<Msg>(
     mut r: Reconciler,
     decl: Decl<Msg>,
     c_idx: u64,
-    d_idx: u64,
+    css_head: u32,
     widget_h: u64,
     mut stats: ReconcileStats,
 ) needs { Backend } {
     // Fast check: count & order equality without allocating
     let old_len = r.nodes[c_idx].css_classes.len()
-    let cur = decl.css_head[d_idx]
+    let cur = css_head
     let pos: u64 = 0u64
     let identical = true
     while cur != NO_NODE {
@@ -189,7 +199,7 @@ priv fn Reconciler.sync_css<Msg>(
 
     // Slow path: CSS classes actually changed; materialize new list and diff
     let new_classes: Vec<str> = []
-    let p = decl.css_head[d_idx]
+    let p = css_head
     while p != NO_NODE {
         let s = span_to_str(decl.text_pool, decl.css_links[p.to_u64()].span)
         if !new_classes.contains(s) {
@@ -224,12 +234,12 @@ priv fn Reconciler.sync_menu_items<Msg>(
     mut r: Reconciler,
     decl: Decl<Msg>,
     c_idx: u64,
-    d_idx: u64,
+    dn: DeclNode,
     is_new: bool,
     mut stats: ReconcileStats,
 ) needs { Backend } {
-    let start = decl.int1[d_idx].to_u64()
-    let count = decl.revs[d_idx]
+    let start = dn.int1.to_u64()
+    let count = extra_rev(decl, dn.extra_idx)
     let old_len = r.nodes[c_idx].menu_items.len()
     let identical = !is_new && old_len == count
     if identical {
@@ -281,20 +291,53 @@ priv fn Reconciler.find_node_by_handle(r: Reconciler, h: u64) -> Option<u64> {
     .None
 }
 
-/// Sync all common + kind-specific properties from `decl[d_idx]` to `nodes[c_idx]`.
+/// Positional O(1) node lookup: predicts `prev_order[d_idx]` before probing `key_to_idx`.
+@inline
+@overflow(wrap)
+priv fn Reconciler.lookup_fast(r: Reconciler, d_idx: u64, kh: u64) -> u64 {
+    if d_idx < r.prev_order.len() {
+        let cand = r.prev_order[d_idx]
+        if cand < r.nodes.len() && r.nodes[cand].alive && r.nodes[cand].key_hash == kh {
+            return cand
+        }
+    }
+    match r.key_to_idx.lookup(kh) {
+        .Some(idx) => idx
+        .None => NO_C_IDX
+    }
+}
+
+@inline
+@overflow(wrap)
+priv fn Reconciler.record_order(mut r: Reconciler, d_idx: u64, c_idx: u64) {
+    if d_idx < r.prev_order.len() {
+        r.prev_order[d_idx] = c_idx
+    } else if d_idx == r.prev_order.len() {
+        r.prev_order.push(c_idx)
+    } else {
+        r.prev_order.reserve(d_idx + 1u64 - r.prev_order.len())
+        while r.prev_order.len() < d_idx {
+            r.prev_order.push(NO_C_IDX)
+        }
+        r.prev_order.push(c_idx)
+    }
+}
+
+/// Sync all common + kind-specific properties from `decl.nodes[d_idx]` to `nodes[c_idx]`.
+@overflow(wrap)
 priv fn Reconciler.sync_props<Msg>(
     mut r: Reconciler,
     decl: Decl<Msg>,
     c_idx: u64,
-    d_idx: u64,
+    dn: DeclNode,
     is_new: bool,
     mut stats: ReconcileStats,
 ) needs { Backend } {
     let kind = r.nodes[c_idx].kind
     if kind == .Memo { return }
     if kind == .Shortcut {
-        let sp1 = decl.str1[d_idx]
-        let sp2 = decl.str2[d_idx]
+        let sp1 = dn.str1
+        let sp2 = if dn.extra_idx != NO_NODE { decl.extras[dn.extra_idx.to_u64()].str2 } else { StrSpan {} }
         let a_diff = !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1)
         let k_diff = !span_eq_str(decl.text_pool, sp2, r.nodes[c_idx].str2)
         if is_new || a_diff || k_diff {
@@ -308,74 +351,113 @@ priv fn Reconciler.sync_props<Msg>(
     let handles = r.nodes[c_idx].handles
     let h = handles.main
 
-    // 1. Common widget properties
-    let new_flags = decl.flags[d_idx]
+    // 1. Common widget properties (collapsed into a single branch when unmodified!)
+    let new_flags = dn.flags
     let old_flags = r.nodes[c_idx].flags
-
-    let new_vis = (new_flags & FLAG_VISIBLE) != 0u32
-    let old_vis = (old_flags & FLAG_VISIBLE) != 0u32
-    if new_vis != old_vis {
-        Backend.set_visible(h, new_vis)
-        stats.prop_mutations += 1u64
-    }
-
-    let new_sens = (new_flags & FLAG_SENSITIVE) != 0u32
-    let old_sens = (old_flags & FLAG_SENSITIVE) != 0u32
-    if new_sens != old_sens {
-        Backend.set_sensitive(h, new_sens)
-        stats.prop_mutations += 1u64
-    }
-
-    let new_hexp = (new_flags & FLAG_HEXPAND) != 0u32
-    let new_vexp = (new_flags & FLAG_VEXPAND) != 0u32
-    let old_hexp = (old_flags & FLAG_HEXPAND) != 0u32
-    let old_vexp = (old_flags & FLAG_VEXPAND) != 0u32
-    if new_hexp != old_hexp || new_vexp != old_vexp {
-        Backend.set_expand(h, new_hexp, new_vexp)
-        stats.prop_mutations += 1u64
-    }
-
-    let new_margins = decl.margins[d_idx]
-    if new_margins != r.nodes[c_idx].margins {
-        Backend.set_margins(h, new_margins.top, new_margins.bottom, new_margins.start, new_margins.end)
-        r.nodes[c_idx].margins = new_margins
-        stats.prop_mutations += 1u64
-    }
-
-    let new_lp = decl.layout_packed[d_idx]
+    let new_lp = extra_layout(decl, dn.extra_idx)
     let old_lp = r.nodes[c_idx].layout_packed
-    let new_ha = unpack_halign(new_lp)
-    let new_va = unpack_valign(new_lp)
-    let old_ha = unpack_halign(old_lp)
-    let old_va = unpack_valign(old_lp)
-    if new_ha != old_ha || new_va != old_va {
-        Backend.set_align(h, new_ha, new_va)
-        stats.prop_mutations += 1u64
+
+    if ((new_flags | old_flags) & FLAG_HAS_COMMON_MOD) != 0u32 {
+        let has_ex = dn.extra_idx != NO_NODE
+        let new_vis = (new_flags & FLAG_VISIBLE) != 0u32
+        let old_vis = (old_flags & FLAG_VISIBLE) != 0u32
+        if new_vis != old_vis {
+            Backend.set_visible(h, new_vis)
+            stats.prop_mutations += 1u64
+        }
+
+        let new_sens = (new_flags & FLAG_SENSITIVE) != 0u32
+        let old_sens = (old_flags & FLAG_SENSITIVE) != 0u32
+        if new_sens != old_sens {
+            Backend.set_sensitive(h, new_sens)
+            stats.prop_mutations += 1u64
+        }
+
+        let new_hexp = (new_flags & FLAG_HEXPAND) != 0u32
+        let new_vexp = (new_flags & FLAG_VEXPAND) != 0u32
+        let old_hexp = (old_flags & FLAG_HEXPAND) != 0u32
+        let old_vexp = (old_flags & FLAG_VEXPAND) != 0u32
+        if new_hexp != old_hexp || new_vexp != old_vexp {
+            Backend.set_expand(h, new_hexp, new_vexp)
+            stats.prop_mutations += 1u64
+        }
+
+        let new_margins = if has_ex { decl.extras[dn.extra_idx.to_u64()].margins } else { Margins {} }
+        if new_margins != r.nodes[c_idx].margins {
+            Backend.set_margins(h, new_margins.top, new_margins.bottom, new_margins.start, new_margins.end)
+            r.nodes[c_idx].margins = new_margins
+            stats.prop_mutations += 1u64
+        }
+
+        let new_ha = unpack_halign(new_lp)
+        let new_va = unpack_valign(new_lp)
+        let old_ha = unpack_halign(old_lp)
+        let old_va = unpack_valign(old_lp)
+        if new_ha != old_ha || new_va != old_va {
+            Backend.set_align(h, new_ha, new_va)
+            stats.prop_mutations += 1u64
+        }
+
+        let new_sr = if has_ex { decl.extras[dn.extra_idx.to_u64()].size_req } else { SizeReq {} }
+        if new_sr != r.nodes[c_idx].size_req {
+            Backend.set_size_request(h, new_sr.w, new_sr.h)
+            r.nodes[c_idx].size_req = new_sr
+            stats.prop_mutations += 1u64
+        }
+
+        let tip_span = if has_ex { decl.extras[dn.extra_idx.to_u64()].tooltip_span } else { StrSpan {} }
+        if !span_eq_str(decl.text_pool, tip_span, r.nodes[c_idx].tooltip) {
+            let s = span_to_str(decl.text_pool, tip_span)
+            Backend.set_tooltip(h, s)
+            r.nodes[c_idx].tooltip = move s
+            stats.prop_mutations += 1u64
+        }
+
+        let css_h = if has_ex { decl.extras[dn.extra_idx.to_u64()].css_head } else { NO_NODE }
+        r.sync_css(decl, c_idx, css_h, h, mut stats)
     }
 
-    let new_sr = decl.size_req[d_idx]
-    if new_sr != r.nodes[c_idx].size_req {
-        Backend.set_size_request(h, new_sr.w, new_sr.h)
-        r.nodes[c_idx].size_req = new_sr
-        stats.prop_mutations += 1u64
+    // 2. Hot-path specialization for `Label` (zero heap allocations & zero UTF-8 re-validation!)
+    let sp1 = dn.str1
+    if kind == .Label {
+        let nb = span_bytes(decl.text_pool, sp1)
+        if !bytes_eq(nb, r.nodes[c_idx].bytes1.view_of()) {
+            Backend.set_label_text(h, nb)
+            r.nodes[c_idx].bytes1.clear()
+            r.nodes[c_idx].bytes1.push_bytes(nb)
+            stats.prop_mutations += 1u64
+        }
+        let new_xa = dn.xalign
+        if new_xa >= 0.0f32 && new_xa != r.nodes[c_idx].xalign {
+            Backend.set_label_xalign(h, new_xa)
+            r.nodes[c_idx].xalign = new_xa
+            stats.prop_mutations += 1u64
+        }
+        if ((new_flags ^ old_flags) & (FLAG_WRAP | FLAG_SELECTABLE)) != 0u32 {
+            let new_wrap = (new_flags & FLAG_WRAP) != 0u32
+            let old_wrap = (old_flags & FLAG_WRAP) != 0u32
+            if new_wrap != old_wrap {
+                Backend.set_label_wrap(h, new_wrap)
+                stats.prop_mutations += 1u64
+            }
+            let new_sel = (new_flags & FLAG_SELECTABLE) != 0u32
+            let old_sel = (old_flags & FLAG_SELECTABLE) != 0u32
+            if new_sel != old_sel {
+                Backend.set_label_selectable(h, new_sel)
+                stats.prop_mutations += 1u64
+            }
+        }
+        r.nodes[c_idx].flags = new_flags
+        r.nodes[c_idx].layout_packed = new_lp
+        return
     }
 
-    let tip_span = decl.tooltip_span[d_idx]
-    if !span_eq_str(decl.text_pool, tip_span, r.nodes[c_idx].tooltip) {
-        let s = span_to_str(decl.text_pool, tip_span)
-        Backend.set_tooltip(h, s)
-        r.nodes[c_idx].tooltip = move s
-        stats.prop_mutations += 1u64
-    }
-
-    r.sync_css(decl, c_idx, d_idx, h, mut stats)
-
-    // 2. Kind-specific properties
-    let sp1 = decl.str1[d_idx]
-    let sp2 = decl.str2[d_idx]
-    let sp3 = decl.str3[d_idx]
-    let new_int1 = decl.int1[d_idx]
-    let new_f1 = decl.f64_1[d_idx]
+    // 3. Remaining kind-specific properties
+    let has_ex2 = dn.extra_idx != NO_NODE
+    let sp2 = if has_ex2 { decl.extras[dn.extra_idx.to_u64()].str2 } else { StrSpan {} }
+    let sp3 = if has_ex2 { decl.extras[dn.extra_idx.to_u64()].str3 } else { StrSpan {} }
+    let new_int1 = dn.int1
+    let new_f1 = if has_ex2 { decl.extras[dn.extra_idx.to_u64()].f64_1 } else { 0.0 }
     let new_f1_bits = std.f64.to_bits(new_f1)
     let new_active = (new_flags & FLAG_ACTIVE) != 0u32
     let old_active = (old_flags & FLAG_ACTIVE) != 0u32
@@ -441,32 +523,6 @@ priv fn Reconciler.sync_props<Msg>(
                 stats.prop_mutations += 1u64
             }
         }
-        .Label => {
-            if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
-                let s = span_to_str(decl.text_pool, sp1)
-                Backend.set_label_text(h, s)
-                r.nodes[c_idx].str1 = move s
-                stats.prop_mutations += 1u64
-            }
-            let new_xa = decl.xalign[d_idx]
-            if new_xa >= 0.0f32 && new_xa != r.nodes[c_idx].xalign {
-                Backend.set_label_xalign(h, new_xa)
-                r.nodes[c_idx].xalign = new_xa
-                stats.prop_mutations += 1u64
-            }
-            let new_wrap = (new_flags & FLAG_WRAP) != 0u32
-            let old_wrap = (old_flags & FLAG_WRAP) != 0u32
-            if new_wrap != old_wrap {
-                Backend.set_label_wrap(h, new_wrap)
-                stats.prop_mutations += 1u64
-            }
-            let new_sel = (new_flags & FLAG_SELECTABLE) != 0u32
-            let old_sel = (old_flags & FLAG_SELECTABLE) != 0u32
-            if new_sel != old_sel {
-                Backend.set_label_selectable(h, new_sel)
-                stats.prop_mutations += 1u64
-            }
-        }
         .Button => {
             if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
                 let s = span_to_str(decl.text_pool, sp1)
@@ -490,7 +546,7 @@ priv fn Reconciler.sync_props<Msg>(
                 r.nodes[c_idx].str1 = move s
                 stats.prop_mutations += 1u64
             }
-            r.sync_menu_items(decl, c_idx, d_idx, is_new, mut stats)
+            r.sync_menu_items(decl, c_idx, dn, is_new, mut stats)
         }
         .ToggleButton | .CheckButton => {
             if !span_eq_str(decl.text_pool, sp1, r.nodes[c_idx].str1) {
@@ -635,7 +691,7 @@ priv fn Reconciler.sync_props<Msg>(
                 r.nodes[c_idx].str3 = move s
                 stats.prop_mutations += 1u64
             }
-            let new_sel = decl.revs[d_idx]
+            let new_sel = extra_rev(decl, dn.extra_idx)
             if is_new || items_changed || new_sel != r.nodes[c_idx].rev {
                 Backend.set_combo_row_selected(h, new_sel.to_u32())
                 r.nodes[c_idx].rev = new_sel
@@ -725,8 +781,8 @@ priv fn Reconciler.sync_props<Msg>(
             }
         }
         .VList => {
-            let payload_idx = decl.int1[d_idx]
-            let new_rev = decl.revs[d_idx]
+            let payload_idx = dn.int1
+            let new_rev = extra_rev(decl, dn.extra_idx)
             if payload_idx != -2i32 && (is_new || new_rev != r.nodes[c_idx].rev) {
                 if payload_idx >= 0i32 && payload_idx.to_u64() < decl.vlist_payloads.len() {
                     Backend.set_vlist_rows(h, decl.vlist_payloads[payload_idx.to_u64()])
@@ -736,8 +792,8 @@ priv fn Reconciler.sync_props<Msg>(
             }
         }
         .Canvas => {
-            let w = decl.f64_2[d_idx].to_i32()
-            let ch = decl.f64_3[d_idx].to_i32()
+            let w = if has_ex2 { decl.extras[dn.extra_idx.to_u64()].f64_2.to_i32() } else { 0i32 }
+            let ch = if has_ex2 { decl.extras[dn.extra_idx.to_u64()].f64_3.to_i32() } else { 0i32 }
             let wh_bits = ((w.to_u64() & 4294967295u64) << 32u64) | (ch.to_u64() & 4294967295u64)
             if is_new {
                 r.nodes[c_idx].f64_1_bits = wh_bits
@@ -746,8 +802,8 @@ priv fn Reconciler.sync_props<Msg>(
                 r.nodes[c_idx].f64_1_bits = wh_bits
                 stats.prop_mutations += 1u64
             }
-            let range_idx = decl.int1[d_idx]
-            let new_rev = decl.revs[d_idx]
+            let range_idx = dn.int1
+            let new_rev = extra_rev(decl, dn.extra_idx)
             if is_new || new_rev != r.nodes[c_idx].rev {
                 if range_idx >= 0i32 && range_idx.to_u64() < decl.canvas_ranges.len() {
                     let (start, count) = decl.canvas_ranges[range_idx.to_u64()]
@@ -816,6 +872,7 @@ priv fn sync_child_list(
 
 /// Recursively reconcile declared node `d_idx`, appending its resulting real widget handle(s)
 /// to `r.handle_scratch` (1 handle for real widgets; 0..N handles for transparent `Memo` groups).
+@overflow(wrap)
 priv fn Reconciler.reconcile_node<Msg>(
     mut r: Reconciler,
     mut decl: Decl<Msg>,
@@ -825,85 +882,114 @@ priv fn Reconciler.reconcile_node<Msg>(
     mut stats: ReconcileStats,
 ) needs { Backend } fails { gobject.GError } {
     let d_idx = d_idx_u32.to_u64()
-    let kind = decl.kinds[d_idx]
-    let kh = decl.key_hashes[d_idx]
+    let dn = decl.nodes[d_idx]
+    let kind = dn.kind
+    let kh = dn.key_hash
 
-    // Fast path: O(1) memo hit!
-    if kind == .Memo && (decl.flags[d_idx] & FLAG_MEMO_HIT) != 0u32 {
-        if r.key_to_idx.lookup(kh) is .Some(c_idx) {
-            if r.nodes[c_idx].kind == .Memo && r.nodes[c_idx].rev == decl.revs[d_idx] {
-                r.mark_subtree_alive(kh, gen)
-                let mlen = r.nodes[c_idx].memo_handles.len()
-                let i: u64 = 0u64
-                while i < mlen {
-                    r.handle_scratch.push(r.nodes[c_idx].memo_handles[i])
-                    i += 1u64
-                }
-                return
+    // Fast path: O(1) positional memo hit (zero Map lookups & flat descendant marking!)
+    if kind == .Memo && (dn.flags & FLAG_MEMO_HIT) != 0u32 {
+        let hit_idx = r.lookup_fast(d_idx, kh)
+        if hit_idx != NO_C_IDX && r.nodes[hit_idx].kind == .Memo && r.nodes[hit_idx].rev == extra_rev(decl, dn.extra_idx) {
+            r.record_order(d_idx, hit_idx)
+            if r.nodes[hit_idx].seen_gen != gen {
+                r.nodes[hit_idx].seen_gen = gen
+                r.visited_in_gen += 1u64
             }
+            let dlen = r.nodes[hit_idx].memo_descendants.len()
+            let di: u64 = 0u64
+            while di < dlen {
+                let dc = r.nodes[hit_idx].memo_descendants[di]
+                if r.nodes[dc].seen_gen != gen {
+                    r.nodes[dc].seen_gen = gen
+                    r.visited_in_gen += 1u64
+                }
+                if r.memo_depth > 0u32 {
+                    r.desc_scratch.push(dc)
+                }
+                di += 1u64
+            }
+            if r.memo_depth > 0u32 {
+                r.desc_scratch.push(hit_idx)
+            }
+            let mlen = r.nodes[hit_idx].memo_handles.len()
+            let i: u64 = 0u64
+            while i < mlen {
+                r.handle_scratch.push(r.nodes[hit_idx].memo_handles[i])
+                i += 1u64
+            }
+            return
         }
     }
 
-    // Lookup or create committed node
-    let existing = r.key_to_idx.lookup(kh)
+    // Positional O(1) lookup with Map fallback
+    let found_idx = r.lookup_fast(d_idx, kh)
     let c_idx: u64 = 0u64
     let is_new = false
 
-    match existing {
-        .Some(idx) => {
-            if r.nodes[idx].kind == kind {
-                c_idx = idx
-            } else {
-                // Structural kind swap under same key: destroy old widget immediately
-                let old_k = r.nodes[idx].kind
-                let old_h = r.nodes[idx].handles
-                let old_slot = r.nodes[idx].slot
-                if old_k == .Memo {
-                    let _ = decl.memo_prev.remove(kh)
-                } else if old_k == .Shortcut {
-                    Backend.unregister_shortcut(r.app_handle, r.nodes[idx].str1, old_slot)
-                }
-                let new_slot = decl.node_slot[d_idx]
-                if old_slot != 0u32 && old_slot != new_slot {
-                    free_slot(mut decl, kh, old_slot)
-                }
-                if !old_k.is_virtual() {
-                    Backend.destroy_widget(old_k, old_h)
-                    stats.widgets_removed += 1u64
-                }
-                let _ = r.key_to_idx.remove(kh)
-                r.nodes[idx].alive = false
-                r.free_indices.push(idx)
-                is_new = true
+    if found_idx != NO_C_IDX {
+        if r.nodes[found_idx].kind == kind {
+            c_idx = found_idx
+        } else {
+            // Structural kind swap under same key: destroy old widget immediately
+            let old_k = r.nodes[found_idx].kind
+            let old_h = r.nodes[found_idx].handles
+            let old_slot = r.nodes[found_idx].slot
+            if old_k == .Memo {
+                let _ = decl.memo_prev.remove(kh)
+            } else if old_k == .VList {
+                let _ = decl.vlist_prev_rev.remove(kh)
+                let _ = r.vlist_by_key.remove(r.nodes[found_idx].str1)
+            } else if old_k == .Canvas {
+                let _ = decl.canvas_prev_rev.remove(kh)
+            } else if old_k == .Shortcut {
+                Backend.unregister_shortcut(r.app_handle, r.nodes[found_idx].str1, old_slot)
             }
-        }
-        .None => {
+            let new_slot = extra_slot(decl, dn.extra_idx)
+            if old_slot != 0u32 && old_slot != new_slot {
+                free_slot(mut decl, kh, old_slot)
+            }
+            if !old_k.is_virtual() {
+                Backend.destroy_widget(old_k, old_h)
+                stats.widgets_removed += 1u64
+            }
+            let _ = r.key_to_idx.remove(kh)
+            r.nodes[found_idx].alive = false
+            r.nodes[found_idx].bytes1.clear()
+            r.live_count -= 1u64
+            r.free_indices.push(found_idx)
             is_new = true
         }
+    } else {
+        is_new = true
     }
 
     if is_new {
         c_idx = r.alloc_node_idx()
-        let slot: u32 = decl.node_slot[d_idx]
+        r.live_count += 1u64
+        let slot: u32 = extra_slot(decl, dn.extra_idx)
+        let lp_init = extra_layout(decl, dn.extra_idx)
         let handles = if kind.is_virtual() {
             WidgetHandles {}
         } else {
-            let key_s = span_to_str(decl.text_pool, decl.key_spans[d_idx])
-            let orient = unpack_orientation(decl.layout_packed[d_idx])
+            let key_s = span_to_str(decl.text_pool, dn.key_span)
+            let orient = unpack_orientation(lp_init)
+            let f2 = if dn.extra_idx != NO_NODE { decl.extras[dn.extra_idx.to_u64()].f64_2 } else { 0.0 }
+            let f3 = if dn.extra_idx != NO_NODE { decl.extras[dn.extra_idx.to_u64()].f64_3 } else { 0.0 }
+            let f4 = if dn.extra_idx != NO_NODE { decl.extras[dn.extra_idx.to_u64()].f64_4 } else { 0.0 }
             let created = Backend.create_widget(
                 kind,
                 key_s,
                 slot,
                 orient,
-                decl.int1[d_idx],
-                decl.f64_2[d_idx],
-                decl.f64_3[d_idx],
-                decl.f64_4[d_idx],
+                dn.int1,
+                f2,
+                f3,
+                f4,
             )?
             stats.widgets_created += 1u64
             // Register adaptive breakpoint for SplitView if requested
-            if kind == .SplitView && decl.int1[d_idx] > 0i32 && win_handle != 0u64 {
-                let bp = decl.int1[d_idx]
+            if kind == .SplitView && dn.int1 > 0i32 && win_handle != 0u64 {
+                let bp = dn.int1
                 Backend.window_add_bool_breakpoint(win_handle, "max-width: ${bp}sp", created.main, "collapsed", true)
             }
             if kind == .VList {
@@ -923,36 +1009,60 @@ priv fn Reconciler.reconcile_node<Msg>(
         r.nodes[c_idx].handles = handles
         r.nodes[c_idx].slot = slot
         r.nodes[c_idx].flags = init_flags
-        r.nodes[c_idx].int1 = if kind == .VBox || kind == .HBox { decl.int1[d_idx] } else { 0i32 }
-        r.nodes[c_idx].layout_packed = pack_layout(unpack_orientation(decl.layout_packed[d_idx]), .Fill, .Fill, .None)
+        r.nodes[c_idx].int1 = if kind == .VBox || kind == .HBox { dn.int1 } else { 0i32 }
+        r.nodes[c_idx].layout_packed = pack_layout(unpack_orientation(lp_init), .Fill, .Fill, .None)
         r.key_to_idx.insert(kh, c_idx)
     }
 
-    r.nodes[c_idx].seen_gen = gen
+    r.record_order(d_idx, c_idx)
+    if r.nodes[c_idx].seen_gen != gen {
+        r.nodes[c_idx].seen_gen = gen
+        r.visited_in_gen += 1u64
+    }
 
     // Sync properties
-    r.sync_props(decl, c_idx, d_idx, is_new, mut stats)
-    if kind == .VList && decl.int1[d_idx] != -2i32 {
-        decl.vlist_prev_rev.insert(kh, decl.revs[d_idx])
+    r.sync_props(decl, c_idx, dn, is_new, mut stats)
+    if kind == .Label {
+        if r.memo_depth > 0u32 {
+            r.desc_scratch.push(c_idx)
+        }
+        r.handle_scratch.push(r.nodes[c_idx].handles.main)
+        return
+    }
+    if kind == .VList && dn.int1 != -2i32 {
+        decl.vlist_prev_rev.insert(kh, extra_rev(decl, dn.extra_idx))
     } else if kind == .Canvas {
-        decl.canvas_prev_rev.insert(kh, decl.revs[d_idx])
+        decl.canvas_prev_rev.insert(kh, extra_rev(decl, dn.extra_idx))
     }
 
     // Reconcile children if container or Memo
     if kind == .Memo {
-        r.nodes[c_idx].logical_children.clear()
         r.nodes[c_idx].memo_handles.clear()
+        r.nodes[c_idx].memo_descendants.clear()
         let base = r.handle_scratch.len()
-        let child = decl.first_child[d_idx]
+        let desc_base = r.desc_scratch.len()
+        r.memo_depth += 1u32
+        let child = dn.first_child
         while child != NO_NODE {
-            let child_kh = decl.key_hashes[child.to_u64()]
-            r.nodes[c_idx].logical_children.push(child_kh)
+            let cu = child.to_u64()
             r.reconcile_node(mut decl, child, win_handle, gen, mut stats)?
-            child = decl.next_sibling[child.to_u64()]
+            child = decl.nodes[cu].next_sibling
         }
-        let rev = decl.revs[d_idx]
+        r.memo_depth -= 1u32
+        let rev = extra_rev(decl, dn.extra_idx)
         r.nodes[c_idx].rev = rev
         decl.memo_prev.insert(kh, rev)
+        let di = desc_base
+        let dend = r.desc_scratch.len()
+        while di < dend {
+            r.nodes[c_idx].memo_descendants.push(r.desc_scratch[di])
+            di += 1u64
+        }
+        if r.memo_depth == 0u32 {
+            r.desc_scratch.clear()
+        } else {
+            r.desc_scratch.push(c_idx)
+        }
         let i = base
         let end = r.handle_scratch.len()
         while i < end {
@@ -964,105 +1074,100 @@ priv fn Reconciler.reconcile_node<Msg>(
     }
 
     if kind.is_container() {
-        r.nodes[c_idx].logical_children.clear()
         let handles = r.nodes[c_idx].handles
 
         if kind == .ToolbarView {
             let start_base = r.handle_scratch.len()
-            let ch = decl.first_child[d_idx]
+            let ch = dn.first_child
             while ch != NO_NODE {
                 let cu = ch.to_u64()
-                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
-                if decl.child_slots[cu] == .HeaderStart {
+                if decl.nodes[cu].child_slot == .HeaderStart {
                     r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
                 }
-                ch = decl.next_sibling[cu]
+                ch = decl.nodes[cu].next_sibling
             }
             let _ = sync_child_list(.ToolbarView, handles, .HeaderStart, mut r.nodes[c_idx].attached_aux_a, r.handle_scratch.view_of()[start_base..r.handle_scratch.len()])
             r.handle_scratch.truncate(start_base)
 
             let end_base = r.handle_scratch.len()
-            ch = decl.first_child[d_idx]
+            ch = dn.first_child
             while ch != NO_NODE {
                 let cu = ch.to_u64()
-                if decl.child_slots[cu] == .HeaderEnd {
+                if decl.nodes[cu].child_slot == .HeaderEnd {
                     r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
                 }
-                ch = decl.next_sibling[cu]
+                ch = decl.nodes[cu].next_sibling
             }
             let _ = sync_child_list(.ToolbarView, handles, .HeaderEnd, mut r.nodes[c_idx].attached_aux_b, r.handle_scratch.view_of()[end_base..r.handle_scratch.len()])
             r.handle_scratch.truncate(end_base)
 
             let main_base = r.handle_scratch.len()
-            ch = decl.first_child[d_idx]
+            ch = dn.first_child
             while ch != NO_NODE {
                 let cu = ch.to_u64()
-                let cs = decl.child_slots[cu]
+                let cs = decl.nodes[cu].child_slot
                 if cs != .HeaderStart && cs != .HeaderEnd {
                     r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
                 }
-                ch = decl.next_sibling[cu]
+                ch = decl.nodes[cu].next_sibling
             }
             let _ = sync_child_list(.ToolbarView, handles, .Main, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[main_base..r.handle_scratch.len()])
             r.handle_scratch.truncate(main_base)
         } else if kind == .SplitView {
             let side_base = r.handle_scratch.len()
-            let ch = decl.first_child[d_idx]
+            let ch = dn.first_child
             while ch != NO_NODE {
                 let cu = ch.to_u64()
-                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
-                if decl.child_slots[cu] == .Sidebar {
+                if decl.nodes[cu].child_slot == .Sidebar {
                     r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
                 }
-                ch = decl.next_sibling[cu]
+                ch = decl.nodes[cu].next_sibling
             }
             let _ = sync_child_list(.SplitView, handles, .Sidebar, mut r.nodes[c_idx].attached_aux_a, r.handle_scratch.view_of()[side_base..r.handle_scratch.len()])
             r.handle_scratch.truncate(side_base)
 
             let cont_base = r.handle_scratch.len()
-            ch = decl.first_child[d_idx]
+            ch = dn.first_child
             while ch != NO_NODE {
                 let cu = ch.to_u64()
-                if decl.child_slots[cu] != .Sidebar {
+                if decl.nodes[cu].child_slot != .Sidebar {
                     r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
                 }
-                ch = decl.next_sibling[cu]
+                ch = decl.nodes[cu].next_sibling
             }
             let _ = sync_child_list(.SplitView, handles, .Content, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[cont_base..r.handle_scratch.len()])
             r.handle_scratch.truncate(cont_base)
         } else if kind == .BottomSheet {
             let sheet_base = r.handle_scratch.len()
-            let ch = decl.first_child[d_idx]
+            let ch = dn.first_child
             while ch != NO_NODE {
                 let cu = ch.to_u64()
-                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
-                if decl.child_slots[cu] == .Sheet {
+                if decl.nodes[cu].child_slot == .Sheet {
                     r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
                 }
-                ch = decl.next_sibling[cu]
+                ch = decl.nodes[cu].next_sibling
             }
             let _ = sync_child_list(.BottomSheet, handles, .Sheet, mut r.nodes[c_idx].attached_aux_a, r.handle_scratch.view_of()[sheet_base..r.handle_scratch.len()])
             r.handle_scratch.truncate(sheet_base)
 
             let cont_base = r.handle_scratch.len()
-            ch = decl.first_child[d_idx]
+            ch = dn.first_child
             while ch != NO_NODE {
                 let cu = ch.to_u64()
-                if decl.child_slots[cu] != .Sheet {
+                if decl.nodes[cu].child_slot != .Sheet {
                     r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
                 }
-                ch = decl.next_sibling[cu]
+                ch = decl.nodes[cu].next_sibling
             }
             let _ = sync_child_list(.BottomSheet, handles, .Content, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[cont_base..r.handle_scratch.len()])
             r.handle_scratch.truncate(cont_base)
         } else if kind == .ViewStack {
             let base = r.handle_scratch.len()
-            let ch = decl.first_child[d_idx]
+            let ch = dn.first_child
             while ch != NO_NODE {
                 let cu = ch.to_u64()
-                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
                 r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
-                ch = decl.next_sibling[cu]
+                ch = decl.nodes[cu].next_sibling
             }
             let end = r.handle_scratch.len()
             let pages_changed = false
@@ -1088,7 +1193,7 @@ priv fn Reconciler.reconcile_node<Msg>(
                     // Rebuild AdwViewStack cleanly on page removal/reorder
                     Backend.destroy_widget(.ViewStack, handles)
                     stats.widgets_removed += 1u64
-                    let key_s = span_to_str(decl.text_pool, decl.key_spans[d_idx])
+                    let key_s = span_to_str(decl.text_pool, dn.key_span)
                     let rebuilt = Backend.create_widget(
                         .ViewStack, key_s, r.nodes[c_idx].slot, .Vertical, 0i32, 0.0, 0.0, 0.0,
                     )?
@@ -1116,7 +1221,7 @@ priv fn Reconciler.reconcile_node<Msg>(
             }
             r.handle_scratch.truncate(base)
             // Sync visible page AFTER pages have been attached
-            let vis_sp = decl.str1[d_idx]
+            let vis_sp = dn.str1
             if is_new || pages_changed || !span_eq_str(decl.text_pool, vis_sp, r.nodes[c_idx].str1) {
                 r.nodes[c_idx].str1 = span_to_str(decl.text_pool, vis_sp)
                 if !r.nodes[c_idx].str1.is_empty() {
@@ -1126,12 +1231,11 @@ priv fn Reconciler.reconcile_node<Msg>(
             }
         } else {
             let base = r.handle_scratch.len()
-            let ch = decl.first_child[d_idx]
+            let ch = dn.first_child
             while ch != NO_NODE {
                 let cu = ch.to_u64()
-                r.nodes[c_idx].logical_children.push(decl.key_hashes[cu])
                 r.reconcile_node(mut decl, ch, win_handle, gen, mut stats)?
-                ch = decl.next_sibling[cu]
+                ch = decl.nodes[cu].next_sibling
             }
             let end = r.handle_scratch.len()
             let needs_rebuild = sync_child_list(kind, handles, .Main, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[base..end])
@@ -1141,7 +1245,7 @@ priv fn Reconciler.reconcile_node<Msg>(
             if needs_rebuild && kind == .PrefsPage {
                 Backend.destroy_widget(.PrefsPage, handles)
                 stats.widgets_removed += 1u64
-                let key_s = span_to_str(decl.text_pool, decl.key_spans[d_idx])
+                let key_s = span_to_str(decl.text_pool, dn.key_span)
                 let rebuilt = Backend.create_widget(.PrefsPage, key_s, 0u32, .Vertical, 0i32, 0.0, 0.0, 0.0)?
                 stats.widgets_created += 1u64
                 r.nodes[c_idx].handles = rebuilt
@@ -1158,6 +1262,9 @@ priv fn Reconciler.reconcile_node<Msg>(
         }
     }
 
+    if r.memo_depth > 0u32 {
+        r.desc_scratch.push(c_idx)
+    }
     if r.nodes[c_idx].handles.main != 0u64 {
         r.handle_scratch.push(r.nodes[c_idx].handles.main)
     }
@@ -1165,6 +1272,7 @@ priv fn Reconciler.reconcile_node<Msg>(
 
 /// Commit the populated `decl` against `Backend`, wrapping all widget mutations
 /// in `begin_batch()` / `end_batch()` to guarantee zero signal echo loops.
+@overflow(wrap)
 pub fn Reconciler.commit<Msg>(
     mut r: Reconciler,
     mut decl: Decl<Msg>,
@@ -1175,6 +1283,9 @@ pub fn Reconciler.commit<Msg>(
     r.app_handle = app_handle
     r.gen += 1u64
     let gen = r.gen
+    r.visited_in_gen = 0u64
+    r.memo_depth = 0u32
+    r.desc_scratch.clear()
     let stats = ReconcileStats {
         nodes_declared: decl.node_count(),
         nodes_memo_skipped: decl.memo_skipped,
@@ -1188,7 +1299,7 @@ pub fn Reconciler.commit<Msg>(
         let i: u64 = 0u64
         let n = decl.node_count()
         while i < n {
-            if decl.parents[i] == NO_NODE {
+            if decl.nodes[i].parent == NO_NODE {
                 r.reconcile_node(mut decl, i.to_u32(), win_handle, gen, mut stats)?
             }
             i += 1u64
@@ -1202,72 +1313,77 @@ pub fn Reconciler.commit<Msg>(
         r.root_handle = new_root
     }
 
-    // Sweep dead nodes not visited in this generation.
-    // First clear dead containers so child refs are detached cleanly before unreffing.
-    let i: u64 = 0u64
-    while i < r.nodes.len() {
-        if r.nodes[i].alive && r.nodes[i].seen_gen != gen {
-            let k = r.nodes[i].kind
-            if !k.is_virtual() && k.is_container() {
-                let h = r.nodes[i].handles
-                if k == .PrefsGroup || k == .ExpanderRow {
-                    let ci: u64 = 0u64
-                    while ci < r.nodes[i].attached_main.len() {
-                        Backend.container_detach(k, h, .Main, r.nodes[i].attached_main[ci])
-                        ci += 1u64
+    // Fast path: skip both dead-node sweep loops in O(1) when every live node was visited!
+    if r.visited_in_gen < r.live_count {
+        // Sweep dead nodes not visited in this generation.
+        // First clear dead containers so child refs are detached cleanly before unreffing.
+        let i: u64 = 0u64
+        while i < r.nodes.len() {
+            if r.nodes[i].alive && r.nodes[i].seen_gen != gen {
+                let k = r.nodes[i].kind
+                if !k.is_virtual() && k.is_container() {
+                    let h = r.nodes[i].handles
+                    if k == .PrefsGroup || k == .ExpanderRow {
+                        let ci: u64 = 0u64
+                        while ci < r.nodes[i].attached_main.len() {
+                            Backend.container_detach(k, h, .Main, r.nodes[i].attached_main[ci])
+                            ci += 1u64
+                        }
+                    } else if k == .ToolbarView {
+                        Backend.container_clear(.ToolbarView, h, .HeaderStart)
+                        Backend.container_clear(.ToolbarView, h, .HeaderEnd)
+                        Backend.container_clear(.ToolbarView, h, .Main)
+                    } else if k == .SplitView {
+                        Backend.container_clear(.SplitView, h, .Sidebar)
+                        Backend.container_clear(.SplitView, h, .Content)
+                    } else if k == .BottomSheet {
+                        Backend.container_clear(.BottomSheet, h, .Content)
+                        Backend.container_clear(.BottomSheet, h, .Sheet)
+                    } else if k != .PrefsPage && k != .ViewStack {
+                        Backend.container_clear(k, h, .Main)
                     }
-                } else if k == .ToolbarView {
-                    Backend.container_clear(.ToolbarView, h, .HeaderStart)
-                    Backend.container_clear(.ToolbarView, h, .HeaderEnd)
-                    Backend.container_clear(.ToolbarView, h, .Main)
-                } else if k == .SplitView {
-                    Backend.container_clear(.SplitView, h, .Sidebar)
-                    Backend.container_clear(.SplitView, h, .Content)
-                } else if k == .BottomSheet {
-                    Backend.container_clear(.BottomSheet, h, .Content)
-                    Backend.container_clear(.BottomSheet, h, .Sheet)
-                } else if k != .PrefsPage && k != .ViewStack {
-                    Backend.container_clear(k, h, .Main)
                 }
             }
+            i += 1u64
         }
-        i += 1u64
-    }
 
-    let j: u64 = 0u64
-    while j < r.nodes.len() {
-        if r.nodes[j].alive && r.nodes[j].seen_gen != gen {
-            let kh = r.nodes[j].key_hash
-            let k = r.nodes[j].kind
-            let h = r.nodes[j].handles
-            let slot = r.nodes[j].slot
-            let _ = r.key_to_idx.remove(kh)
-            if k == .Memo {
-                let _ = decl.memo_prev.remove(kh)
-            } else if k == .VList {
-                let _ = decl.vlist_prev_rev.remove(kh)
-                let _ = r.vlist_by_key.remove(r.nodes[j].str1)
-            } else if k == .Canvas {
-                let _ = decl.canvas_prev_rev.remove(kh)
-            } else if k == .Shortcut {
-                Backend.unregister_shortcut(r.app_handle, r.nodes[j].str1, slot)
+        let j: u64 = 0u64
+        while j < r.nodes.len() {
+            if r.nodes[j].alive && r.nodes[j].seen_gen != gen {
+                let kh = r.nodes[j].key_hash
+                let k = r.nodes[j].kind
+                let h = r.nodes[j].handles
+                let slot = r.nodes[j].slot
+                let _ = r.key_to_idx.remove(kh)
+                if k == .Memo {
+                    let _ = decl.memo_prev.remove(kh)
+                } else if k == .VList {
+                    let _ = decl.vlist_prev_rev.remove(kh)
+                    let _ = r.vlist_by_key.remove(r.nodes[j].str1)
+                } else if k == .Canvas {
+                    let _ = decl.canvas_prev_rev.remove(kh)
+                } else if k == .Shortcut {
+                    Backend.unregister_shortcut(r.app_handle, r.nodes[j].str1, slot)
+                }
+                free_slot(mut decl, kh, slot)
+                if !k.is_virtual() {
+                    Backend.destroy_widget(k, h)
+                    stats.widgets_removed += 1u64
+                }
+                r.nodes[j].alive = false
+                r.live_count -= 1u64
+                r.nodes[j].bytes1.clear()
+                r.nodes[j].attached_main.clear()
+                r.nodes[j].attached_aux_a.clear()
+                r.nodes[j].attached_aux_b.clear()
+                r.nodes[j].memo_descendants.clear()
+                r.nodes[j].memo_handles.clear()
+                r.nodes[j].css_classes.clear()
+                r.nodes[j].menu_items.clear()
+                r.free_indices.push(j)
             }
-            free_slot(mut decl, kh, slot)
-            if !k.is_virtual() {
-                Backend.destroy_widget(k, h)
-                stats.widgets_removed += 1u64
-            }
-            r.nodes[j].alive = false
-            r.nodes[j].attached_main.clear()
-            r.nodes[j].attached_aux_a.clear()
-            r.nodes[j].attached_aux_b.clear()
-            r.nodes[j].logical_children.clear()
-            r.nodes[j].memo_handles.clear()
-            r.nodes[j].css_classes.clear()
-            r.nodes[j].menu_items.clear()
-            r.free_indices.push(j)
+            j += 1u64
         }
-        j += 1u64
     }
 
     // Free transient out-of-band VList payloads immediately after GTK upload.
@@ -1375,5 +1491,8 @@ pub fn Reconciler.close(mut r: Reconciler, toast_overlay: u64) needs { Backend }
     r.nodes.clear()
     r.free_indices.clear()
     r.key_to_idx.clear()
+    r.prev_order.clear()
+    r.desc_scratch.clear()
+    r.live_count = 0u64
     r.vlist_by_key.clear()
 }

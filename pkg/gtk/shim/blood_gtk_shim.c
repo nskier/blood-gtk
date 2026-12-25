@@ -25,33 +25,55 @@ extern void blood_gobj_push_event_cstr(
     const char *cstr
 );
 
-// ---- Stack-allocated NUL-terminated string helper (zero heap alloc for <= 511 bytes) ----
+// ---- Compact stack-allocated NUL-terminated string helper (zero heap alloc <= 511 bytes) ----
+__attribute__((noinline))
+static const char *blood_cstr_make_slow(
+    const uint8_t *ptr, size_t len, char *stack_buf, size_t stack_cap, char **heap_out
+) {
+    char *dst = stack_buf;
+    size_t n = len;
+    if (len >= stack_cap) {
+        *heap_out = (char *)malloc(len + 1);
+        if (*heap_out != NULL) {
+            dst = *heap_out;
+        } else {
+            n = stack_cap - 1;
+        }
+    }
+    memcpy(dst, ptr, n);
+    char *p = (char *)memchr(dst, '\0', n);
+    while (p != NULL) {
+        *p = ' ';
+        size_t rem = (size_t)((dst + n) - (p + 1));
+        p = rem > 0 ? (char *)memchr(p + 1, '\0', rem) : NULL;
+    }
+    dst[n] = '\0';
+    return dst;
+}
+
+static inline const char *blood_cstr_make(
+    const uint8_t *ptr, size_t len, char *stack_buf, size_t stack_cap, char **heap_out
+) {
+    *heap_out = NULL;
+    if (ptr == NULL || len == 0) return "";
+    if (__builtin_expect(len < stack_cap, 1)) {
+        memcpy(stack_buf, ptr, len);
+        stack_buf[len] = '\0';
+        if (__builtin_expect(memchr(stack_buf, '\0', len) == NULL, 1)) {
+            return stack_buf;
+        }
+    }
+    return blood_cstr_make_slow(ptr, len, stack_buf, stack_cap, heap_out);
+}
+
 #define BLOOD_CSTR_ENTER(ptr, len, name)                                     \
     char name##_stack[512];                                                  \
     char *name##_heap = NULL;                                                \
-    const char *name = "";                                                   \
-    do {                                                                     \
-        if ((ptr) != NULL && (len) > 0) {                                    \
-            char *dst = name##_stack;                                        \
-            if ((len) >= sizeof(name##_stack)) {                             \
-                name##_heap = (char *)malloc((len) + 1);                     \
-                dst = name##_heap != NULL ? name##_heap : name##_stack;      \
-            }                                                                \
-            size_t n = (name##_heap == NULL && (len) >= sizeof(name##_stack)) \
-                ? (sizeof(name##_stack) - 1)                                 \
-                : (len);                                                     \
-            memcpy(dst, (ptr), n);                                           \
-            for (size_t name##_idx = 0; name##_idx < n; ++name##_idx) {      \
-                if (dst[name##_idx] == '\0') dst[name##_idx] = ' ';          \
-            }                                                                \
-            dst[n] = '\0';                                                   \
-            name = dst;                                                      \
-        }                                                                    \
-    } while (0)
+    const char *name = blood_cstr_make((ptr), (len), name##_stack, sizeof(name##_stack), &name##_heap)
 
 #define BLOOD_CSTR_EXIT(name) \
     do {                      \
-        free(name##_heap);    \
+        if (__builtin_expect(name##_heap != NULL, 0)) free(name##_heap); \
     } while (0)
 
 // ---- Forward declarations of stable GLib / GObject / GTK4 / GDK4 / GSK4 C ABI ----
@@ -847,23 +869,127 @@ uint64_t blood_gtk_builder_get_object(uint64_t builder, const uint8_t *ptr, size
     return (uint64_t)(uintptr_t)g_object_ref(obj);
 }
 
-// ---- High-Speed Virtualized GtkListView (flat C row arena + recycled widgets) ----
-// Each row in the flat arena is a NUL-terminated UTF-8 string "title\tmeta\tbadge"
-// indexed by `offsets[i]`. Only the ~20-30 visible GtkListItem widgets exist in GTK!
+// ---- High-Speed Zero-GObject Virtualized GtkListView (custom GListModel + flat C arena) ----
+// Implements GListModel directly (GType registered once) with O(1) g_list_model_items_changed.
+// Zero GtkStringObject GObjects are allocated for offscreen rows; only the ~15-30 visible
+// viewport rows obtain a lightweight 24-byte GObject token from get_item().
+typedef unsigned long BloodGType;
+typedef void (*BloodGClassInitFunc)(gpointer g_class, gpointer class_data);
+typedef void (*BloodGInstanceInitFunc)(gpointer instance, gpointer g_class);
+typedef void (*BloodGInterfaceInitFunc)(gpointer g_iface, gpointer iface_data);
+
 typedef struct {
-    gpointer string_list;
+    BloodGType g_type;
+    BloodGType g_instance_type;
+} BloodGTypeInterface;
+
+typedef struct {
+    BloodGTypeInterface g_iface;
+    BloodGType (*get_item_type)(gpointer list);
+    guint (*get_n_items)(gpointer list);
+    gpointer (*get_item)(gpointer list, guint position);
+} BloodGListModelInterface;
+
+_Static_assert(sizeof(BloodGListModelInterface) == 40, "GListModelInterface ABI size mismatch");
+
+typedef struct {
+    BloodGInterfaceInitFunc interface_init;
+    void *interface_finalize;
+    gpointer interface_data;
+} BloodGInterfaceInfo;
+
+_Static_assert(sizeof(BloodGInterfaceInfo) == 24, "GInterfaceInfo ABI size mismatch");
+
+typedef struct {
+    uint8_t parent_instance[24]; // sizeof(GObject) == 24 on LP64
+    uint32_t row_count;
+} BloodVListModel;
+
+extern BloodGType g_list_model_get_type(void);
+extern void g_list_model_items_changed(gpointer list, guint position, guint removed, guint added);
+extern BloodGType g_type_register_static_simple(
+    BloodGType parent_type,
+    const char *type_name,
+    guint class_size,
+    BloodGClassInitFunc class_init,
+    guint instance_size,
+    BloodGInstanceInitFunc instance_init,
+    int flags
+);
+extern void g_type_add_interface_static(
+    BloodGType instance_type,
+    BloodGType interface_type,
+    const BloodGInterfaceInfo *info
+);
+extern gpointer g_object_new(BloodGType object_type, const char *first_property_name, ...);
+
+static BloodGType blood_vlist_model_get_item_type(gpointer list) {
+    (void)list;
+    return (BloodGType)80UL; // G_TYPE_OBJECT
+}
+
+static guint blood_vlist_model_get_n_items(gpointer list) {
+    BloodVListModel *self = (BloodVListModel *)list;
+    return self ? (guint)self->row_count : 0u;
+}
+
+static gpointer blood_vlist_model_get_item(gpointer list, guint position) {
+    BloodVListModel *self = (BloodVListModel *)list;
+    if (!self || position >= self->row_count) return NULL;
+    return g_object_new((BloodGType)80UL, NULL);
+}
+
+static void blood_vlist_model_iface_init(gpointer g_iface, gpointer iface_data) {
+    (void)iface_data;
+    BloodGListModelInterface *iface = (BloodGListModelInterface *)g_iface;
+    iface->get_item_type = blood_vlist_model_get_item_type;
+    iface->get_n_items = blood_vlist_model_get_n_items;
+    iface->get_item = blood_vlist_model_get_item;
+}
+
+static BloodGType blood_vlist_model_get_type(void) {
+    static BloodGType s_type = 0UL;
+    if (__builtin_expect(s_type == 0UL, 0)) {
+        BloodGType t = g_type_register_static_simple(
+            (BloodGType)80UL, // G_TYPE_OBJECT
+            "BloodVListModel",
+            136u, // sizeof(GObjectClass)
+            NULL,
+            (guint)sizeof(BloodVListModel),
+            NULL,
+            0
+        );
+        BloodGInterfaceInfo info = {
+            .interface_init = blood_vlist_model_iface_init,
+            .interface_finalize = NULL,
+            .interface_data = NULL,
+        };
+        g_type_add_interface_static(t, g_list_model_get_type(), &info);
+        s_type = t;
+    }
+    return s_type;
+}
+
+typedef struct {
+    BloodVListModel *model;
     gpointer selection;
     uint32_t row_count;
+    uint32_t row_cap;
     uint32_t *offsets;
     uint32_t *lengths;
     char *arena;
     size_t arena_len;
+    size_t arena_cap;
+    gpointer *bound_items;
+    uint32_t bound_count;
+    uint32_t bound_cap;
     uint32_t slot;
 } BloodVListState;
 
 static void vlist_state_free(gpointer data) {
     BloodVListState *st = (BloodVListState *)data;
     if (!st) return;
+    free(st->bound_items);
     free(st->offsets);
     free(st->lengths);
     free(st->arena);
@@ -906,9 +1032,7 @@ static void on_vlist_setup(gpointer factory, gpointer item, gpointer user_data) 
     gtk_list_item_set_child(item, row);
 }
 
-static void on_vlist_bind(gpointer factory, gpointer item, gpointer user_data) {
-    (void)factory;
-    BloodVListState *st = (BloodVListState *)user_data;
+static void blood_vlist_update_item(BloodVListState *st, gpointer item) {
     gpointer row = gtk_list_item_get_child(item);
     if (!st || !row) return;
     guint pos = gtk_list_item_get_position(item);
@@ -916,13 +1040,12 @@ static void on_vlist_bind(gpointer factory, gpointer item, gpointer user_data) {
 
     const char *base = st->arena + st->offsets[pos];
     uint32_t total = st->lengths[pos];
-    // Split "badge\t title \t subtitle" without heap allocation
     char tmp[512];
     size_t n = total < sizeof(tmp) - 1 ? (size_t)total : sizeof(tmp) - 1;
     memcpy(tmp, base, n);
     tmp[n] = '\0';
 
-    char *p1 = strchr(tmp, '\t');
+    char *p1 = (char *)memchr(tmp, '\t', n);
     const char *s_badge = "";
     const char *s_title = tmp;
     const char *s_sub = "";
@@ -930,7 +1053,8 @@ static void on_vlist_bind(gpointer factory, gpointer item, gpointer user_data) {
         *p1 = '\0';
         s_badge = tmp;
         s_title = p1 + 1;
-        char *p2 = strchr((char *)s_title, '\t');
+        size_t rem = (size_t)((tmp + n) - (p1 + 1));
+        char *p2 = (char *)memchr(s_title, '\t', rem);
         if (p2 != NULL) {
             *p2 = '\0';
             s_sub = p2 + 1;
@@ -951,6 +1075,45 @@ static void on_vlist_bind(gpointer factory, gpointer item, gpointer user_data) {
     }
 }
 
+static void on_vlist_bind(gpointer factory, gpointer item, gpointer user_data) {
+    (void)factory;
+    BloodVListState *st = (BloodVListState *)user_data;
+    if (!st || !item) return;
+    bool found = false;
+    for (uint32_t i = 0; i < st->bound_count; ++i) {
+        if (st->bound_items[i] == item) {
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        if (st->bound_count >= st->bound_cap) {
+            uint32_t ncap = st->bound_cap ? st->bound_cap * 2u : 64u;
+            gpointer *grown = (gpointer *)realloc(st->bound_items, (size_t)ncap * sizeof(gpointer));
+            if (grown) {
+                st->bound_items = grown;
+                st->bound_cap = ncap;
+            }
+        }
+        if (st->bound_count < st->bound_cap) {
+            st->bound_items[st->bound_count++] = item;
+        }
+    }
+    blood_vlist_update_item(st, item);
+}
+
+static void on_vlist_unbind(gpointer factory, gpointer item, gpointer user_data) {
+    (void)factory;
+    BloodVListState *st = (BloodVListState *)user_data;
+    if (!st || !item) return;
+    for (uint32_t i = 0; i < st->bound_count; ++i) {
+        if (st->bound_items[i] == item) {
+            st->bound_items[i] = st->bound_items[--st->bound_count];
+            return;
+        }
+    }
+}
+
 static void on_vlist_activate(gpointer lv, guint pos, gpointer user_data) {
     (void)lv;
     if (blood_gobj_is_suppressed()) return;
@@ -959,16 +1122,18 @@ static void on_vlist_activate(gpointer lv, guint pos, gpointer user_data) {
 }
 
 uint64_t blood_gtk_vlist_new(uint32_t slot) {
-    gpointer sl = gtk_string_list_new(NULL);
-    gpointer sel = gtk_single_selection_new(sl);
+    BloodVListModel *model = (BloodVListModel *)g_object_new(blood_vlist_model_get_type(), NULL);
+    model->row_count = 0;
+    gpointer sel = gtk_single_selection_new((gpointer)model);
     gpointer fac = gtk_signal_list_item_factory_new();
     BloodVListState *st = (BloodVListState *)calloc(1, sizeof(BloodVListState));
-    st->string_list = sl;
+    st->model = model;
     st->selection = sel;
     st->slot = slot;
 
     g_signal_connect_data(fac, "setup", (GCallback)on_vlist_setup, st, NULL, 0);
     g_signal_connect_data(fac, "bind", (GCallback)on_vlist_bind, st, NULL, 0);
+    g_signal_connect_data(fac, "unbind", (GCallback)on_vlist_unbind, st, NULL, 0);
 
     gpointer lv = gtk_list_view_new(sel, fac);
     gtk_list_view_set_single_click_activate(lv, 1);
@@ -978,7 +1143,8 @@ uint64_t blood_gtk_vlist_new(uint32_t slot) {
 }
 
 // Replace all virtualized rows from a single newline-delimited UTF-8 buffer in Blood.
-// Each line is "BADGE\tTITLE\tSUBTITLE".
+// Uses glibc AVX2 memchr line indexing + tail-delta g_list_model_items_changed + in-place
+// visible-item rebind (zero widget teardown and zero O(N) GtkSingleSelection scans!).
 void blood_gtk_vlist_set_rows(uint64_t lv_u64, const uint8_t *bytes, size_t bytes_len) {
     if (!lv_u64) return;
     gpointer lv = (gpointer)(uintptr_t)lv_u64;
@@ -986,53 +1152,83 @@ void blood_gtk_vlist_set_rows(uint64_t lv_u64, const uint8_t *bytes, size_t byte
     if (!st) return;
 
     uint32_t old_count = st->row_count;
-    // Count lines
+    if (bytes == NULL || bytes_len == 0) {
+        st->row_count = 0;
+        st->arena_len = 0;
+        st->model->row_count = 0;
+        if (old_count > 0) {
+            g_list_model_items_changed(st->model, 0, old_count, 0);
+        }
+        return;
+    }
+
+    if (bytes_len + 1 > st->arena_cap) {
+        size_t new_cap = bytes_len + 1;
+        char *grown = (char *)realloc(st->arena, new_cap);
+        if (!grown) return;
+        st->arena = grown;
+        st->arena_cap = new_cap;
+    }
+    memcpy(st->arena, bytes, bytes_len);
+    st->arena[bytes_len] = '\0';
+    st->arena_len = bytes_len;
+
+    // Single-pass AVX2 memchr line indexing with capacity reuse
+    uint32_t est = (uint32_t)(bytes_len / 64 + 64);
+    if (est > st->row_cap) {
+        uint32_t *new_off = (uint32_t *)realloc(st->offsets, (size_t)est * sizeof(uint32_t));
+        uint32_t *new_len = (uint32_t *)realloc(st->lengths, (size_t)est * sizeof(uint32_t));
+        if (!new_off || !new_len) {
+            if (new_off) st->offsets = new_off;
+            if (new_len) st->lengths = new_len;
+            return;
+        }
+        st->offsets = new_off;
+        st->lengths = new_len;
+        st->row_cap = est;
+    }
+
     uint32_t count = 0;
-    if (bytes != NULL && bytes_len > 0) {
-        count = 1;
-        for (size_t i = 0; i < bytes_len; ++i) {
-            if (bytes[i] == '\n') count++;
-        }
-        if (bytes[bytes_len - 1] == '\n') count--;
-    }
-
-    free(st->offsets);
-    free(st->lengths);
-    free(st->arena);
-    st->offsets = NULL;
-    st->lengths = NULL;
-    st->arena = NULL;
-    st->arena_len = 0;
-    st->row_count = count;
-
-    if (count > 0) {
-        st->offsets = (uint32_t *)malloc((size_t)count * sizeof(uint32_t));
-        st->lengths = (uint32_t *)malloc((size_t)count * sizeof(uint32_t));
-        st->arena = (char *)malloc(bytes_len + 1);
-        memcpy(st->arena, bytes, bytes_len);
-        st->arena[bytes_len] = '\0';
-        st->arena_len = bytes_len;
-
-        uint32_t row = 0;
-        size_t start = 0;
-        for (size_t i = 0; i <= bytes_len && row < count; ++i) {
-            if (i == bytes_len || bytes[i] == '\n') {
-                st->offsets[row] = (uint32_t)start;
-                st->lengths[row] = (uint32_t)(i - start);
-                row++;
-                start = i + 1;
+    const char *base = st->arena;
+    const char *p = base;
+    const char *end = base + bytes_len;
+    while (p < end) {
+        const char *nl = (const char *)memchr(p, '\n', (size_t)(end - p));
+        size_t line_len = nl != NULL ? (size_t)(nl - p) : (size_t)(end - p);
+        if (__builtin_expect(count >= st->row_cap, 0)) {
+            uint32_t next_cap = st->row_cap ? st->row_cap * 2u : 1024u;
+            uint32_t *new_off = (uint32_t *)realloc(st->offsets, (size_t)next_cap * sizeof(uint32_t));
+            uint32_t *new_len = (uint32_t *)realloc(st->lengths, (size_t)next_cap * sizeof(uint32_t));
+            if (!new_off || !new_len) {
+                if (new_off) st->offsets = new_off;
+                if (new_len) st->lengths = new_len;
+                break;
             }
+            st->offsets = new_off;
+            st->lengths = new_len;
+            st->row_cap = next_cap;
         }
+        st->offsets[count] = (uint32_t)(p - base);
+        st->lengths[count] = (uint32_t)line_len;
+        count++;
+        p = nl != NULL ? (nl + 1) : end;
     }
 
-    // Splice GtkStringList to match `count` so GtkListView knows exact item count & recycles rows.
-    const char **ptrs = (const char **)malloc(((size_t)count + 1) * sizeof(const char *));
-    for (uint32_t i = 0; i < count; ++i) {
-        ptrs[i] = "";
+    st->row_count = count;
+    st->model->row_count = count;
+
+    // Update virtual list length via O(1) tail delta so GTK preserves bound GtkListItem widgets,
+    // then refresh every currently bound viewport item in-place with zero widget teardown!
+    if (old_count == 0) {
+        g_list_model_items_changed(st->model, 0, 0, count);
+    } else if (count > old_count) {
+        g_list_model_items_changed(st->model, old_count, 0, count - old_count);
+    } else if (old_count > count) {
+        g_list_model_items_changed(st->model, count, old_count - count, 0);
     }
-    ptrs[count] = NULL;
-    gtk_string_list_splice(st->string_list, 0, old_count, ptrs);
-    free(ptrs);
+    for (uint32_t i = 0; i < st->bound_count; ++i) {
+        blood_vlist_update_item(st, st->bound_items[i]);
+    }
 }
 
 // ---- Real GSK Widget Screenshot Capture ----

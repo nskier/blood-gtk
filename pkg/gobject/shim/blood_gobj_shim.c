@@ -219,6 +219,32 @@ void blood_gobj_signal_disconnect(uint64_t raw, uint64_t handler_id) {
     g_signal_handler_disconnect((gpointer)(uintptr_t)raw, (unsigned long)handler_id);
 }
 
+static void on_blood_gobj_void_signal(gpointer instance, gpointer user_data) {
+    (void)instance;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    blood_gobj_push_event(17u, slot, 0, 0, NULL, 0);
+}
+
+uint64_t blood_gobj_connect_void(uint64_t raw, const uint8_t *sig_ptr, size_t sig_len, uint32_t slot) {
+    if (raw == 0 || sig_ptr == NULL || sig_len == 0 || sig_len >= 128) return 0;
+    char sig[128];
+    memcpy(sig, sig_ptr, sig_len);
+    sig[sig_len] = '\0';
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)raw,
+        sig,
+        (GCallback)on_blood_gobj_void_signal,
+        (gpointer)(uintptr_t)slot,
+        NULL,
+        0
+    );
+}
+
+void blood_gobj_free(uint64_t ptr) {
+    if (ptr != 0) g_free((gpointer)(uintptr_t)ptr);
+}
+
 // ---- Main context iteration & cross-thread timers/wakeups ----
 int32_t blood_gobj_main_iteration(int32_t may_block) {
     return g_main_context_iteration(NULL, may_block ? 1 : 0) ? 1 : 0;

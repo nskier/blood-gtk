@@ -23,32 +23,54 @@ extern void blood_gobj_push_event_cstr(
     const char *cstr
 );
 
+__attribute__((noinline))
+static const char *blood_cstr_make_slow(
+    const uint8_t *ptr, size_t len, char *stack_buf, size_t stack_cap, char **heap_out
+) {
+    char *dst = stack_buf;
+    size_t n = len;
+    if (len >= stack_cap) {
+        *heap_out = (char *)malloc(len + 1);
+        if (*heap_out != NULL) {
+            dst = *heap_out;
+        } else {
+            n = stack_cap - 1;
+        }
+    }
+    memcpy(dst, ptr, n);
+    char *p = (char *)memchr(dst, '\0', n);
+    while (p != NULL) {
+        *p = ' ';
+        size_t rem = (size_t)((dst + n) - (p + 1));
+        p = rem > 0 ? (char *)memchr(p + 1, '\0', rem) : NULL;
+    }
+    dst[n] = '\0';
+    return dst;
+}
+
+static inline const char *blood_cstr_make(
+    const uint8_t *ptr, size_t len, char *stack_buf, size_t stack_cap, char **heap_out
+) {
+    *heap_out = NULL;
+    if (ptr == NULL || len == 0) return "";
+    if (__builtin_expect(len < stack_cap, 1)) {
+        memcpy(stack_buf, ptr, len);
+        stack_buf[len] = '\0';
+        if (__builtin_expect(memchr(stack_buf, '\0', len) == NULL, 1)) {
+            return stack_buf;
+        }
+    }
+    return blood_cstr_make_slow(ptr, len, stack_buf, stack_cap, heap_out);
+}
+
 #define BLOOD_CSTR_ENTER(ptr, len, name)                                     \
     char name##_stack[512];                                                  \
     char *name##_heap = NULL;                                                \
-    const char *name = "";                                                   \
-    do {                                                                     \
-        if ((ptr) != NULL && (len) > 0) {                                    \
-            char *dst = name##_stack;                                        \
-            if ((len) >= sizeof(name##_stack)) {                             \
-                name##_heap = (char *)malloc((len) + 1);                     \
-                dst = name##_heap != NULL ? name##_heap : name##_stack;      \
-            }                                                                \
-            size_t n = (name##_heap == NULL && (len) >= sizeof(name##_stack)) \
-                ? (sizeof(name##_stack) - 1)                                 \
-                : (len);                                                     \
-            memcpy(dst, (ptr), n);                                           \
-            for (size_t name##_idx = 0; name##_idx < n; ++name##_idx) {      \
-                if (dst[name##_idx] == '\0') dst[name##_idx] = ' ';          \
-            }                                                                \
-            dst[n] = '\0';                                                   \
-            name = dst;                                                      \
-        }                                                                    \
-    } while (0)
+    const char *name = blood_cstr_make((ptr), (len), name##_stack, sizeof(name##_stack), &name##_heap)
 
 #define BLOOD_CSTR_EXIT(name) \
     do {                      \
-        free(name##_heap);    \
+        if (__builtin_expect(name##_heap != NULL, 0)) free(name##_heap); \
     } while (0)
 
 typedef int gboolean;
@@ -91,6 +113,7 @@ extern void g_application_release(gpointer app);
 extern char *g_markup_escape_text(const char *text, long length);
 extern void g_free(gpointer mem);
 
+__attribute__((noinline))
 static char *blood_escape_markup_if_needed(const char *s, size_t len) {
     if (!s || len == 0) return NULL;
     for (size_t k = 0; k < len; ++k) {

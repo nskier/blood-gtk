@@ -19,6 +19,7 @@ pub const EV_FILE_CHOSEN: u32 = 13u32
 pub const EV_MENU_ACTION: u32 = 14u32
 pub const EV_EXPANDED: u32 = 15u32
 pub const EV_VIEW_CHANGED: u32 = 16u32
+pub const EV_SIGNAL: u32 = 17u32
 
 /// Flat C-ABI event record drained from the GLib/GTK shim without per-event heap allocations.
 @repr(C) @derive(Copy, Eq, Show)
@@ -78,6 +79,8 @@ pub extern service GObjectSys {
     fn is_floating(raw: u64) -> i32 = "blood_gobj_is_floating"
     fn type_name(raw: u64, mut out: [u8]) -> u64 = "blood_gobj_type_name"
     fn signal_disconnect(raw: u64, handler_id: u64) = "blood_gobj_signal_disconnect"
+    fn connect_void(raw: u64, signal_name: [u8], slot: u32) -> u64 = "blood_gobj_connect_void"
+    fn free_ptr(ptr: u64) = "blood_gobj_free"
     fn begin_batch() = "blood_gobj_begin_batch"
     fn end_batch() = "blood_gobj_end_batch"
     fn main_iteration(may_block: i32) -> i32 = "blood_gobj_main_iteration"

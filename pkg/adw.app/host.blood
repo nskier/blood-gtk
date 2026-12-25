@@ -215,7 +215,7 @@ pub service Backend {
 
     // Widget-specific properties
     fn set_box_spacing(h: u64, spacing: i32)
-    fn set_label_text(h: u64, text: str)
+    fn set_label_text(h: u64, text: [u8])
     fn set_label_xalign(h: u64, xalign: f32)
     fn set_label_wrap(h: u64, wrap: bool)
     fn set_label_selectable(h: u64, sel: bool)

@@ -519,7 +519,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         gtk.GtkSys.box_set_spacing(h, spacing)
     }
 
-    fn set_label_text(h: u64, text: str) {
+    fn set_label_text(h: u64, text: [u8]) {
         gtk.GtkSys.label_set_text(h, text)
     }
 

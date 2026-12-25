@@ -17,6 +17,7 @@ pub const FLAG_VEXPAND: u32 = 16u32
 pub const FLAG_WRAP: u32 = 32u32
 pub const FLAG_SELECTABLE: u32 = 64u32
 pub const FLAG_MEMO_HIT: u32 = 128u32
+pub const FLAG_HAS_COMMON_MOD: u32 = 256u32
 
 /// Byte span into `Decl.text_pool` (zero heap allocations on warm frames).
 @derive(Copy, Eq, Show)
@@ -56,14 +57,39 @@ pub struct SizeReq {
     h: i32 = -1i32
 }
 
-/// Hierarchical 64-bit key hash (zero allocations).
+/// Hierarchical 64-bit key hash (fast inline 64-bit mix for <=16B keys, xxh64 fallback).
+@inline(always)
+@overflow(wrap)
 pub fn mix_key_hash(parent_hash: u64, key: str) -> u64 {
-    let seed = parent_hash ^ 11400714819323198485u64
-    let h = std.hash.xxh64(key, seed)
-    if h == 0u64 { 1u64 } else { h }
+    let b: [u8] = key
+    let n = b.len()
+    let h = parent_hash ^ 11400714819323198485u64
+    if n <= 16u64 {
+        let lo: u64 = 0u64
+        let hi: u64 = 0u64
+        if n >= 8u64 {
+            lo = std.bytes.load_u64_le(b, 0u64)
+            hi = std.bytes.load_u64_le(b, n - 8u64)
+        } else if n >= 4u64 {
+            lo = std.bytes.load_u32_le(b, 0u64).to_u64()
+            hi = std.bytes.load_u32_le(b, n - 4u64).to_u64()
+        } else if n > 0u64 {
+            lo = b[0u64].to_u64()
+                | (b[n >> 1u64].to_u64() << 8u64)
+                | (b[n - 1u64].to_u64() << 16u64)
+        }
+        let x = (h ^ lo ^ (n << 48u64)) * 11400714819323198485u64
+        let y = (x ^ (x >> 33u64) ^ hi) * 14029467366897019727u64
+        let res = y ^ (y >> 29u64)
+        return if res == 0u64 { 1u64 } else { res }
+    }
+    let xh = std.hash.xxh64(key, h)
+    if xh == 0u64 { 1u64 } else { xh }
 }
 
 /// Append string bytes into the reusable frame text pool without allocating once warm.
+@inline
+@overflow(wrap)
 pub fn push_str_span(mut pool: std.bytes.Bytes, s: str) -> StrSpan {
     let n = s.len()
     if n == 0u64 {
@@ -74,7 +100,22 @@ pub fn push_str_span(mut pool: std.bytes.Bytes, s: str) -> StrSpan {
     StrSpan { off, len: n.to_u32() }
 }
 
+/// Append raw UTF-8 byte slice into the reusable frame text pool without allocating once warm.
+@inline
+@overflow(wrap)
+pub fn push_bytes_span(mut pool: std.bytes.Bytes, b: [u8]) -> StrSpan {
+    let n = b.len()
+    if n == 0u64 {
+        return StrSpan { off: 0u32, len: 0u32 }
+    }
+    let off = pool.len().to_u32()
+    pool.push_bytes(b)
+    StrSpan { off, len: n.to_u32() }
+}
+
 /// Borrow raw UTF-8 bytes for a `StrSpan` from `text_pool` (zero allocations).
+@inline
+@overflow(wrap)
 pub fn span_bytes(pool: std.bytes.Bytes, span: StrSpan) -> [u8] {
     let off = span.off.to_u64()
     let len = span.len.to_u64()
@@ -94,6 +135,8 @@ pub fn span_to_str(pool: std.bytes.Bytes, span: StrSpan) -> str {
 }
 
 /// Pack orientation, alignments, and selection mode into a single `u32`.
+@inline
+@overflow(wrap)
 pub fn pack_layout(o: gtk.Orientation, ha: gtk.Align, va: gtk.Align, sm: gtk.SelectionMode) -> u32 {
     let b0 = o.raw().to_u32() & 255u32
     let b1 = (ha.raw().to_u32() & 255u32) << 8u32
@@ -138,44 +181,55 @@ pub fn unpack_sel_mode(packed: u32) -> gtk.SelectionMode {
     }
 }
 
-/// Flat Structure-of-Arrays declaration buffer reused across frames to avoid heap churn.
+/// Hot compact per-node declaration record (64 bytes = 1 L1 cache line, single Vec push per widget!).
+@derive(Copy, Eq)
+pub struct DeclNode {
+    kind: NodeKind = .Label
+    child_slot: ChildSlot = .Main
+    flags: u32 = FLAG_DEFAULT
+    parent: u32 = NO_NODE
+    first_child: u32 = NO_NODE
+    last_child: u32 = NO_NODE
+    next_sibling: u32 = NO_NODE
+    key_hash: u64 = 0u64
+    key_span: StrSpan = StrSpan {}
+    str1: StrSpan = StrSpan {}
+    xalign: f32 = -1.0f32
+    int1: i32 = 0i32
+    extra_idx: u32 = NO_NODE
+}
+
+/// Cold per-node extension record (borrowed by reference; allocated lazily ONLY for widgets with extra props).
+@derive(Eq)
+pub struct DeclExtra {
+    str2: StrSpan = StrSpan {}
+    str3: StrSpan = StrSpan {}
+    tooltip_span: StrSpan = StrSpan {}
+    layout_packed: u32 = 0u32
+    node_slot: u32 = 0u32
+    rev: u64 = 0u64
+    f64_1: f64 = 0.0
+    f64_2: f64 = 0.0
+    f64_3: f64 = 0.0
+    f64_4: f64 = 0.0
+    margins: Margins = Margins {}
+    size_req: SizeReq = SizeReq {}
+    css_head: u32 = NO_NODE
+    css_tail: u32 = NO_NODE
+}
+
+/// Flat declaration buffer reused across frames to avoid heap churn.
 /// Contains zero closures so `Decl<Msg>` and `View<Msg>` are 100% `std.Storable`.
 pub struct Decl<Msg: Discard> {
     text_pool: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4096u64)
-    kinds: Vec<NodeKind> = []
-    key_hashes: Vec<u64> = []
-    key_spans: Vec<StrSpan> = []
-    parents: Vec<u32> = []
-    child_slots: Vec<ChildSlot> = []
-    first_child: Vec<u32> = []
-    last_child: Vec<u32> = []
-    next_sibling: Vec<u32> = []
+    nodes: Vec<DeclNode> = []
+    extras: Vec<DeclExtra> = []
 
-    str1: Vec<StrSpan> = []
-    str2: Vec<StrSpan> = []
-    str3: Vec<StrSpan> = []
-    tooltip_span: Vec<StrSpan> = []
-
-    flags: Vec<u32> = []
-    int1: Vec<i32> = []
-    layout_packed: Vec<u32> = []
-    f64_1: Vec<f64> = []
-    f64_2: Vec<f64> = []
-    f64_3: Vec<f64> = []
-    f64_4: Vec<f64> = []
-    xalign: Vec<f32> = []
-    margins: Vec<Margins> = []
-    size_req: Vec<SizeReq> = []
-    revs: Vec<u64> = []
-
-    node_slot: Vec<u32> = []
     // Retained slot -> click Msg table (O(1) direct dispatch for buttons/rows/banners)
     key_to_slot: Map<u64, u32> = Map.new<u64, u32>()
     slot_msgs: Vec<Option<Msg>> = []
     slot_free: Vec<u32> = []
 
-    css_head: Vec<u32> = []
-    css_tail: Vec<u32> = []
     css_links: Vec<CssLink> = []
     menu_items: Vec<MenuItemSpan> = []
 
@@ -208,6 +262,8 @@ pub fn Decl.new<Msg>() -> Decl<Msg> {
     let sm: Vec<Option<Msg>> = []
     sm.push(.None) // slot 0 is reserved as "no signal"
     Decl<Msg> {
+        nodes: Vec.with_capacity<DeclNode>(64u64),
+        extras: Vec.with_capacity<DeclExtra>(16u64),
         slot_msgs: sm,
     }
 }
@@ -220,37 +276,16 @@ pub fn Decl.empty<Msg>() -> Decl<Msg> {
 }
 
 /// Clear per-frame declaration arrays while preserving all allocated backing capacity.
+@inline
 pub fn Decl.clear_frame<Msg>(mut d: Decl<Msg>) {
     d.text_pool.clear()
-    d.kinds.clear()
-    d.key_hashes.clear()
-    d.key_spans.clear()
-    d.parents.clear()
-    d.child_slots.clear()
-    d.first_child.clear()
-    d.last_child.clear()
-    d.next_sibling.clear()
-    d.str1.clear()
-    d.str2.clear()
-    d.str3.clear()
-    d.tooltip_span.clear()
-    d.flags.clear()
-    d.int1.clear()
-    d.layout_packed.clear()
-    d.f64_1.clear()
-    d.f64_2.clear()
-    d.f64_3.clear()
-    d.f64_4.clear()
-    d.xalign.clear()
-    d.margins.clear()
-    d.size_req.clear()
-    d.revs.clear()
-    d.node_slot.clear()
-    d.css_head.clear()
-    d.css_tail.clear()
+    d.nodes.clear()
+    d.extras.clear()
     d.css_links.clear()
     d.menu_items.clear()
-    d.vlist_payloads = []
+    if !d.vlist_payloads.is_empty() {
+        d.vlist_payloads = []
+    }
     d.canvas_cmd_pool.clear()
     d.canvas_ranges.clear()
     d.wants_tick = false
@@ -258,12 +293,15 @@ pub fn Decl.clear_frame<Msg>(mut d: Decl<Msg>) {
     d.probing = false
     d.probe_done = false
     d.probe_slot = 0u32
-    d.probe_tag = ""
+    if !d.probe_tag.is_empty() {
+        d.probe_tag = ""
+    }
     d.probe_resolved = .None
 }
 
+@inline
 pub fn Decl.node_count<Msg>(d: Decl<Msg>) -> u64 {
-    d.kinds.len()
+    d.nodes.len()
 }
 
 /// Prepare `Decl` for a zero-allocation inline payload event probe.
@@ -355,6 +393,20 @@ priv fn View.match_probe<Msg>(mut v: View<Msg>, key: str, want_kind: u32) -> boo
     false
 }
 
+@inline
+@overflow(wrap)
+priv fn View.ensure_extra<Msg>(mut v: View<Msg>, idx: u64) -> u64 {
+    let ex = v.decl.nodes[idx].extra_idx
+    if ex != NO_NODE {
+        return ex.to_u64()
+    }
+    let fresh = v.decl.extras.len().to_u32()
+    v.decl.extras.push(DeclExtra {})
+    v.decl.nodes[idx].extra_idx = fresh
+    fresh.to_u64()
+}
+
+@overflow(wrap)
 priv fn View.push_node<Msg>(
     mut v: View<Msg>,
     kind: NodeKind,
@@ -382,7 +434,7 @@ priv fn View.push_node<Msg>(
         return NO_NODE
     }
 
-    let idx = v.decl.kinds.len().to_u32()
+    let idx = v.decl.nodes.len().to_u32()
     let parent_kh = if kind == .Shortcut { SHORTCUT_KEY_HASH } else { v.cur_key_hash }
     let kh = mix_key_hash(parent_kh, key)
     let ks = push_str_span(mut v.decl.text_pool, key)
@@ -396,6 +448,7 @@ priv fn View.push_node<Msg>(
     if active { fl = fl | FLAG_ACTIVE }
     if def_exp { fl = fl | FLAG_HEXPAND | FLAG_VEXPAND }
     if memo_hit { fl = fl | FLAG_MEMO_HIT }
+    if spt.len > 0u32 { fl = fl | FLAG_HAS_COMMON_MOD }
 
     let cslot = match slot_override {
         .Some(s) => s
@@ -412,51 +465,68 @@ priv fn View.push_node<Msg>(
         0u32
     }
 
-    v.decl.kinds.push(kind)
-    v.decl.key_hashes.push(kh)
-    v.decl.key_spans.push(ks)
-    v.decl.parents.push(v.cur_parent)
-    v.decl.child_slots.push(cslot)
-    v.decl.first_child.push(NO_NODE)
-    v.decl.last_child.push(NO_NODE)
-    v.decl.next_sibling.push(NO_NODE)
+    let lp = pack_layout(orient, .Fill, .Fill, sel_mode)
+    let needs_extra = sp2.len > 0u32
+        || sp3.len > 0u32
+        || spt.len > 0u32
+        || lp != 0u32
+        || slot != 0u32
+        || rev != 0u64
+        || f1 != 0.0
+        || f2 != 0.0
+        || f3 != 0.0
+        || f4 != 0.0
+    let extra_idx: u32 = if needs_extra {
+        let ex_i = v.decl.extras.len().to_u32()
+        v.decl.extras.push(DeclExtra {
+            str2: sp2,
+            str3: sp3,
+            tooltip_span: spt,
+            layout_packed: lp,
+            node_slot: slot,
+            rev,
+            f64_1: f1,
+            f64_2: f2,
+            f64_3: f3,
+            f64_4: f4,
+        })
+        ex_i
+    } else {
+        NO_NODE
+    }
 
-    v.decl.str1.push(sp1)
-    v.decl.str2.push(sp2)
-    v.decl.str3.push(sp3)
-    v.decl.tooltip_span.push(spt)
-
-    v.decl.flags.push(fl)
-    v.decl.int1.push(int1)
-    v.decl.layout_packed.push(pack_layout(orient, .Fill, .Fill, sel_mode))
-    v.decl.f64_1.push(f1)
-    v.decl.f64_2.push(f2)
-    v.decl.f64_3.push(f3)
-    v.decl.f64_4.push(f4)
-    v.decl.xalign.push(-1.0f32)
-    v.decl.margins.push(Margins {})
-    v.decl.size_req.push(SizeReq {})
-    v.decl.revs.push(rev)
-
-    v.decl.node_slot.push(slot)
-    v.decl.css_head.push(NO_NODE)
-    v.decl.css_tail.push(NO_NODE)
+    v.decl.nodes.push(DeclNode {
+        kind,
+        child_slot: cslot,
+        flags: fl,
+        parent: v.cur_parent,
+        first_child: NO_NODE,
+        last_child: NO_NODE,
+        next_sibling: NO_NODE,
+        key_hash: kh,
+        key_span: ks,
+        str1: sp1,
+        xalign: -1.0f32,
+        int1,
+        extra_idx,
+    })
 
     if v.cur_parent != NO_NODE {
         let p = v.cur_parent.to_u64()
-        let prev_last = v.decl.last_child[p]
+        let prev_last = v.decl.nodes[p].last_child
         if prev_last == NO_NODE {
-            v.decl.first_child[p] = idx
+            v.decl.nodes[p].first_child = idx
         } else {
-            v.decl.next_sibling[prev_last.to_u64()] = idx
+            v.decl.nodes[prev_last.to_u64()].next_sibling = idx
         }
-        v.decl.last_child[p] = idx
+        v.decl.nodes[p].last_child = idx
     }
 
     v.last_node = idx
     idx
 }
 
+@overflow(wrap)
 priv fn View.open_scope<Msg>(
     mut v: View<Msg>,
     kind: NodeKind,
@@ -487,7 +557,7 @@ priv fn View.open_scope<Msg>(
         0.0, 0.0, 0.0, 0.0, rev, false, has_signal, .None,
     )
     v.cur_parent = idx
-    v.cur_key_hash = v.decl.key_hashes[idx.to_u64()]
+    v.cur_key_hash = v.decl.nodes[idx.to_u64()].key_hash
     if kind != .Memo {
         v.cur_slot = .Main
     }
@@ -846,12 +916,47 @@ pub fn View.shortcut<Msg>(mut v: View<Msg>, action: str, accel: str, move msg: M
 // Leaf Widgets
 // ============================================================================
 
-/// Static or dynamic `GtkLabel`.
-pub fn View.label<Msg>(mut v: View<Msg>, key: str, text: str) {
-    let _ = v.push_node(
-        .Label, key, .None, text, "", "", false, "", 0i32, .Horizontal, .None,
-        0.0, 0.0, 0.0, 0.0, 0u64, false, false, .None,
-    )
+/// Static or dynamic `GtkLabel` (accepts `str` or `std.bytes.Bytes` / `[u8]` with zero copy).
+@inline
+@overflow(wrap)
+pub fn View.label<Msg>(mut v: View<Msg>, key: str, text: [u8]) {
+    if v.decl.probing {
+        v.last_node = NO_NODE
+        return
+    }
+    let idx = v.decl.nodes.len().to_u32()
+    let kh = mix_key_hash(v.cur_key_hash, key)
+    let ks = push_str_span(mut v.decl.text_pool, key)
+    let sp1 = push_bytes_span(mut v.decl.text_pool, text)
+
+    v.decl.nodes.push(DeclNode {
+        kind: .Label,
+        child_slot: v.cur_slot,
+        flags: FLAG_DEFAULT,
+        parent: v.cur_parent,
+        first_child: NO_NODE,
+        last_child: NO_NODE,
+        next_sibling: NO_NODE,
+        key_hash: kh,
+        key_span: ks,
+        str1: sp1,
+        xalign: -1.0f32,
+        int1: 0i32,
+        extra_idx: NO_NODE,
+    })
+
+    if v.cur_parent != NO_NODE {
+        let p = v.cur_parent.to_u64()
+        let prev_last = v.decl.nodes[p].last_child
+        if prev_last == NO_NODE {
+            v.decl.nodes[p].first_child = idx
+        } else {
+            v.decl.nodes[prev_last.to_u64()].next_sibling = idx
+        }
+        v.decl.nodes[p].last_child = idx
+    }
+
+    v.last_node = idx
 }
 
 /// Push button (`GtkButton`) emitting `msg` on click.
@@ -1233,111 +1338,144 @@ pub fn View.canvas<Msg>(
 // ============================================================================
 
 /// Add a GTK/Libadwaita CSS class (e.g. `"pill"`, `"suggested-action"`, `"title-1"`, `"card"`).
+@inline
+@overflow(wrap)
 pub fn View.css<Msg>(mut v: View<Msg>, cls: str) {
     if v.last_node == NO_NODE || cls.is_empty() { return }
     let idx = v.last_node.to_u64()
+    v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
+    let ex = v.ensure_extra(idx)
     let span = push_str_span(mut v.decl.text_pool, cls)
     let link_idx = v.decl.css_links.len().to_u32()
     v.decl.css_links.push(CssLink { span, next: NO_NODE })
-    let tail = v.decl.css_tail[idx]
+    let tail = v.decl.extras[ex].css_tail
     if tail == NO_NODE {
-        v.decl.css_head[idx] = link_idx
+        v.decl.extras[ex].css_head = link_idx
     } else {
         v.decl.css_links[tail.to_u64()].next = link_idx
     }
-    v.decl.css_tail[idx] = link_idx
+    v.decl.extras[ex].css_tail = link_idx
 }
 
 /// Set individual margins in pixels on the last node.
+@inline
+@overflow(wrap)
 pub fn View.margins<Msg>(mut v: View<Msg>, top: i32, bottom: i32, start: i32, end: i32) {
     if v.last_node == NO_NODE { return }
-    v.decl.margins[v.last_node.to_u64()] = Margins { top, bottom, start, end }
+    let idx = v.last_node.to_u64()
+    v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
+    let ex = v.ensure_extra(idx)
+    v.decl.extras[ex].margins = Margins { top, bottom, start, end }
 }
 
 /// Set uniform margins on all four sides of the last node.
+@inline
 pub fn View.margin_all<Msg>(mut v: View<Msg>, m: i32) {
     v.margins(m, m, m, m)
 }
 
 /// Set horizontal and vertical expand flags on the last node.
+@inline
+@overflow(wrap)
 pub fn View.expand<Msg>(mut v: View<Msg>, hexpand: bool, vexpand: bool) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
-    let fl = v.decl.flags[idx] & ~(FLAG_HEXPAND | FLAG_VEXPAND)
+    let fl = (v.decl.nodes[idx].flags & ~(FLAG_HEXPAND | FLAG_VEXPAND)) | FLAG_HAS_COMMON_MOD
     if hexpand { fl = fl | FLAG_HEXPAND }
     if vexpand { fl = fl | FLAG_VEXPAND }
-    v.decl.flags[idx] = fl
+    v.decl.nodes[idx].flags = fl
 }
 
 /// Set horizontal and vertical alignment (`gtk.Align`) on the last node.
+@inline
+@overflow(wrap)
 pub fn View.align<Msg>(mut v: View<Msg>, halign: gtk.Align, valign: gtk.Align) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
-    let old = v.decl.layout_packed[idx]
+    v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
+    let ex = v.ensure_extra(idx)
+    let old = v.decl.extras[ex].layout_packed
     let orient = unpack_orientation(old)
     let sm = unpack_sel_mode(old)
-    v.decl.layout_packed[idx] = pack_layout(orient, halign, valign, sm)
+    v.decl.extras[ex].layout_packed = pack_layout(orient, halign, valign, sm)
 }
 
 /// Enable or disable input sensitivity on the last node.
+@inline
+@overflow(wrap)
 pub fn View.sensitive<Msg>(mut v: View<Msg>, enabled: bool) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
     if enabled {
-        v.decl.flags[idx] = v.decl.flags[idx] | FLAG_SENSITIVE
+        v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_SENSITIVE | FLAG_HAS_COMMON_MOD
     } else {
-        v.decl.flags[idx] = v.decl.flags[idx] & ~FLAG_SENSITIVE
+        v.decl.nodes[idx].flags = (v.decl.nodes[idx].flags & ~FLAG_SENSITIVE) | FLAG_HAS_COMMON_MOD
     }
 }
 
 /// Show or hide the last node.
+@inline
+@overflow(wrap)
 pub fn View.visible<Msg>(mut v: View<Msg>, vis: bool) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
     if vis {
-        v.decl.flags[idx] = v.decl.flags[idx] | FLAG_VISIBLE
+        v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_VISIBLE | FLAG_HAS_COMMON_MOD
     } else {
-        v.decl.flags[idx] = v.decl.flags[idx] & ~FLAG_VISIBLE
+        v.decl.nodes[idx].flags = (v.decl.nodes[idx].flags & ~FLAG_VISIBLE) | FLAG_HAS_COMMON_MOD
     }
 }
 
 /// Set tooltip text on the last node.
+@inline
+@overflow(wrap)
 pub fn View.tooltip<Msg>(mut v: View<Msg>, text: str) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
-    v.decl.tooltip_span[idx] = push_str_span(mut v.decl.text_pool, text)
+    v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
+    let ex = v.ensure_extra(idx)
+    v.decl.extras[ex].tooltip_span = push_str_span(mut v.decl.text_pool, text)
 }
 
 /// Set explicit minimum size request `(w, h)` (`-1` for natural dimension) on the last node.
+@inline
+@overflow(wrap)
 pub fn View.size_request<Msg>(mut v: View<Msg>, w: i32, h: i32) {
     if v.last_node == NO_NODE { return }
-    v.decl.size_req[v.last_node.to_u64()] = SizeReq { w, h }
+    let idx = v.last_node.to_u64()
+    v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
+    let ex = v.ensure_extra(idx)
+    v.decl.extras[ex].size_req = SizeReq { w, h }
 }
 
 /// Set horizontal text alignment (`0.0` = start, `0.5` = center, `1.0` = end) on a `Label`.
+@inline
+@overflow(wrap)
 pub fn View.xalign<Msg>(mut v: View<Msg>, x: f32) {
     if v.last_node == NO_NODE { return }
-    v.decl.xalign[v.last_node.to_u64()] = x
+    v.decl.nodes[v.last_node.to_u64()].xalign = x
 }
 
 /// Enable or disable line wrapping on a `Label`.
+@inline
 pub fn View.wrap<Msg>(mut v: View<Msg>, enabled: bool) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
     if enabled {
-        v.decl.flags[idx] = v.decl.flags[idx] | FLAG_WRAP
+        v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_WRAP
     } else {
-        v.decl.flags[idx] = v.decl.flags[idx] & ~FLAG_WRAP
+        v.decl.nodes[idx].flags = v.decl.nodes[idx].flags & ~FLAG_WRAP
     }
 }
 
 /// Enable or disable text selection on a `Label`.
+@inline
 pub fn View.selectable<Msg>(mut v: View<Msg>, enabled: bool) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
     if enabled {
-        v.decl.flags[idx] = v.decl.flags[idx] | FLAG_SELECTABLE
+        v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_SELECTABLE
     } else {
-        v.decl.flags[idx] = v.decl.flags[idx] & ~FLAG_SELECTABLE
+        v.decl.nodes[idx].flags = v.decl.nodes[idx].flags & ~FLAG_SELECTABLE
     }
 }

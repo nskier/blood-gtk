@@ -799,13 +799,14 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
-    fn set_label_text(h: u64, text: str) {
+    fn set_label_text(h: u64, text: [u8]) {
+        let s = try { std.text.from_utf8_slice(text)? } catch { std.Malformed { .. } => std.text.from_utf8_lossy(text) }
         with_st(shared) { mut st =>
             if resolve_main_idx(st, h) is .Some(idx) {
                 if st.widgets[idx].kind == .InfoRow && st.widgets[idx].aux1 == h {
-                    st.widgets[idx].value_badge = text.clone()
+                    st.widgets[idx].value_badge = s.clone()
                 } else {
-                    st.widgets[idx].text = text.clone()
+                    st.widgets[idx].text = s.clone()
                 }
                 st.counters.prop_mutations += 1u64
             }
