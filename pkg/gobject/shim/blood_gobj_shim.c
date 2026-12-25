@@ -51,6 +51,11 @@ extern guint g_timeout_add_full(gint priority, guint interval, GSourceFunc funct
 extern gboolean g_source_remove(guint tag);
 extern void g_error_free(GError *error);
 extern void g_free(gpointer mem);
+extern gpointer g_menu_new(void);
+extern void g_menu_append(gpointer menu, const char *label, const char *detailed_action);
+extern void g_menu_remove_all(gpointer menu);
+extern gpointer g_simple_action_new(const char *name, gpointer param_type);
+extern void g_action_map_add_action(gpointer action_map, gpointer action);
 
 // ---- Shared Event Ring Buffer (matches Blood @repr(C) gobject.RawEvent) ----
 typedef struct {
@@ -289,4 +294,94 @@ uint32_t blood_gobj_idle_wake(uint32_t slot, int64_t payload) {
 int32_t blood_gobj_source_remove(uint32_t source_id) {
     if (source_id == 0) return 0;
     return g_source_remove(source_id) ? 1 : 0;
+}
+
+// ---- GMenu & GSimpleAction helpers (for GtkPopoverMenu + keyboard shortcuts) ----
+typedef struct {
+    uint32_t slot;
+    char *action_name;
+} BloodActionCtx;
+
+static void on_simple_action_activate(gpointer action, gpointer parameter, gpointer user_data) {
+    (void)action;
+    (void)parameter;
+    if (blood_gobj_is_suppressed()) return;
+    BloodActionCtx *ctx = (BloodActionCtx *)user_data;
+    if (!ctx) return;
+    blood_gobj_push_event_cstr(14u, ctx->slot, 0, 0, ctx->action_name ? ctx->action_name : "");
+}
+
+static void on_simple_action_ctx_free(gpointer data, void *closure) {
+    (void)closure;
+    BloodActionCtx *ctx = (BloodActionCtx *)data;
+    if (!ctx) return;
+    free(ctx->action_name);
+    free(ctx);
+}
+
+static char *blood_gobj_dup_cstr(const uint8_t *ptr, size_t len) {
+    char *s = (char *)malloc(len + 1);
+    if (!s) return NULL;
+    if (ptr && len > 0) {
+        memcpy(s, ptr, len);
+        for (size_t i = 0; i < len; ++i) {
+            if (s[i] == '\0') s[i] = ' ';
+        }
+    }
+    s[len] = '\0';
+    return s;
+}
+
+uint64_t blood_gobj_menu_new(void) {
+    return (uint64_t)(uintptr_t)g_menu_new();
+}
+
+void blood_gobj_menu_append(
+    uint64_t menu,
+    const uint8_t *lbl_ptr, size_t lbl_len,
+    const uint8_t *act_ptr, size_t act_len
+) {
+    if (!menu) return;
+    char *lbl = blood_gobj_dup_cstr(lbl_ptr, lbl_len);
+    char *act = blood_gobj_dup_cstr(act_ptr, act_len);
+    if (lbl && act) {
+        g_menu_append((gpointer)(uintptr_t)menu, lbl, act_len > 0 ? act : NULL);
+    }
+    free(act);
+    free(lbl);
+}
+
+void blood_gobj_menu_clear(uint64_t menu) {
+    if (menu) g_menu_remove_all((gpointer)(uintptr_t)menu);
+}
+
+// Register a stateless GSimpleAction on a GApplication/GtkWindow (GActionMap) that pushes EV_MENU_ACTION (14).
+uint64_t blood_gobj_add_action(
+    uint64_t action_map,
+    const uint8_t *name_ptr, size_t name_len,
+    uint32_t slot
+) {
+    if (!action_map || name_len == 0) return 0;
+    char *name = blood_gobj_dup_cstr(name_ptr, name_len);
+    if (!name) return 0;
+    gpointer act = g_simple_action_new(name, NULL);
+    if (!act) {
+        free(name);
+        return 0;
+    }
+    BloodActionCtx *ctx = (BloodActionCtx *)malloc(sizeof(BloodActionCtx));
+    if (!ctx) {
+        g_object_unref(act);
+        free(name);
+        return 0;
+    }
+    ctx->slot = slot;
+    ctx->action_name = name;
+    g_signal_connect_data(
+        act, "activate",
+        (GCallback)on_simple_action_activate, ctx, on_simple_action_ctx_free, 0
+    );
+    g_action_map_add_action((gpointer)(uintptr_t)action_map, act);
+    g_object_unref(act); // action_map now owns the GSimpleAction
+    return 1u;
 }

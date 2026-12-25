@@ -72,8 +72,10 @@ pub fn SelectionMode.raw(m: SelectionMode) -> i32 {
 }
 
 /// Phantom marker types for compile-time typed `gobject.Owned<T>` widgets.
+@derive(Copy, Eq) pub struct Application {}
 @derive(Copy, Eq) pub struct Widget {}
 @derive(Copy, Eq) pub struct Window {}
+@derive(Copy, Eq) pub struct HeaderBar {}
 @derive(Copy, Eq) pub struct BoxWidget {}
 @derive(Copy, Eq) pub struct Label {}
 @derive(Copy, Eq) pub struct Button {}
@@ -197,6 +199,40 @@ pub extern service GtkSys {
     fn vlist_new(slot: u32) -> u64 = "blood_gtk_vlist_new"
     fn vlist_set_rows(lv: u64, rows_tsv: [u8]) = "blood_gtk_vlist_set_rows"
     fn screenshot_widget(widget: u64, path: [u8]) -> i32 = "blood_gtk_screenshot_widget"
+
+    // Plain GTK4 Application, HeaderBar, MenuButton, Shortcuts, FileDialog
+    fn app_new(app_id: [u8], flags: i32) -> u64 = "blood_gtk_app_new"
+    fn app_release(app: u64) = "blood_gtk_app_release"
+    fn app_window_new(app: u64) -> u64 = "blood_gtk_app_window_new"
+    fn app_set_accel(app: u64, detailed_action: [u8], accel: [u8]) = "blood_gtk_app_set_accel"
+    fn window_set_titlebar(win: u64, bar: u64) = "blood_gtk_window_set_titlebar"
+    fn header_bar_new() -> u64 = "blood_gtk_header_bar_new"
+    fn header_bar_pack_start(hb: u64, child: u64) = "blood_gtk_header_bar_pack_start"
+    fn header_bar_pack_end(hb: u64, child: u64) = "blood_gtk_header_bar_pack_end"
+    fn header_bar_set_title_widget(hb: u64, w: u64) = "blood_gtk_header_bar_set_title_widget"
+    fn menu_button_new() -> u64 = "blood_gtk_menu_button_new"
+    fn menu_button_set_icon(mb: u64, icon: [u8]) = "blood_gtk_menu_button_set_icon"
+    fn menu_button_set_menu(mb: u64, menu_model: u64) = "blood_gtk_menu_button_set_menu"
+    fn file_dialog_open(parent_win: u64, title: [u8], slot: u32) = "blood_gtk_file_dialog_open"
+    fn file_dialog_save(parent_win: u64, title: [u8], initial_name: [u8], slot: u32) = "blood_gtk_file_dialog_save"
+    fn file_dialog_select_folder(parent_win: u64, title: [u8], slot: u32) = "blood_gtk_file_dialog_select_folder"
+}
+
+/// `G_APPLICATION_DEFAULT_FLAGS` / `G_APPLICATION_NON_UNIQUE` for plain `GtkApplication`.
+pub const APP_DEFAULT_FLAGS: i32 = 0i32
+pub const APP_NON_UNIQUE: i32 = 32i32
+
+/// Safe typed plain-GTK4 application & window constructors (zero Libadwaita dependency).
+pub fn app_new(app_id: str, flags: i32) -> gobject.Owned<Application> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<Application>(GtkSys.app_new(app_id, flags), "GtkApplication")?
+}
+
+pub fn app_window_new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<ApplicationWindow>(GtkSys.app_window_new(app.raw()), "GtkApplicationWindow")?
+}
+
+pub fn header_bar_new() -> gobject.Owned<HeaderBar> needs { GtkSys } fails { gobject.GError } {
+    gobject.adopt_full<HeaderBar>(GtkSys.header_bar_new(), "GtkHeaderBar")?
 }
 
 /// Safe typed constructors returning leak-checked `gobject.Owned<T>`.

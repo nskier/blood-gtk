@@ -15,6 +15,10 @@ pub const EV_WAKE: u32 = 9u32
 pub const EV_TICK: u32 = 10u32
 pub const EV_ROW_ACTIVATED: u32 = 11u32
 pub const EV_BANNER_CLICKED: u32 = 12u32
+pub const EV_FILE_CHOSEN: u32 = 13u32
+pub const EV_MENU_ACTION: u32 = 14u32
+pub const EV_EXPANDED: u32 = 15u32
+pub const EV_VIEW_CHANGED: u32 = 16u32
 
 /// Flat C-ABI event record drained from the GLib/GTK shim without per-event heap allocations.
 @repr(C) @derive(Copy, Eq, Show)
@@ -94,6 +98,10 @@ pub extern service GObjectSys {
     fn timeout_once(delay_ms: u32, slot: u32, payload: i64) -> u32 = "blood_gobj_timeout_once"
     fn idle_wake(slot: u32, payload: i64) -> u32 = "blood_gobj_idle_wake"
     fn source_remove(source_id: u32) -> i32 = "blood_gobj_source_remove"
+    fn menu_new() -> u64 = "blood_gobj_menu_new"
+    fn menu_append(menu: u64, label: [u8], detailed_action: [u8]) = "blood_gobj_menu_append"
+    fn menu_clear(menu: u64) = "blood_gobj_menu_clear"
+    fn add_action(action_map: u64, name: [u8], slot: u32) -> u64 = "blood_gobj_add_action"
 }
 
 /// Adopt a newly constructed GObject pointer, sinking any floating reference into a `+1` `Owned<T>`.

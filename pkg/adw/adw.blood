@@ -171,6 +171,41 @@ pub extern service AdwSys {
         appearance: i32,
         slot: u32,
     ) = "blood_adw_present_alert"
+
+    // v2 Libadwaita widgets: ComboRow, SpinRow, ExpanderRow, ViewStack/Switcher, BottomSheet, PreferencesDialog
+    fn combo_row_new() -> u64 = "blood_adw_combo_row_new"
+    fn combo_row_set_items(row: u64, items_nl: [u8]) = "blood_adw_combo_row_set_items"
+    fn combo_row_set_selected(row: u64, pos: u32) = "blood_adw_combo_row_set_selected"
+    fn combo_row_connect_selected(row: u64, slot: u32) -> u64 = "blood_adw_combo_row_connect_selected"
+
+    fn spin_row_new(min_val: f64, max_val: f64, step: f64) -> u64 = "blood_adw_spin_row_new"
+    fn spin_row_set_value(row: u64, val: f64) = "blood_adw_spin_row_set_value"
+    fn spin_row_connect_changed(row: u64, slot: u32) -> u64 = "blood_adw_spin_row_connect_changed"
+
+    fn expander_row_new() -> u64 = "blood_adw_expander_row_new"
+    fn expander_row_set_subtitle(row: u64, subtitle: [u8]) = "blood_adw_expander_row_set_subtitle"
+    fn expander_row_add_row(row: u64, child: u64) = "blood_adw_expander_row_add_row"
+    fn expander_row_remove(row: u64, child: u64) = "blood_adw_expander_row_remove"
+    fn expander_row_set_expanded(row: u64, expanded: i32) = "blood_adw_expander_row_set_expanded"
+    fn expander_row_connect_expanded(row: u64, slot: u32) -> u64 = "blood_adw_expander_row_connect_expanded"
+
+    fn view_stack_new() -> u64 = "blood_adw_view_stack_new"
+    fn view_stack_add_page(stack: u64, child: u64, name: [u8], title: [u8], icon: [u8]) = "blood_adw_view_stack_add_page"
+    fn view_stack_set_visible(stack: u64, name: [u8]) = "blood_adw_view_stack_set_visible"
+    fn view_stack_connect_visible(stack: u64, slot: u32) -> u64 = "blood_adw_view_stack_connect_visible"
+    fn view_switcher_new() -> u64 = "blood_adw_view_switcher_new"
+    fn view_switcher_set_stack(sw: u64, stack: u64) = "blood_adw_view_switcher_set_stack"
+    fn view_switcher_set_policy(sw: u64, policy: i32) = "blood_adw_view_switcher_set_policy"
+
+    fn bottom_sheet_new() -> u64 = "blood_adw_bottom_sheet_new"
+    fn bottom_sheet_set_content(bs: u64, content: u64) = "blood_adw_bottom_sheet_set_content"
+    fn bottom_sheet_set_sheet(bs: u64, sheet: u64) = "blood_adw_bottom_sheet_set_sheet"
+    fn bottom_sheet_set_open(bs: u64, open: i32) = "blood_adw_bottom_sheet_set_open"
+    fn bottom_sheet_connect_open(bs: u64, slot: u32) -> u64 = "blood_adw_bottom_sheet_connect_open"
+
+    fn prefs_dialog_new() -> u64 = "blood_adw_prefs_dialog_new"
+    fn prefs_dialog_add(dlg: u64, page: u64) = "blood_adw_prefs_dialog_add"
+    fn dialog_present(dlg: u64, parent_win: u64) = "blood_adw_dialog_present"
 }
 
 /// Safe typed constructors returning leak-checked `gobject.Owned<T>`.

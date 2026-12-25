@@ -81,6 +81,35 @@ extern unsigned long g_signal_connect_data(
 extern gboolean g_main_context_iteration(gpointer context, gboolean may_block);
 extern gboolean g_main_context_pending(gpointer context);
 extern void g_usleep(unsigned long microseconds);
+extern void g_free(gpointer mem);
+extern gboolean g_application_register(gpointer app, gpointer cancellable, void **error);
+extern void g_application_hold(gpointer app);
+extern void g_application_release(gpointer app);
+extern char *g_file_get_path(gpointer file);
+
+typedef void (*GAsyncReadyCallback)(gpointer source_object, gpointer res, gpointer user_data);
+
+// Plain GTK4 Application, HeaderBar, MenuButton, FileDialog
+extern gpointer gtk_application_new(const char *app_id, gint flags);
+extern gpointer gtk_application_window_new(gpointer app);
+extern void gtk_application_set_accels_for_action(gpointer app, const char *detailed_action, const char *const *accels);
+extern void gtk_window_set_titlebar(gpointer win, gpointer titlebar);
+extern gpointer gtk_header_bar_new(void);
+extern void gtk_header_bar_pack_start(gpointer hb, gpointer child);
+extern void gtk_header_bar_pack_end(gpointer hb, gpointer child);
+extern void gtk_header_bar_set_title_widget(gpointer hb, gpointer widget);
+extern gpointer gtk_menu_button_new(void);
+extern void gtk_menu_button_set_icon_name(gpointer mb, const char *icon_name);
+extern void gtk_menu_button_set_menu_model(gpointer mb, gpointer model);
+extern gpointer gtk_file_dialog_new(void);
+extern void gtk_file_dialog_set_title(gpointer dlg, const char *title);
+extern void gtk_file_dialog_set_initial_name(gpointer dlg, const char *name);
+extern void gtk_file_dialog_open(gpointer dlg, gpointer parent, gpointer cancellable, GAsyncReadyCallback cb, gpointer data);
+extern gpointer gtk_file_dialog_open_finish(gpointer dlg, gpointer res, void **err);
+extern void gtk_file_dialog_save(gpointer dlg, gpointer parent, gpointer cancellable, GAsyncReadyCallback cb, gpointer data);
+extern gpointer gtk_file_dialog_save_finish(gpointer dlg, gpointer res, void **err);
+extern void gtk_file_dialog_select_folder(gpointer dlg, gpointer parent, gpointer cancellable, GAsyncReadyCallback cb, gpointer data);
+extern gpointer gtk_file_dialog_select_folder_finish(gpointer dlg, gpointer res, void **err);
 
 // GTK4 init & display
 extern void gtk_init(void);
@@ -1044,4 +1073,164 @@ int32_t blood_gtk_screenshot_widget(uint64_t widget_u64, const uint8_t *path_ptr
     BLOOD_CSTR_EXIT(path_cstr);
     g_object_unref(tex);
     return ok ? 0 : -7;
+}
+
+// ---- Plain GTK4 Application, HeaderBar, MenuButton, Shortcuts ----
+uint64_t blood_gtk_app_new(const uint8_t *id_ptr, size_t id_len, int32_t flags) {
+    gtk_init();
+    BLOOD_CSTR_ENTER(id_ptr, id_len, app_id);
+    gpointer app = gtk_application_new(id_len > 0 ? app_id : NULL, flags);
+    BLOOD_CSTR_EXIT(app_id);
+    if (!app) return 0;
+    void *err = NULL;
+    if (!g_application_register(app, NULL, &err)) {
+        g_object_unref(app);
+        return 0;
+    }
+    g_application_hold(app);
+    return (uint64_t)(uintptr_t)app;
+}
+
+void blood_gtk_app_release(uint64_t app) {
+    if (app) g_application_release((gpointer)(uintptr_t)app);
+}
+
+uint64_t blood_gtk_app_window_new(uint64_t app) {
+    if (!app) return 0;
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_application_window_new((gpointer)(uintptr_t)app));
+}
+
+void blood_gtk_app_set_accel(
+    uint64_t app,
+    const uint8_t *act_ptr, size_t act_len,
+    const uint8_t *accel_ptr, size_t accel_len
+) {
+    if (!app || act_len == 0) return;
+    BLOOD_CSTR_ENTER(act_ptr, act_len, act);
+    BLOOD_CSTR_ENTER(accel_ptr, accel_len, accel);
+    const char *accels[2] = { accel_len > 0 ? accel : NULL, NULL };
+    gtk_application_set_accels_for_action((gpointer)(uintptr_t)app, act, accels);
+    BLOOD_CSTR_EXIT(accel);
+    BLOOD_CSTR_EXIT(act);
+}
+
+void blood_gtk_window_set_titlebar(uint64_t win, uint64_t bar) {
+    if (win) gtk_window_set_titlebar((gpointer)(uintptr_t)win, (gpointer)(uintptr_t)bar);
+}
+
+uint64_t blood_gtk_header_bar_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_header_bar_new());
+}
+
+void blood_gtk_header_bar_pack_start(uint64_t hb, uint64_t child) {
+    if (hb && child) gtk_header_bar_pack_start((gpointer)(uintptr_t)hb, (gpointer)(uintptr_t)child);
+}
+
+void blood_gtk_header_bar_pack_end(uint64_t hb, uint64_t child) {
+    if (hb && child) gtk_header_bar_pack_end((gpointer)(uintptr_t)hb, (gpointer)(uintptr_t)child);
+}
+
+void blood_gtk_header_bar_set_title_widget(uint64_t hb, uint64_t w) {
+    if (hb) gtk_header_bar_set_title_widget((gpointer)(uintptr_t)hb, (gpointer)(uintptr_t)w);
+}
+
+uint64_t blood_gtk_menu_button_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(gtk_menu_button_new());
+}
+
+void blood_gtk_menu_button_set_icon(uint64_t mb, const uint8_t *ptr, size_t len) {
+    if (!mb) return;
+    BLOOD_CSTR_ENTER(ptr, len, icon);
+    gtk_menu_button_set_icon_name((gpointer)(uintptr_t)mb, icon);
+    BLOOD_CSTR_EXIT(icon);
+}
+
+void blood_gtk_menu_button_set_menu(uint64_t mb, uint64_t menu_model) {
+    if (mb) gtk_menu_button_set_menu_model((gpointer)(uintptr_t)mb, (gpointer)(uintptr_t)menu_model);
+}
+
+// ---- Async GtkFileDialog (Open / Save / Select Folder -> EV_FILE_CHOSEN = 13) ----
+typedef struct {
+    uint32_t slot;
+    uint32_t mode; // 0 = open, 1 = save, 2 = select_folder
+} BloodFileDlgCtx;
+
+static void on_file_dialog_done(gpointer source, gpointer res, gpointer user_data) {
+    BloodFileDlgCtx *ctx = (BloodFileDlgCtx *)user_data;
+    if (!ctx) return;
+    uint32_t slot = ctx->slot;
+    uint32_t mode = ctx->mode;
+    free(ctx);
+
+    void *err = NULL;
+    gpointer file = NULL;
+    if (mode == 0u) {
+        file = gtk_file_dialog_open_finish(source, res, &err);
+    } else if (mode == 1u) {
+        file = gtk_file_dialog_save_finish(source, res, &err);
+    } else {
+        file = gtk_file_dialog_select_folder_finish(source, res, &err);
+    }
+    if (file != NULL) {
+        char *path = g_file_get_path(file);
+        blood_gobj_push_event_cstr(13u, slot, 1, (int64_t)mode, path ? path : "");
+        g_free(path);
+        g_object_unref(file);
+    } else {
+        blood_gobj_push_event(13u, slot, 0, (int64_t)mode, NULL, 0);
+    }
+    g_object_unref(source);
+}
+
+static void launch_file_dialog(
+    uint64_t parent_win,
+    const uint8_t *title_ptr, size_t title_len,
+    const uint8_t *init_ptr, size_t init_len,
+    uint32_t slot,
+    uint32_t mode
+) {
+    gpointer dlg = gtk_file_dialog_new();
+    if (!dlg) return;
+    if (title_len > 0) {
+        BLOOD_CSTR_ENTER(title_ptr, title_len, title);
+        gtk_file_dialog_set_title(dlg, title);
+        BLOOD_CSTR_EXIT(title);
+    }
+    if (init_len > 0) {
+        BLOOD_CSTR_ENTER(init_ptr, init_len, init_name);
+        gtk_file_dialog_set_initial_name(dlg, init_name);
+        BLOOD_CSTR_EXIT(init_name);
+    }
+    BloodFileDlgCtx *ctx = (BloodFileDlgCtx *)malloc(sizeof(BloodFileDlgCtx));
+    if (!ctx) {
+        g_object_unref(dlg);
+        return;
+    }
+    ctx->slot = slot;
+    ctx->mode = mode;
+    gpointer parent = (gpointer)(uintptr_t)parent_win;
+    if (mode == 0u) {
+        gtk_file_dialog_open(dlg, parent, NULL, on_file_dialog_done, ctx);
+    } else if (mode == 1u) {
+        gtk_file_dialog_save(dlg, parent, NULL, on_file_dialog_done, ctx);
+    } else {
+        gtk_file_dialog_select_folder(dlg, parent, NULL, on_file_dialog_done, ctx);
+    }
+}
+
+void blood_gtk_file_dialog_open(uint64_t parent_win, const uint8_t *t_ptr, size_t t_len, uint32_t slot) {
+    launch_file_dialog(parent_win, t_ptr, t_len, NULL, 0, slot, 0u);
+}
+
+void blood_gtk_file_dialog_save(
+    uint64_t parent_win,
+    const uint8_t *t_ptr, size_t t_len,
+    const uint8_t *init_ptr, size_t init_len,
+    uint32_t slot
+) {
+    launch_file_dialog(parent_win, t_ptr, t_len, init_ptr, init_len, slot, 1u);
+}
+
+void blood_gtk_file_dialog_select_folder(uint64_t parent_win, const uint8_t *t_ptr, size_t t_len, uint32_t slot) {
+    launch_file_dialog(parent_win, t_ptr, t_len, NULL, 0, slot, 2u);
 }

@@ -200,6 +200,36 @@ extern void adw_alert_dialog_set_default_response(gpointer dlg, const char *id);
 extern void adw_alert_dialog_set_close_response(gpointer dlg, const char *id);
 extern void adw_dialog_present(gpointer dlg, gpointer parent);
 
+// v2 Libadwaita widgets: ComboRow, SpinRow, ExpanderRow, ViewStack, ViewSwitcher, BottomSheet, PreferencesDialog
+extern gpointer gtk_string_list_new(const char *const *strings);
+extern gpointer adw_combo_row_new(void);
+extern void adw_combo_row_set_model(gpointer row, gpointer model);
+extern void adw_combo_row_set_selected(gpointer row, guint position);
+extern guint adw_combo_row_get_selected(gpointer row);
+extern gpointer adw_spin_row_new_with_range(double min, double max, double step);
+extern void adw_spin_row_set_value(gpointer row, double value);
+extern double adw_spin_row_get_value(gpointer row);
+extern gpointer adw_expander_row_new(void);
+extern void adw_expander_row_set_subtitle(gpointer row, const char *subtitle);
+extern void adw_expander_row_add_row(gpointer row, gpointer child);
+extern void adw_expander_row_remove(gpointer row, gpointer child);
+extern void adw_expander_row_set_expanded(gpointer row, gboolean expanded);
+extern gboolean adw_expander_row_get_expanded(gpointer row);
+extern gpointer adw_view_stack_new(void);
+extern gpointer adw_view_stack_add_titled_with_icon(gpointer stack, gpointer child, const char *name, const char *title, const char *icon_name);
+extern void adw_view_stack_set_visible_child_name(gpointer stack, const char *name);
+extern const char *adw_view_stack_get_visible_child_name(gpointer stack);
+extern gpointer adw_view_switcher_new(void);
+extern void adw_view_switcher_set_stack(gpointer sw, gpointer stack);
+extern void adw_view_switcher_set_policy(gpointer sw, gint policy);
+extern gpointer adw_bottom_sheet_new(void);
+extern void adw_bottom_sheet_set_content(gpointer bs, gpointer content);
+extern void adw_bottom_sheet_set_sheet(gpointer bs, gpointer sheet);
+extern void adw_bottom_sheet_set_open(gpointer bs, gboolean open);
+extern gboolean adw_bottom_sheet_get_open(gpointer bs);
+extern gpointer adw_preferences_dialog_new(void);
+extern void adw_preferences_dialog_add(gpointer dlg, gpointer page);
+
 // ---- Signal trampolines ----
 static void on_switch_row_active(gpointer row, gpointer pspec, gpointer user_data) {
     (void)pspec;
@@ -658,4 +688,242 @@ void blood_adw_present_alert(
     BLOOD_CSTR_EXIT(cancel_lbl);
     BLOOD_CSTR_EXIT(body);
     BLOOD_CSTR_EXIT(heading);
+}
+
+// ---- v2 Signal trampolines ----
+static void on_combo_row_selected(gpointer row, gpointer pspec, gpointer user_data) {
+    (void)pspec;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    int64_t sel = (int64_t)adw_combo_row_get_selected(row);
+    blood_gobj_push_event(5u, slot, sel, 0, NULL, 0);
+}
+
+static void on_spin_row_value(gpointer row, gpointer pspec, gpointer user_data) {
+    (void)pspec;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    double val = adw_spin_row_get_value(row);
+    int64_t bits = 0;
+    memcpy(&bits, &val, sizeof(double));
+    blood_gobj_push_event(4u, slot, bits, 0, NULL, 0);
+}
+
+static void on_expander_row_expanded(gpointer row, gpointer pspec, gpointer user_data) {
+    (void)pspec;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    int64_t exp = adw_expander_row_get_expanded(row) ? 1 : 0;
+    blood_gobj_push_event(15u, slot, exp, 0, NULL, 0);
+}
+
+static void on_bottom_sheet_open(gpointer bs, gpointer pspec, gpointer user_data) {
+    (void)pspec;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    int64_t open = adw_bottom_sheet_get_open(bs) ? 1 : 0;
+    blood_gobj_push_event(15u, slot, open, 0, NULL, 0);
+}
+
+static void on_view_stack_visible(gpointer stack, gpointer pspec, gpointer user_data) {
+    (void)pspec;
+    if (blood_gobj_is_suppressed()) return;
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    const char *name = adw_view_stack_get_visible_child_name(stack);
+    blood_gobj_push_event_cstr(16u, slot, 0, 0, name ? name : "");
+}
+
+// ---- v2 Libadwaita widget FFI ----
+uint64_t blood_adw_combo_row_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(adw_combo_row_new());
+}
+
+void blood_adw_combo_row_set_items(uint64_t row, const uint8_t *ptr, size_t len) {
+    if (!row) return;
+    if (len == 0 || !ptr) {
+        gpointer empty = gtk_string_list_new(NULL);
+        adw_combo_row_set_model((gpointer)(uintptr_t)row, empty);
+        g_object_unref(empty);
+        return;
+    }
+    char *copy = (char *)malloc(len + 1);
+    if (!copy) return;
+    memcpy(copy, ptr, len);
+    copy[len] = '\0';
+    size_t count = 1;
+    for (size_t k = 0; k < len; ++k) {
+        if (copy[k] == '\n') count++;
+    }
+    if (copy[len - 1] == '\n') count--;
+    const char **ptrs = (const char **)malloc((count + 1) * sizeof(const char *));
+    if (!ptrs) {
+        free(copy);
+        return;
+    }
+    size_t idx = 0;
+    char *cur = copy;
+    for (size_t k = 0; k <= len && idx < count; ++k) {
+        if (k == len || copy[k] == '\n') {
+            copy[k] = '\0';
+            ptrs[idx++] = cur;
+            cur = copy + k + 1;
+        }
+    }
+    ptrs[idx] = NULL;
+    gpointer sl = gtk_string_list_new(ptrs);
+    adw_combo_row_set_model((gpointer)(uintptr_t)row, sl);
+    g_object_unref(sl);
+    free(ptrs);
+    free(copy);
+}
+
+void blood_adw_combo_row_set_selected(uint64_t row, uint32_t pos) {
+    if (row) adw_combo_row_set_selected((gpointer)(uintptr_t)row, pos);
+}
+
+uint64_t blood_adw_combo_row_connect_selected(uint64_t row, uint32_t slot) {
+    if (!row) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)row, "notify::selected",
+        (GCallback)on_combo_row_selected, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+uint64_t blood_adw_spin_row_new(double min_val, double max_val, double step) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(adw_spin_row_new_with_range(min_val, max_val, step));
+}
+
+void blood_adw_spin_row_set_value(uint64_t row, double val) {
+    if (row) adw_spin_row_set_value((gpointer)(uintptr_t)row, val);
+}
+
+uint64_t blood_adw_spin_row_connect_changed(uint64_t row, uint32_t slot) {
+    if (!row) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)row, "notify::value",
+        (GCallback)on_spin_row_value, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+uint64_t blood_adw_expander_row_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(adw_expander_row_new());
+}
+
+void blood_adw_expander_row_set_subtitle(uint64_t row, const uint8_t *ptr, size_t len) {
+    if (!row) return;
+    BLOOD_CSTR_ENTER(ptr, len, s);
+    char *esc = len > 0 ? blood_escape_markup_if_needed(s, strlen(s)) : NULL;
+    adw_expander_row_set_subtitle((gpointer)(uintptr_t)row, len > 0 ? (esc ? esc : s) : NULL);
+    g_free(esc);
+    BLOOD_CSTR_EXIT(s);
+}
+
+void blood_adw_expander_row_add_row(uint64_t row, uint64_t child) {
+    if (row && child) adw_expander_row_add_row((gpointer)(uintptr_t)row, (gpointer)(uintptr_t)child);
+}
+
+void blood_adw_expander_row_remove(uint64_t row, uint64_t child) {
+    if (row && child) adw_expander_row_remove((gpointer)(uintptr_t)row, (gpointer)(uintptr_t)child);
+}
+
+void blood_adw_expander_row_set_expanded(uint64_t row, int32_t expanded) {
+    if (row) adw_expander_row_set_expanded((gpointer)(uintptr_t)row, expanded ? 1 : 0);
+}
+
+uint64_t blood_adw_expander_row_connect_expanded(uint64_t row, uint32_t slot) {
+    if (!row) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)row, "notify::expanded",
+        (GCallback)on_expander_row_expanded, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+uint64_t blood_adw_view_stack_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(adw_view_stack_new());
+}
+
+void blood_adw_view_stack_add_page(
+    uint64_t stack,
+    uint64_t child,
+    const uint8_t *n_ptr, size_t n_len,
+    const uint8_t *t_ptr, size_t t_len,
+    const uint8_t *i_ptr, size_t i_len
+) {
+    if (!stack || !child) return;
+    BLOOD_CSTR_ENTER(n_ptr, n_len, name);
+    BLOOD_CSTR_ENTER(t_ptr, t_len, title);
+    BLOOD_CSTR_ENTER(i_ptr, i_len, icon);
+    adw_view_stack_add_titled_with_icon(
+        (gpointer)(uintptr_t)stack,
+        (gpointer)(uintptr_t)child,
+        name,
+        title,
+        i_len > 0 ? icon : NULL
+    );
+    BLOOD_CSTR_EXIT(icon);
+    BLOOD_CSTR_EXIT(title);
+    BLOOD_CSTR_EXIT(name);
+}
+
+void blood_adw_view_stack_set_visible(uint64_t stack, const uint8_t *ptr, size_t len) {
+    if (!stack || len == 0) return;
+    BLOOD_CSTR_ENTER(ptr, len, name);
+    adw_view_stack_set_visible_child_name((gpointer)(uintptr_t)stack, name);
+    BLOOD_CSTR_EXIT(name);
+}
+
+uint64_t blood_adw_view_stack_connect_visible(uint64_t stack, uint32_t slot) {
+    if (!stack) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)stack, "notify::visible-child-name",
+        (GCallback)on_view_stack_visible, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+uint64_t blood_adw_view_switcher_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(adw_view_switcher_new());
+}
+
+void blood_adw_view_switcher_set_stack(uint64_t sw, uint64_t stack) {
+    if (sw) adw_view_switcher_set_stack((gpointer)(uintptr_t)sw, (gpointer)(uintptr_t)stack);
+}
+
+void blood_adw_view_switcher_set_policy(uint64_t sw, int32_t policy) {
+    if (sw) adw_view_switcher_set_policy((gpointer)(uintptr_t)sw, policy);
+}
+
+uint64_t blood_adw_bottom_sheet_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(adw_bottom_sheet_new());
+}
+
+void blood_adw_bottom_sheet_set_content(uint64_t bs, uint64_t content) {
+    if (bs) adw_bottom_sheet_set_content((gpointer)(uintptr_t)bs, (gpointer)(uintptr_t)content);
+}
+
+void blood_adw_bottom_sheet_set_sheet(uint64_t bs, uint64_t sheet) {
+    if (bs) adw_bottom_sheet_set_sheet((gpointer)(uintptr_t)bs, (gpointer)(uintptr_t)sheet);
+}
+
+void blood_adw_bottom_sheet_set_open(uint64_t bs, int32_t open) {
+    if (bs) adw_bottom_sheet_set_open((gpointer)(uintptr_t)bs, open ? 1 : 0);
+}
+
+uint64_t blood_adw_bottom_sheet_connect_open(uint64_t bs, uint32_t slot) {
+    if (!bs) return 0;
+    return (uint64_t)g_signal_connect_data(
+        (gpointer)(uintptr_t)bs, "notify::open",
+        (GCallback)on_bottom_sheet_open, (gpointer)(uintptr_t)slot, NULL, 0
+    );
+}
+
+uint64_t blood_adw_prefs_dialog_new(void) {
+    return (uint64_t)(uintptr_t)g_object_ref_sink(adw_preferences_dialog_new());
+}
+
+void blood_adw_prefs_dialog_add(uint64_t dlg, uint64_t page) {
+    if (dlg && page) adw_preferences_dialog_add((gpointer)(uintptr_t)dlg, (gpointer)(uintptr_t)page);
+}
+
+void blood_adw_dialog_present(uint64_t dlg, uint64_t parent_win) {
+    if (dlg && parent_win) adw_dialog_present((gpointer)(uintptr_t)dlg, (gpointer)(uintptr_t)parent_win);
 }
