@@ -1,5 +1,6 @@
 /// CLI entry point for `blood_gir`: parses real GTK4 and Libadwaita `.gir` XML files
-/// and emits deterministic, zero-`std.Unsafe` Blood 0.0.22 enum and hierarchy bindings.
+/// (emitting deterministic enums, hierarchy helpers, and direct C-symbol method bindings)
+/// and GtkBuilder / compiled Blueprint `.ui` templates (`blood_gir ui`).
 namespace blood_gir
 
 struct CliConfig {
@@ -7,6 +8,14 @@ struct CliConfig {
     adw_gir: str = "/usr/share/gir-1.0/Adw-1.gir"
     allowlist: str = "tools/blood-gir/allowlist.txt"
     out_dir: str = "tools/blood-gir/out"
+    show_help: bool = false
+}
+
+struct UiCliConfig {
+    in_path: str = ""
+    out_path: str = ""
+    target_ns: str = ""
+    struct_name: str = ""
     show_help: bool = false
 }
 
@@ -55,6 +64,58 @@ priv fn parse_args(args: [str]) -> CliConfig fails { CliError } {
     cfg
 }
 
+priv fn parse_ui_args(args: [str]) -> UiCliConfig fails { CliError } {
+    let cfg = UiCliConfig {}
+    let i: u64 = 1u64
+    let n = args.len()
+    while i < n {
+        let arg = args[i]
+        if arg == "--help" || arg == "-h" {
+            cfg.show_help = true
+            return cfg
+        } else if arg == "--in" {
+            if i + 1u64 >= n {
+                fail .BadArgs { detail: "missing value for --in" }
+            }
+            cfg.in_path = args[i + 1u64].clone()
+            i = i + 2u64
+        } else if arg == "--out" {
+            if i + 1u64 >= n {
+                fail .BadArgs { detail: "missing value for --out" }
+            }
+            cfg.out_path = args[i + 1u64].clone()
+            i = i + 2u64
+        } else if arg == "--namespace" {
+            if i + 1u64 >= n {
+                fail .BadArgs { detail: "missing value for --namespace" }
+            }
+            cfg.target_ns = args[i + 1u64].clone()
+            i = i + 2u64
+        } else if arg == "--struct" {
+            if i + 1u64 >= n {
+                fail .BadArgs { detail: "missing value for --struct" }
+            }
+            cfg.struct_name = args[i + 1u64].clone()
+            i = i + 2u64
+        } else {
+            fail .BadArgs { detail: "unknown argument for ui: ${arg}" }
+        }
+    }
+    if cfg.in_path.is_empty() {
+        fail .BadArgs { detail: "ui requires --in FILE.ui" }
+    }
+    if cfg.out_path.is_empty() {
+        fail .BadArgs { detail: "ui requires --out FILE.blood" }
+    }
+    if cfg.target_ns.is_empty() {
+        fail .BadArgs { detail: "ui requires --namespace NS" }
+    }
+    if cfg.struct_name.is_empty() {
+        fail .BadArgs { detail: "ui requires --struct NAME" }
+    }
+    cfg
+}
+
 priv fn path_basename(p: str) -> str {
     let idx = try { p.rfind("/")? } catch { NotFound { .. } => return p.clone() }
     if idx + 1u64 >= p.len() {
@@ -64,25 +125,64 @@ priv fn path_basename(p: str) -> str {
     }
 }
 
-priv fn println_out(s: str) needs { std.sys.Stdio } {
-    let line = "${s}\n"
-    let _ = try { std.sys.Stdio.write_out(line)? } catch { std.sys.IoError { .. } => () }
+priv fn path_dirname(p: str) -> str {
+    let idx = try { p.rfind("/")? } catch { NotFound { .. } => return "" }
+    if idx == 0u64 {
+        "/"
+    } else {
+        p[0..idx].clone()
+    }
 }
 
-priv fn print_usage() needs { std.sys.Stdio } {
-    println_out("Usage: blood-gir [OPTIONS]")
-    println_out("  --gtk-gir PATH    Path to Gtk-4.0.gir (default: /usr/share/gir-1.0/Gtk-4.0.gir)")
-    println_out("  --adw-gir PATH    Path to Adw-1.gir (default: /usr/share/gir-1.0/Adw-1.gir)")
-    println_out("  --allowlist PATH  Path to allowlist.txt (default: tools/blood-gir/allowlist.txt)")
-    println_out("  --out-dir DIR     Output directory (default: tools/blood-gir/out)")
-    println_out("  -h, --help        Show this help message")
+priv fn println_out(s: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let line = "${s}\n"
+    let _ = std.sys.Stdio.write_out(line)?
+}
+
+priv fn print_usage() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    println_out("Usage:")?
+    println_out("  blood-gir [OPTIONS]")?
+    println_out("    --gtk-gir PATH    Path to Gtk-4.0.gir (default: /usr/share/gir-1.0/Gtk-4.0.gir)")?
+    println_out("    --adw-gir PATH    Path to Adw-1.gir (default: /usr/share/gir-1.0/Adw-1.gir)")?
+    println_out("    --allowlist PATH  Path to allowlist.txt (default: tools/blood-gir/allowlist.txt)")?
+    println_out("    --out-dir DIR     Output directory (default: tools/blood-gir/out)")?
+    println_out("  blood-gir ui --in FILE.ui --out FILE.blood --namespace NS --struct NAME")?
+    println_out("    Generate a typed linear GtkBuilder template wrapper from a .ui XML file")?
+    println_out("  -h, --help          Show this help message")?
+}
+
+priv fn run_ui_cli(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { CliError, std.sys.IoError } {
+    let cfg = parse_ui_args(args)?
+    if cfg.show_help {
+        print_usage()?
+        return 0u8
+    }
+
+    let ui_bytes = std.sys.Fs.read(cfg.in_path)?
+    let ui_file = path_basename(cfg.in_path)
+    let gen = generate_ui_template(ui_bytes, ui_file, cfg.target_ns, cfg.struct_name)
+
+    let parent_dir = path_dirname(cfg.out_path)
+    if !parent_dir.is_empty() {
+        std.sys.Fs.make_dir_all(parent_dir)?
+    }
+    std.sys.write_text(cfg.out_path, gen.content)?
+
+    println_out("blood_gir ui summary:")?
+    println_out("  Parsed ${cfg.in_path}: ${gen.stats.objects_found} named objects")?
+    println_out("  Emitted ${cfg.out_path}: struct ${to_pascal_case(cfg.struct_name)} (${gen.stats.getters_emitted} getters, ${gen.content.len()} bytes)")?
+    0u8
 }
 
 priv fn run_cli() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { CliError, std.sys.IoError, std.Malformed } {
     let args = std.os.args()
+    if args.len() > 0u64 && args[0] == "ui" {
+        return run_ui_cli(args)?
+    }
+
     let cfg = parse_args(args)?
     if cfg.show_help {
-        print_usage()
+        print_usage()?
         return 0u8
     }
 
@@ -100,28 +200,58 @@ priv fn run_cli() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails {
 
     let gtk_enums_gen = generate_enums(gtk_ns, "gtk", gtk_file, allowlist.gtk_enums)
     let gtk_hier_gen = generate_gtk_hierarchy(gtk_ns, gtk_file, allowlist.gtk_classes)
+    let gtk_methods_gen = generate_methods(
+        gtk_ns,
+        MethodGenTarget {
+            blood_ns: "gtk",
+            service_name: "GtkGirSys",
+            c_prefix: "gtk_",
+            gir_filename: gtk_file.clone(),
+        },
+        allowlist.gtk_classes,
+        allowlist.gtk_enums,
+        allowlist.gtk_enums,
+    )
     let adw_enums_gen = generate_enums(adw_ns, "adw", adw_file, allowlist.adw_enums)
     let adw_hier_gen = generate_adw_hierarchy(adw_ns, gtk_ns, adw_file, allowlist.adw_classes, allowlist.gtk_classes)
+    let adw_methods_gen = generate_methods(
+        adw_ns,
+        MethodGenTarget {
+            blood_ns: "adw",
+            service_name: "AdwGirSys",
+            c_prefix: "adw_",
+            gir_filename: adw_file.clone(),
+        },
+        allowlist.adw_classes,
+        allowlist.adw_enums,
+        allowlist.gtk_enums,
+    )
 
     std.sys.Fs.make_dir_all(cfg.out_dir)?
 
     let p_gtk_enums = std.path.join(cfg.out_dir, "gtk_generated_enums.blood")
     let p_gtk_hier = std.path.join(cfg.out_dir, "gtk_generated_hierarchy.blood")
+    let p_gtk_methods = std.path.join(cfg.out_dir, "gtk_generated_methods.blood")
     let p_adw_enums = std.path.join(cfg.out_dir, "adw_generated_enums.blood")
     let p_adw_hier = std.path.join(cfg.out_dir, "adw_generated_hierarchy.blood")
+    let p_adw_methods = std.path.join(cfg.out_dir, "adw_generated_methods.blood")
 
     std.sys.write_text(p_gtk_enums, gtk_enums_gen.content)?
     std.sys.write_text(p_gtk_hier, gtk_hier_gen.content)?
+    std.sys.write_text(p_gtk_methods, gtk_methods_gen.content)?
     std.sys.write_text(p_adw_enums, adw_enums_gen.content)?
     std.sys.write_text(p_adw_hier, adw_hier_gen.content)?
+    std.sys.write_text(p_adw_methods, adw_methods_gen.content)?
 
-    println_out("blood_gir summary:")
-    println_out("  Parsed ${gtk_ns.name} ${gtk_ns.version} (${gtk_ns.shared_library}): ${gtk_ns.enums.len()} enums, ${gtk_ns.classes.len()} classes, ${gtk_ns.total_constructors} constructors, ${gtk_ns.total_methods} methods")
-    println_out("  Parsed ${adw_ns.name} ${adw_ns.version} (${adw_ns.shared_library}): ${adw_ns.enums.len()} enums, ${adw_ns.classes.len()} classes, ${adw_ns.total_constructors} constructors, ${adw_ns.total_methods} methods")
-    println_out("  Emitted ${p_gtk_enums}: ${gtk_enums_gen.stats.enums_emitted} enums (${gtk_enums_gen.stats.enum_variants} variants, ${gtk_enums_gen.content.len()} bytes)")
-    println_out("  Emitted ${p_gtk_hier}: ${gtk_hier_gen.stats.classes_processed} classes (${gtk_hier_gen.stats.structs_emitted} new structs, ${gtk_hier_gen.stats.upcasts_emitted} upcasts, ${gtk_hier_gen.content.len()} bytes)")
-    println_out("  Emitted ${p_adw_enums}: ${adw_enums_gen.stats.enums_emitted} enums (${adw_enums_gen.stats.enum_variants} variants, ${adw_enums_gen.content.len()} bytes)")
-    println_out("  Emitted ${p_adw_hier}: ${adw_hier_gen.stats.classes_processed} classes (${adw_hier_gen.stats.structs_emitted} new structs, ${adw_hier_gen.stats.upcasts_emitted} upcasts, ${adw_hier_gen.content.len()} bytes)")
+    println_out("blood_gir summary:")?
+    println_out("  Parsed ${gtk_ns.name} ${gtk_ns.version} (${gtk_ns.shared_library}): ${gtk_ns.enums.len()} enums, ${gtk_ns.classes.len()} classes, ${gtk_ns.total_constructors} constructors, ${gtk_ns.total_methods} methods")?
+    println_out("  Parsed ${adw_ns.name} ${adw_ns.version} (${adw_ns.shared_library}): ${adw_ns.enums.len()} enums, ${adw_ns.classes.len()} classes, ${adw_ns.total_constructors} constructors, ${adw_ns.total_methods} methods")?
+    println_out("  Emitted ${p_gtk_enums}: ${gtk_enums_gen.stats.enums_emitted} enums (${gtk_enums_gen.stats.enum_variants} variants, ${gtk_enums_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_gtk_hier}: ${gtk_hier_gen.stats.classes_processed} classes (${gtk_hier_gen.stats.structs_emitted} new structs, ${gtk_hier_gen.stats.upcasts_emitted} upcasts, ${gtk_hier_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_gtk_methods}: ${gtk_methods_gen.stats.methods_emitted} direct methods across ${gtk_methods_gen.stats.classes_processed} classes (${gtk_methods_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_adw_enums}: ${adw_enums_gen.stats.enums_emitted} enums (${adw_enums_gen.stats.enum_variants} variants, ${adw_enums_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_adw_hier}: ${adw_hier_gen.stats.classes_processed} classes (${adw_hier_gen.stats.structs_emitted} new structs, ${adw_hier_gen.stats.upcasts_emitted} upcasts, ${adw_hier_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_adw_methods}: ${adw_methods_gen.stats.methods_emitted} direct methods across ${adw_methods_gen.stats.classes_processed} classes (${adw_methods_gen.content.len()} bytes)")?
     0u8
 }
 

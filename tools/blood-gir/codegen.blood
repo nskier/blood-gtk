@@ -11,6 +11,7 @@ pub struct GenStats {
     classes_processed: u64 = 0u64
     structs_emitted: u64 = 0u64
     upcasts_emitted: u64 = 0u64
+    methods_emitted: u64 = 0u64
 }
 
 /// Generated file text plus summary statistics.
@@ -240,8 +241,10 @@ priv fn is_existing_adw_enum(name: str) -> bool {
 
 /// Returns true if the Blood struct name is already hand-written in `pkg/gtk/gtk.blood`.
 priv fn is_existing_gtk_struct(blood_name: str) -> bool {
-    blood_name == "Widget"
+    blood_name == "Application"
+        || blood_name == "Widget"
         || blood_name == "Window"
+        || blood_name == "HeaderBar"
         || blood_name == "BoxWidget"
         || blood_name == "Label"
         || blood_name == "Button"
@@ -292,6 +295,10 @@ pub fn gtk_blood_struct_name(gir_name: str) -> str {
 /// Map an Adw GIR class name to its Blood struct name.
 pub fn adw_blood_struct_name(gir_name: str) -> str {
     to_pascal_case(gir_name)
+}
+
+priv fn bytes_to_str(out: std.bytes.Bytes) -> str {
+    try { out.to_str()? } catch { std.Malformed { .. } => std.text.from_utf8_lossy(out.view_of()) }
 }
 
 priv fn push_header(mut out: std.bytes.Bytes, gir_filename: str, ns: GirNamespace, blood_ns: str) {
@@ -429,7 +436,7 @@ pub fn generate_enums(
         i = i + 1u64
     }
 
-    let content = try { out.into_str()? } catch { std.Malformed { .. } => "" }
+    let content = bytes_to_str(out)
     GenOutput { content, stats }
 }
 
@@ -704,7 +711,7 @@ pub fn generate_gtk_hierarchy(
         j = j + 1u64
     }
 
-    let content = try { out.into_str()? } catch { std.Malformed { .. } => "" }
+    let content = bytes_to_str(out)
     GenOutput { content, stats }
 }
 
@@ -896,6 +903,400 @@ pub fn generate_adw_hierarchy(
         j = j + 1u64
     }
 
-    let content = try { out.into_str()? } catch { std.Malformed { .. } => "" }
+    let content = bytes_to_str(out)
+    GenOutput { content, stats }
+}
+
+/// Supported zero-`std.Unsafe` direct C-ABI type for GIR method binding generation.
+@derive(Eq, Show)
+enum DirectType {
+    Void
+    Bool
+    Prim { blood_ty: str }
+    Enum { blood_ty: str }
+}
+
+@derive(Eq, Show)
+struct MappedParam {
+    name: str
+    ty: DirectType
+}
+
+@derive(Eq, Show)
+struct EmittedMethod {
+    class_blood: str
+    class_c_type: str
+    method_name: str
+    c_identifier: str
+    params: Vec<MappedParam>
+    ret: DirectType
+}
+
+priv fn direct_type_ffi(ty: DirectType) -> str {
+    match ty {
+        .Void => ""
+        .Bool => "i32"
+        .Prim { blood_ty } => blood_ty.clone()
+        .Enum { .. } => "i32"
+    }
+}
+
+priv fn direct_type_param_blood(ty: DirectType) -> str {
+    match ty {
+        .Void => ""
+        .Bool => "bool"
+        .Prim { blood_ty } => blood_ty.clone()
+        .Enum { blood_ty } => blood_ty.clone()
+    }
+}
+
+priv fn direct_type_return_blood(ty: DirectType) -> str {
+    match ty {
+        .Void => ""
+        .Bool => "bool"
+        .Prim { blood_ty } => blood_ty.clone()
+        .Enum { blood_ty } => "Option<${blood_ty}>"
+    }
+}
+
+/// Map a GIR `<type>` reference to a safe direct-FFI `DirectType`, or `.None` if it
+/// requires raw pointers, C strings, arrays, callbacks, or unmapped types.
+priv fn map_gir_type(
+    t: GirTypeRef,
+    blood_ns: str,
+    own_enums: [str],
+    gtk_enums: [str],
+    allow_void: bool,
+) -> Option<DirectType> {
+    if t.is_array || t.name.is_empty() || t.c_type.contains("*") {
+        return .None
+    }
+    if t.name == "none" || t.name == "void" {
+        if allow_void {
+            return .Some(.Void)
+        }
+        return .None
+    }
+    if t.name == "gboolean" {
+        return .Some(.Bool)
+    }
+    if t.name == "gint" || t.name == "int" || t.name == "int32_t" {
+        return .Some(.Prim { blood_ty: "i32" })
+    }
+    if t.name == "guint" || t.name == "uint32_t" {
+        return .Some(.Prim { blood_ty: "u32" })
+    }
+    if t.name == "gint64" {
+        return .Some(.Prim { blood_ty: "i64" })
+    }
+    if t.name == "guint64" {
+        return .Some(.Prim { blood_ty: "u64" })
+    }
+    if t.name == "gfloat" || t.name == "float" {
+        return .Some(.Prim { blood_ty: "f32" })
+    }
+    if t.name == "gdouble" || t.name == "double" {
+        return .Some(.Prim { blood_ty: "f64" })
+    }
+
+    // Same-namespace allowlisted enum (must be generated so `.raw()` and `.from_raw()` exist).
+    if !t.name.contains(".") {
+        let is_existing = if blood_ns == "gtk" {
+            is_existing_gtk_enum(t.name)
+        } else if blood_ns == "adw" {
+            is_existing_adw_enum(t.name)
+        } else {
+            false
+        }
+        if !is_existing && list_contains_str(own_enums, t.name) {
+            return .Some(.Enum { blood_ty: to_pascal_case(t.name) })
+        }
+        return .None
+    }
+
+    // Cross-namespace `Gtk.<Enum>` references inside `adw` (safe because `pkg/adw` depends on `gtk`).
+    if blood_ns == "adw" && t.name.starts_with("Gtk.") {
+        let sub = t.name[4..t.name.len()].clone()
+        if !is_existing_gtk_enum(sub) && list_contains_str(gtk_enums, sub) {
+            return .Some(.Enum { blood_ty: "gtk.${to_pascal_case(sub)}" })
+        }
+    }
+
+    .None
+}
+
+priv fn is_hierarchy_reserved_method(name: str) -> bool {
+    name == "into_widget"
+        || name == "as_widget"
+        || name == "with_widget"
+        || name == "set_visible"
+        || name == "set_sensitive"
+        || name == "add_css_class"
+        || name == "remove_css_class"
+}
+
+/// Target namespace and C-symbol configuration for `generate_methods`.
+@derive(Eq, Show)
+pub struct MethodGenTarget {
+    blood_ns: str
+    service_name: str
+    c_prefix: str
+    gir_filename: str
+}
+
+/// Generate `gtk_generated_methods.blood` (`GtkGirSys`) or `adw_generated_methods.blood` (`AdwGirSys`)
+/// with direct C-symbol FFI bindings and safe typed Blood wrappers taking `gobject.Handle`.
+pub fn generate_methods(
+    ns: GirNamespace,
+    target: MethodGenTarget,
+    class_allowlist: [str],
+    own_enum_allowlist: [str],
+    gtk_enum_allowlist: [str],
+) -> GenOutput {
+    let blood_ns = target.blood_ns
+    let service_name = target.service_name
+    let c_prefix = target.c_prefix
+    let gir_filename = target.gir_filename
+    let out = std.bytes.Bytes.with_capacity(65536u64)
+    let stats = GenStats {}
+    push_header(mut out, gir_filename, ns, blood_ns)
+
+    let emitted: Vec<EmittedMethod> = []
+    let seen_c_ids: Vec<str> = []
+
+    let i: u64 = 0u64
+    while i < class_allowlist.len() {
+        let req = class_allowlist[i]
+        let .Some(cls_idx) = ns.find_class(req) else {
+            i = i + 1u64
+            continue
+        }
+        let cls = ns.classes[cls_idx]
+        let blood_cls = if blood_ns == "gtk" {
+            gtk_blood_struct_name(cls.name)
+        } else {
+            adw_blood_struct_name(cls.name)
+        }
+
+        let cls_seen_methods: Vec<str> = []
+        let cls_emitted_any = false
+        let m_idx: u64 = 0u64
+        while m_idx < cls.methods.len() {
+            let m = cls.methods[m_idx]
+            if !m.has_instance_param || m.has_varargs || !m.has_return_type {
+                m_idx = m_idx + 1u64
+                continue
+            }
+            if !m.c_identifier.starts_with(c_prefix) || seen_c_ids.contains(m.c_identifier) {
+                m_idx = m_idx + 1u64
+                continue
+            }
+            let .Some(ret_ty) = map_gir_type(m.return_type, blood_ns, own_enum_allowlist, gtk_enum_allowlist, true) else {
+                m_idx = m_idx + 1u64
+                continue
+            }
+
+            let method_blood = sanitize_ident(m.name)
+            if is_hierarchy_reserved_method(method_blood) || cls_seen_methods.contains(method_blood) {
+                m_idx = m_idx + 1u64
+                continue
+            }
+
+            let mapped_params: Vec<MappedParam> = []
+            let used_param_names: Vec<str> = ["obj"]
+            let params_ok = true
+            let p_idx: u64 = 0u64
+            while p_idx < m.params.len() {
+                let p = m.params[p_idx]
+                if p.has_varargs || !p.has_type || p.direction == "out" || p.direction == "inout" {
+                    params_ok = false
+                    break
+                }
+                let .Some(pty) = map_gir_type(p.type_ref, blood_ns, own_enum_allowlist, gtk_enum_allowlist, false) else {
+                    params_ok = false
+                    break
+                }
+                let base_pname = if p.name.is_empty() {
+                    "arg_${p_idx}"
+                } else {
+                    sanitize_ident(p.name)
+                }
+                let pname = if used_param_names.contains(base_pname) {
+                    let cand = "${base_pname}_arg"
+                    let k: u64 = 2u64
+                    while used_param_names.contains(cand) {
+                        cand = "${base_pname}_${k}"
+                        k = k + 1u64
+                    }
+                    move cand
+                } else {
+                    move base_pname
+                }
+                used_param_names.push(pname.clone())
+                mapped_params.push(MappedParam { name: move pname, ty: move pty })
+                p_idx = p_idx + 1u64
+            }
+
+            if !params_ok {
+                m_idx = m_idx + 1u64
+                continue
+            }
+
+            seen_c_ids.push(m.c_identifier.clone())
+            cls_seen_methods.push(method_blood.clone())
+            cls_emitted_any = true
+            emitted.push(EmittedMethod {
+                class_blood: blood_cls.clone(),
+                class_c_type: cls.c_type.clone(),
+                method_name: move method_blood,
+                c_identifier: m.c_identifier.clone(),
+                params: move mapped_params,
+                ret: move ret_ty,
+            })
+            stats.methods_emitted = stats.methods_emitted + 1u64
+            m_idx = m_idx + 1u64
+        }
+
+        if cls_emitted_any {
+            stats.classes_processed = stats.classes_processed + 1u64
+        }
+        i = i + 1u64
+    }
+
+    if emitted.is_empty() {
+        let content = bytes_to_str(out)
+        return GenOutput { content, stats }
+    }
+
+    // Pass 1: emit `pub extern service <service_name>` with direct C symbols.
+    out.push_str("\n/// Direct C-ABI service for allowlisted ")
+    out.push_str(ns.name)
+    out.push_str(" methods (safe FFI, ")
+    out.push_u64(emitted.len())
+    out.push_str(" symbols).\n")
+    out.push_str("pub extern service ")
+    out.push_str(service_name)
+    out.push_str(" {\n")
+
+    let e_idx: u64 = 0u64
+    while e_idx < emitted.len() {
+        let em = emitted[e_idx]
+        out.push_str("    fn ")
+        out.push_str(em.c_identifier)
+        out.push_str("(obj: u64")
+        let p_i: u64 = 0u64
+        while p_i < em.params.len() {
+            out.push_str(", ")
+            out.push_str(em.params[p_i].name)
+            out.push_str(": ")
+            out.push_str(direct_type_ffi(em.params[p_i].ty))
+            p_i = p_i + 1u64
+        }
+        out.push_str(")")
+        let ret_ffi = direct_type_ffi(em.ret)
+        if !ret_ffi.is_empty() {
+            out.push_str(" -> ")
+            out.push_str(ret_ffi)
+        }
+        out.push_str(" = \"")
+        out.push_str(em.c_identifier)
+        out.push_str("\"\n")
+        e_idx = e_idx + 1u64
+    }
+    out.push_str("}\n")
+
+    // Pass 2: emit safe typed Blood wrapper methods taking `gobject.Handle`.
+    let current_class = ""
+    let w_idx: u64 = 0u64
+    while w_idx < emitted.len() {
+        let em = emitted[w_idx]
+        if em.class_blood != current_class {
+            current_class = em.class_blood.clone()
+            out.push_str("\n// ---- ")
+            if !em.class_c_type.is_empty() {
+                out.push_str(em.class_c_type)
+            } else {
+                out.push_str(em.class_blood)
+            }
+            out.push_str(" (`")
+            out.push_str(em.class_blood)
+            out.push_str("`) ----\n")
+        }
+
+        out.push_str("\npub fn ")
+        out.push_str(em.class_blood)
+        out.push_str(".")
+        out.push_str(em.method_name)
+        out.push_str("(obj: gobject.Handle")
+        let p_i: u64 = 0u64
+        while p_i < em.params.len() {
+            out.push_str(", ")
+            out.push_str(em.params[p_i].name)
+            out.push_str(": ")
+            out.push_str(direct_type_param_blood(em.params[p_i].ty))
+            p_i = p_i + 1u64
+        }
+        out.push_str(")")
+        let ret_blood = direct_type_return_blood(em.ret)
+        if !ret_blood.is_empty() {
+            out.push_str(" -> ")
+            out.push_str(ret_blood)
+        }
+        out.push_str(" needs { ")
+        out.push_str(service_name)
+        out.push_str(" } {\n    ")
+
+        // Build the service call expression.
+        let call_buf = std.bytes.Bytes.with_capacity(128u64)
+        call_buf.push_str(service_name)
+        call_buf.push_str(".")
+        call_buf.push_str(em.c_identifier)
+        call_buf.push_str("(obj.raw()")
+        let a_i: u64 = 0u64
+        while a_i < em.params.len() {
+            call_buf.push_str(", ")
+            let pname = em.params[a_i].name
+            match em.params[a_i].ty {
+                .Bool => {
+                    call_buf.push_str("if ")
+                    call_buf.push_str(pname)
+                    call_buf.push_str(" { 1i32 } else { 0i32 }")
+                }
+                .Enum { .. } => {
+                    call_buf.push_str(pname)
+                    call_buf.push_str(".raw()")
+                }
+                .Prim { .. } | .Void => {
+                    call_buf.push_str(pname)
+                }
+            }
+            a_i = a_i + 1u64
+        }
+        call_buf.push_str(")")
+        let call_expr = bytes_to_str(call_buf)
+
+        match em.ret {
+            .Void => {
+                out.push_str(call_expr)
+            }
+            .Bool => {
+                out.push_str(call_expr)
+                out.push_str(" != 0i32")
+            }
+            .Prim { .. } => {
+                out.push_str(call_expr)
+            }
+            .Enum { blood_ty } => {
+                out.push_str(blood_ty)
+                out.push_str(".from_raw(")
+                out.push_str(call_expr)
+                out.push_str(")")
+            }
+        }
+        out.push_str("\n}\n")
+        w_idx = w_idx + 1u64
+    }
+
+    let content = bytes_to_str(out)
     GenOutput { content, stats }
 }

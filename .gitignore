@@ -11,3 +11,9 @@
 *.exe
 /dist/
 /screenshots/*.tmp.png
+/tools/blood-gir/out/
+/bench/c/bench_c
+/bench/blood-direct/bench_blood_direct
+/bench/blood-adw-app/bench_blood_adw_app
+/bench/rust-gtk4/target/
+/bench/rust-relm4/target/

@@ -6,7 +6,7 @@ Package {
         Dep { name: "gtk", allow_ffi: true },
     ]
     ffi: Ffi {
-        symbols: ["blood_adw_*"]
+        symbols: ["blood_adw_*", "adw_*"]
         linux: Link {
             c_sources: ["shim/blood_adw_shim.c"]
             c_flags: ["-std=c23", "-Wall", "-Wextra", "-Wshadow", "-Werror"]

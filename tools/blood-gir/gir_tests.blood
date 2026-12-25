@@ -233,3 +233,95 @@ test "emitted linear with_widget closure pattern compiles and runs" {
     mock_drop<MockButton>(move b)
     assert seen == 42u64
 }
+
+test "gir parser extracts method params and return types while filtering unsafe/deprecated ones" {
+    let xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><enumeration name=\"Justification\" c:type=\"GtkJustification\"><member name=\"left\" value=\"0\"/></enumeration><class name=\"Label\" parent=\"Widget\" c:type=\"GtkLabel\" c:symbol-prefix=\"label\"><method name=\"set_justify\" c:identifier=\"gtk_label_set_justify\"><return-value transfer-ownership=\"none\"><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\" transfer-ownership=\"none\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"jtype\" transfer-ownership=\"none\"><type name=\"Justification\" c:type=\"GtkJustification\"/></parameter></parameters></method><method name=\"get_justify\" c:identifier=\"gtk_label_get_justify\"><return-value transfer-ownership=\"none\"><type name=\"Justification\" c:type=\"GtkJustification\"/></return-value><parameters><instance-parameter name=\"self\" transfer-ownership=\"none\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"old_fn\" c:identifier=\"gtk_label_old_fn\" deprecated=\"1\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"no_intro\" c:identifier=\"gtk_label_no_intro\" introspectable=\"0\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"throws_fn\" c:identifier=\"gtk_label_throws_fn\" throws=\"1\"><return-value><type name=\"gboolean\" c:type=\"gboolean\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"vararg_fn\" c:identifier=\"gtk_label_vararg_fn\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"fmt\"><varargs/></parameter></parameters></method></class></namespace></repository>"
+    let ns = parse_gir(std.bytes.of_str(xml))
+    assert ns.classes.len() == 1u64
+    // method_count counts all 6 <method> declarations; parsed methods filters down to the 2 safe ones.
+    assert ns.classes[0].method_count == 6u64
+    assert ns.classes[0].methods.len() == 2u64
+    assert ns.classes[0].methods[0].name == "set_justify"
+    assert ns.classes[0].methods[0].c_identifier == "gtk_label_set_justify"
+    assert ns.classes[0].methods[0].has_instance_param
+    assert ns.classes[0].methods[0].params.len() == 1u64
+    assert ns.classes[0].methods[0].params[0].type_ref.name == "Justification"
+    assert ns.classes[0].methods[1].name == "get_justify"
+    assert ns.classes[0].methods[1].return_type.name == "Justification"
+}
+
+test "direct method codegen emits GtkGirSys and AdwGirSys wrappers deterministically with zero Unsafe" {
+    let gtk_xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><enumeration name=\"Justification\" c:type=\"GtkJustification\"><member name=\"left\" value=\"0\"/></enumeration><enumeration name=\"InputPurpose\" c:type=\"GtkInputPurpose\"><member name=\"free_form\" value=\"0\"/></enumeration><class name=\"Box\" parent=\"Widget\" c:type=\"GtkBox\" c:symbol-prefix=\"box\"><method name=\"set_spacing\" c:identifier=\"gtk_box_set_spacing\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter><parameter name=\"spacing\"><type name=\"gint\" c:type=\"int\"/></parameter></parameters></method><method name=\"get_homogeneous\" c:identifier=\"gtk_box_get_homogeneous\"><return-value><type name=\"gboolean\" c:type=\"gboolean\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter></parameters></method><method name=\"set_homogeneous\" c:identifier=\"gtk_box_set_homogeneous\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter><parameter name=\"homogeneous\"><type name=\"gboolean\" c:type=\"gboolean\"/></parameter></parameters></method><method name=\"skip_str\" c:identifier=\"gtk_box_skip_str\"><return-value><type name=\"utf8\" c:type=\"const char*\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter></parameters></method><method name=\"skip_out\" c:identifier=\"gtk_box_skip_out\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter><parameter name=\"out_x\" direction=\"out\"><type name=\"gint\" c:type=\"int*\"/></parameter></parameters></method></class><class name=\"Label\" parent=\"Widget\" c:type=\"GtkLabel\" c:symbol-prefix=\"label\"><method name=\"get_justify\" c:identifier=\"gtk_label_get_justify\"><return-value><type name=\"Justification\" c:type=\"GtkJustification\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"set_justify\" c:identifier=\"gtk_label_set_justify\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"type\"><type name=\"Justification\" c:type=\"GtkJustification\"/></parameter></parameters></method><method name=\"set_xalign\" c:identifier=\"gtk_label_set_xalign\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"xalign\"><type name=\"gfloat\" c:type=\"float\"/></parameter></parameters></method></class></namespace></repository>"
+    let adw_xml = "<repository><namespace name=\"Adw\" version=\"1\" shared-library=\"libadwaita-1.so.0\"><enumeration name=\"ViewSwitcherPolicy\" c:type=\"AdwViewSwitcherPolicy\"><member name=\"auto\" value=\"0\"/></enumeration><class name=\"EntryRow\" parent=\"PreferencesRow\" c:type=\"AdwEntryRow\" c:symbol-prefix=\"entry_row\"><method name=\"get_input_purpose\" c:identifier=\"adw_entry_row_get_input_purpose\"><return-value><type name=\"Gtk.InputPurpose\" c:type=\"GtkInputPurpose\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"EntryRow\" c:type=\"AdwEntryRow*\"/></instance-parameter></parameters></method><method name=\"set_input_purpose\" c:identifier=\"adw_entry_row_set_input_purpose\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"EntryRow\" c:type=\"AdwEntryRow*\"/></instance-parameter><parameter name=\"purpose\"><type name=\"Gtk.InputPurpose\" c:type=\"GtkInputPurpose\"/></parameter></parameters></method></class><class name=\"SpinRow\" parent=\"ActionRow\" c:type=\"AdwSpinRow\" c:symbol-prefix=\"spin_row\"><method name=\"get_value\" c:identifier=\"adw_spin_row_get_value\"><return-value><type name=\"gdouble\" c:type=\"double\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"SpinRow\" c:type=\"AdwSpinRow*\"/></instance-parameter></parameters></method><method name=\"set_digits\" c:identifier=\"adw_spin_row_set_digits\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"SpinRow\" c:type=\"AdwSpinRow*\"/></instance-parameter><parameter name=\"digits\"><type name=\"guint\" c:type=\"guint\"/></parameter></parameters></method></class></namespace></repository>"
+
+    let gtk_ns = parse_gir(std.bytes.of_str(gtk_xml))
+    let adw_ns = parse_gir(std.bytes.of_str(adw_xml))
+    let gtk_classes: Vec<str> = ["Box", "Label"]
+    let gtk_enums: Vec<str> = ["Justification", "InputPurpose"]
+    let adw_classes: Vec<str> = ["EntryRow", "SpinRow"]
+    let adw_enums: Vec<str> = ["ViewSwitcherPolicy"]
+
+    let gtk_target = MethodGenTarget {
+        blood_ns: "gtk",
+        service_name: "GtkGirSys",
+        c_prefix: "gtk_",
+        gir_filename: "Gtk-4.0.gir",
+    }
+    let gm1 = generate_methods(gtk_ns, gtk_target, gtk_classes, gtk_enums, gtk_enums)
+    let gm2 = generate_methods(gtk_ns, gtk_target, gtk_classes, gtk_enums, gtk_enums)
+    assert gm1.content == gm2.content
+    assert gm1.stats.methods_emitted == 6u64
+    assert gm1.stats.classes_processed == 2u64
+    assert gm1.content.contains("pub extern service GtkGirSys {")
+    assert gm1.content.contains("fn gtk_box_set_spacing(obj: u64, spacing: i32) = \"gtk_box_set_spacing\"")
+    assert gm1.content.contains("pub fn BoxWidget.get_homogeneous(obj: gobject.Handle) -> bool needs { GtkGirSys }")
+    assert gm1.content.contains("GtkGirSys.gtk_box_get_homogeneous(obj.raw()) != 0i32")
+    assert gm1.content.contains("pub fn Label.get_justify(obj: gobject.Handle) -> Option<Justification> needs { GtkGirSys }")
+    assert gm1.content.contains("Justification.from_raw(GtkGirSys.gtk_label_get_justify(obj.raw()))")
+    assert gm1.content.contains("pub fn Label.set_justify(obj: gobject.Handle, type_: Justification) needs { GtkGirSys }")
+    assert gm1.content.contains("type_.raw()")
+    assert gm1.content.contains("pub fn Label.set_xalign(obj: gobject.Handle, xalign: f32) needs { GtkGirSys }")
+    assert !gm1.content.contains("skip_str")
+    assert !gm1.content.contains("skip_out")
+    assert !gm1.content.contains("std.Unsafe")
+
+    let adw_target = MethodGenTarget {
+        blood_ns: "adw",
+        service_name: "AdwGirSys",
+        c_prefix: "adw_",
+        gir_filename: "Adw-1.gir",
+    }
+    let am1 = generate_methods(adw_ns, adw_target, adw_classes, adw_enums, gtk_enums)
+    let am2 = generate_methods(adw_ns, adw_target, adw_classes, adw_enums, gtk_enums)
+    assert am1.content == am2.content
+    assert am1.stats.methods_emitted == 4u64
+    assert am1.content.contains("pub extern service AdwGirSys {")
+    assert am1.content.contains("pub fn EntryRow.get_input_purpose(obj: gobject.Handle) -> Option<gtk.InputPurpose> needs { AdwGirSys }")
+    assert am1.content.contains("gtk.InputPurpose.from_raw(AdwGirSys.adw_entry_row_get_input_purpose(obj.raw()))")
+    assert am1.content.contains("pub fn SpinRow.get_value(obj: gobject.Handle) -> f64 needs { AdwGirSys }")
+    assert am1.content.contains("pub fn SpinRow.set_digits(obj: gobject.Handle, digits: u32) needs { AdwGirSys }")
+    assert !am1.content.contains("std.Unsafe")
+}
+
+test "ui template codegen emits typed linear struct with getters and fallback cleanly" {
+    let ui_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<interface>\n  <object class=\"GtkBox\" id=\"root_box\">\n    <child>\n      <object class=\"GtkLabel\" id=\"title_lbl\"/>\n    </child>\n    <child>\n      <object class=\"AdwSwitchRow\" id=\"dark-row\"/>\n    </child>\n    <child>\n      <object class=\"GtkFlowBox\" id=\"custom_grid\"/>\n    </child>\n    <child>\n      <object class=\"GtkButton\"/>\n    </child>\n    <child>\n      <object class=\"AdwBottomSheet\" id=\"type\"/>\n    </child>\n  </object>\n</interface>"
+    let data = std.bytes.of_str(ui_xml)
+    let g1 = generate_ui_template(data, "main_view.ui", "demo_app", "MainView")
+    let g2 = generate_ui_template(data, "main_view.ui", "demo_app", "MainView")
+
+    assert g1.content == g2.content
+    assert g1.stats.objects_found == 5u64
+    assert g1.stats.getters_emitted == 5u64
+    assert g1.content.contains("namespace demo_app\n")
+    assert g1.content.contains("pub linear struct MainView {")
+    assert g1.content.contains("priv template: gtk.Template")
+    assert g1.content.contains("pub fn MainView.load(ui_xml: str) -> MainView needs { gtk.GtkSys } fails { gobject.GError }")
+    assert g1.content.contains("pub fn MainView.root_box(t: MainView) -> gobject.Owned<gtk.BoxWidget>")
+    assert g1.content.contains("pub fn MainView.title_lbl(t: MainView) -> gobject.Owned<gtk.Label>")
+    assert g1.content.contains("pub fn MainView.dark_row(t: MainView) -> gobject.Owned<adw.SwitchRow>")
+    assert g1.content.contains("t.template.get<adw.SwitchRow>(\"dark-row\")?")
+    assert g1.content.contains("pub fn MainView.custom_grid(t: MainView) -> gobject.Owned<gtk.Widget>")
+    assert g1.content.contains("pub fn MainView.type_(t: MainView) -> gobject.Owned<adw.BottomSheet>")
+    assert g1.content.contains("pub fn MainView.close(move t: MainView) needs { gobject.GObjectSys }")
+    assert !g1.content.contains("std.Unsafe")
+}

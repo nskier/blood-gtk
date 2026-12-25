@@ -61,6 +61,39 @@ pub fn Window.remove_css_class(obj: gobject.Owned<Window>, css_class: str) needs
     GtkSys.widget_remove_css_class(gobject.as_handle<Window>(obj).raw(), css_class)
 }
 
+/// `GtkHeaderBar` (parent chain: Gtk.Widget; 1 constructors, 11 methods).
+pub fn HeaderBar.into_widget(move obj: gobject.Owned<HeaderBar>) -> gobject.Owned<Widget> {
+    gobject.upcast<HeaderBar, Widget>(move obj)
+}
+
+pub fn HeaderBar.as_widget(obj: gobject.Owned<HeaderBar>) -> gobject.Handle {
+    gobject.as_handle<HeaderBar>(obj)
+}
+
+@inline
+pub fn HeaderBar.with_widget<R: ?Discard>(
+    obj: gobject.Owned<HeaderBar>,
+    f: |gobject.Handle| -> R from { f },
+) -> R {
+    f(gobject.as_handle<HeaderBar>(obj))
+}
+
+pub fn HeaderBar.set_visible(obj: gobject.Owned<HeaderBar>, visible: bool) needs { GtkSys } {
+    GtkSys.widget_set_visible(gobject.as_handle<HeaderBar>(obj).raw(), if visible { 1i32 } else { 0i32 })
+}
+
+pub fn HeaderBar.set_sensitive(obj: gobject.Owned<HeaderBar>, sensitive: bool) needs { GtkSys } {
+    GtkSys.widget_set_sensitive(gobject.as_handle<HeaderBar>(obj).raw(), if sensitive { 1i32 } else { 0i32 })
+}
+
+pub fn HeaderBar.add_css_class(obj: gobject.Owned<HeaderBar>, css_class: str) needs { GtkSys } {
+    GtkSys.widget_add_css_class(gobject.as_handle<HeaderBar>(obj).raw(), css_class)
+}
+
+pub fn HeaderBar.remove_css_class(obj: gobject.Owned<HeaderBar>, css_class: str) needs { GtkSys } {
+    GtkSys.widget_remove_css_class(gobject.as_handle<HeaderBar>(obj).raw(), css_class)
+}
+
 /// `GtkBox` (parent chain: Gtk.Widget; 1 constructors, 13 methods).
 pub fn BoxWidget.into_widget(move obj: gobject.Owned<BoxWidget>) -> gobject.Owned<Widget> {
     gobject.upcast<BoxWidget, Widget>(move obj)

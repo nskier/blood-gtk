@@ -25,8 +25,9 @@ adw.enum DialogPresentationMode
 adw.enum AccentColor
 adw.enum ViewSwitcherPolicy
 
-# GTK4 classes (22) — 10 existing phantom structs in pkg/gtk/gtk.blood + 12 new widget structs
+# GTK4 classes (23) — 11 existing phantom structs in pkg/gtk/gtk.blood + 12 new widget structs
 gtk.class Window
+gtk.class HeaderBar
 gtk.class Box
 gtk.class Label
 gtk.class Button
@@ -49,7 +50,7 @@ gtk.class Revealer
 gtk.class Popover
 gtk.class MenuButton
 
-# Libadwaita classes (22) — 10 existing phantom structs in pkg/adw/adw.blood + 12 new widget structs
+# Libadwaita classes (25) — 10 existing phantom structs in pkg/adw/adw.blood + 15 new widget structs
 adw.class ApplicationWindow
 adw.class ToolbarView
 adw.class HeaderBar
@@ -72,3 +73,6 @@ adw.class SpinRow
 adw.class ExpanderRow
 adw.class NavigationView
 adw.class OverlaySplitView
+adw.class ViewStack
+adw.class ViewSwitcher
+adw.class BottomSheet

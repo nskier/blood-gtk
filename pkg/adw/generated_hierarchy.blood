@@ -27,6 +27,12 @@ namespace adw
 @derive(Copy, Eq) pub struct NavigationView {}
 /// `AdwOverlaySplitView` (parent: `Gtk.Widget`, 1 constructors, 24 methods).
 @derive(Copy, Eq) pub struct OverlaySplitView {}
+/// `AdwViewStack` (parent: `Gtk.Widget`, 1 constructors, 21 methods).
+@derive(Copy, Eq) pub struct ViewStack {}
+/// `AdwViewSwitcher` (parent: `Gtk.Widget`, 1 constructors, 4 methods).
+@derive(Copy, Eq) pub struct ViewSwitcher {}
+/// `AdwBottomSheet` (parent: `Gtk.Widget`, 1 constructors, 24 methods).
+@derive(Copy, Eq) pub struct BottomSheet {}
 
 /// `AdwApplicationWindow` (parent chain: Gtk.ApplicationWindow -> Gtk.Window -> Gtk.Widget; 1 constructors, 8 methods).
 pub fn ApplicationWindow.into_widget(move obj: gobject.Owned<ApplicationWindow>) -> gobject.Owned<gtk.Widget> {
@@ -1104,4 +1110,103 @@ pub fn OverlaySplitView.add_css_class(obj: gobject.Owned<OverlaySplitView>, css_
 
 pub fn OverlaySplitView.remove_css_class(obj: gobject.Owned<OverlaySplitView>, css_class: str) needs { gtk.GtkSys } {
     gtk.GtkSys.widget_remove_css_class(gobject.as_handle<OverlaySplitView>(obj).raw(), css_class)
+}
+
+/// `AdwViewStack` (parent chain: Gtk.Widget; 1 constructors, 21 methods).
+pub fn ViewStack.into_widget(move obj: gobject.Owned<ViewStack>) -> gobject.Owned<gtk.Widget> {
+    gobject.upcast<ViewStack, gtk.Widget>(move obj)
+}
+
+pub fn ViewStack.as_widget(obj: gobject.Owned<ViewStack>) -> gobject.Handle {
+    gobject.as_handle<ViewStack>(obj)
+}
+
+@inline
+pub fn ViewStack.with_widget<R: ?Discard>(
+    obj: gobject.Owned<ViewStack>,
+    f: |gobject.Handle| -> R from { f },
+) -> R {
+    f(gobject.as_handle<ViewStack>(obj))
+}
+
+pub fn ViewStack.set_visible(obj: gobject.Owned<ViewStack>, visible: bool) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_set_visible(gobject.as_handle<ViewStack>(obj).raw(), if visible { 1i32 } else { 0i32 })
+}
+
+pub fn ViewStack.set_sensitive(obj: gobject.Owned<ViewStack>, sensitive: bool) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_set_sensitive(gobject.as_handle<ViewStack>(obj).raw(), if sensitive { 1i32 } else { 0i32 })
+}
+
+pub fn ViewStack.add_css_class(obj: gobject.Owned<ViewStack>, css_class: str) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_add_css_class(gobject.as_handle<ViewStack>(obj).raw(), css_class)
+}
+
+pub fn ViewStack.remove_css_class(obj: gobject.Owned<ViewStack>, css_class: str) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_remove_css_class(gobject.as_handle<ViewStack>(obj).raw(), css_class)
+}
+
+/// `AdwViewSwitcher` (parent chain: Gtk.Widget; 1 constructors, 4 methods).
+pub fn ViewSwitcher.into_widget(move obj: gobject.Owned<ViewSwitcher>) -> gobject.Owned<gtk.Widget> {
+    gobject.upcast<ViewSwitcher, gtk.Widget>(move obj)
+}
+
+pub fn ViewSwitcher.as_widget(obj: gobject.Owned<ViewSwitcher>) -> gobject.Handle {
+    gobject.as_handle<ViewSwitcher>(obj)
+}
+
+@inline
+pub fn ViewSwitcher.with_widget<R: ?Discard>(
+    obj: gobject.Owned<ViewSwitcher>,
+    f: |gobject.Handle| -> R from { f },
+) -> R {
+    f(gobject.as_handle<ViewSwitcher>(obj))
+}
+
+pub fn ViewSwitcher.set_visible(obj: gobject.Owned<ViewSwitcher>, visible: bool) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_set_visible(gobject.as_handle<ViewSwitcher>(obj).raw(), if visible { 1i32 } else { 0i32 })
+}
+
+pub fn ViewSwitcher.set_sensitive(obj: gobject.Owned<ViewSwitcher>, sensitive: bool) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_set_sensitive(gobject.as_handle<ViewSwitcher>(obj).raw(), if sensitive { 1i32 } else { 0i32 })
+}
+
+pub fn ViewSwitcher.add_css_class(obj: gobject.Owned<ViewSwitcher>, css_class: str) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_add_css_class(gobject.as_handle<ViewSwitcher>(obj).raw(), css_class)
+}
+
+pub fn ViewSwitcher.remove_css_class(obj: gobject.Owned<ViewSwitcher>, css_class: str) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_remove_css_class(gobject.as_handle<ViewSwitcher>(obj).raw(), css_class)
+}
+
+/// `AdwBottomSheet` (parent chain: Gtk.Widget; 1 constructors, 24 methods).
+pub fn BottomSheet.into_widget(move obj: gobject.Owned<BottomSheet>) -> gobject.Owned<gtk.Widget> {
+    gobject.upcast<BottomSheet, gtk.Widget>(move obj)
+}
+
+pub fn BottomSheet.as_widget(obj: gobject.Owned<BottomSheet>) -> gobject.Handle {
+    gobject.as_handle<BottomSheet>(obj)
+}
+
+@inline
+pub fn BottomSheet.with_widget<R: ?Discard>(
+    obj: gobject.Owned<BottomSheet>,
+    f: |gobject.Handle| -> R from { f },
+) -> R {
+    f(gobject.as_handle<BottomSheet>(obj))
+}
+
+pub fn BottomSheet.set_visible(obj: gobject.Owned<BottomSheet>, visible: bool) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_set_visible(gobject.as_handle<BottomSheet>(obj).raw(), if visible { 1i32 } else { 0i32 })
+}
+
+pub fn BottomSheet.set_sensitive(obj: gobject.Owned<BottomSheet>, sensitive: bool) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_set_sensitive(gobject.as_handle<BottomSheet>(obj).raw(), if sensitive { 1i32 } else { 0i32 })
+}
+
+pub fn BottomSheet.add_css_class(obj: gobject.Owned<BottomSheet>, css_class: str) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_add_css_class(gobject.as_handle<BottomSheet>(obj).raw(), css_class)
+}
+
+pub fn BottomSheet.remove_css_class(obj: gobject.Owned<BottomSheet>, css_class: str) needs { gtk.GtkSys } {
+    gtk.GtkSys.widget_remove_css_class(gobject.as_handle<BottomSheet>(obj).raw(), css_class)
 }
