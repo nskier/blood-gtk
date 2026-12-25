@@ -19,6 +19,7 @@ pub enum Cmd<Msg> {
     OpenFile { tag: str, title: str }
     SaveFile { tag: str, title: str, initial_name: str }
     SelectFolder { tag: str, title: str }
+    SetVListRows { key: str, rows_tsv: str }
     Quit
 }
 
@@ -104,6 +105,12 @@ pub fn Cmds.save_file<Msg>(mut c: Cmds<Msg>, tag: str, title: str, initial_name:
 /// Present an async native `GtkFileDialog` to select a folder; result routes to `v.on_file(tag, ...)`.
 pub fn Cmds.select_folder<Msg>(mut c: Cmds<Msg>, tag: str, title: str) {
     c.items.push(.SelectFolder { tag: tag.clone(), title: title.clone() })
+}
+
+/// Upload newline-delimited `"BADGE\tTITLE\tSUBTITLE"` rows directly into a `v.vlist_slot(key, ...)`
+/// widget and immediately drop the Blood buffer after GTK's C arena copies it (zero duplicate RAM).
+pub fn Cmds.set_vlist_rows<Msg>(mut c: Cmds<Msg>, key: str, move rows_tsv: str) {
+    c.items.push(.SetVListRows { key: key.clone(), rows_tsv })
 }
 
 /// Close the window and exit the application cleanly.

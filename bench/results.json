@@ -345,85 +345,84 @@
       "build": {
         "binary": "/home/nick/Projects/blood-gtk/bench/blood-adw-app/bench_blood_adw_app_stripped",
         "unstripped_binary": "/home/nick/Projects/blood-gtk/bench/blood-adw-app/bench_blood_adw_app",
-        "stripped_bytes": 757552,
-        "unstripped_bytes": 757872,
+        "stripped_bytes": 773936,
+        "unstripped_bytes": 774256,
         "ldd_count": 113,
-        "clean_build_s": 2.887,
-        "incr_build_s": 0.074,
-        "incr_code_build_s": 1.141
+        "clean_build_s": 2.515,
+        "incr_build_s": 0.896
       },
       "startup_cairo": {
         "samples_ms": [
-          148.926,
-          143.519,
-          157.827,
-          148.015,
-          151.738
+          143.308,
+          134.226,
+          133.338,
+          132.538,
+          132.324
         ],
-        "median_ms": 148.926,
-        "mean_ms": 150.005,
-        "min_ms": 143.519,
-        "max_ms": 157.827
+        "median_ms": 133.338,
+        "mean_ms": 135.147,
+        "min_ms": 132.324,
+        "max_ms": 143.308
       },
       "startup_vulkan": {
         "samples_ms": [
-          382.124,
-          605.882,
-          378.138,
-          377.228,
-          407.052
+          420.894,
+          368.383,
+          365.455,
+          362.304,
+          376.855
         ],
-        "median_ms": 382.124,
-        "mean_ms": 430.085,
-        "min_ms": 377.228,
-        "max_ms": 605.882
+        "median_ms": 368.383,
+        "mean_ms": 378.778,
+        "min_ms": 362.304,
+        "max_ms": 420.894
       },
       "rss_cairo": {
-        "rss_mb": 122.42,
-        "pss_mb": 93.65,
-        "private_dirty_mb": 72.64,
-        "vmhwm_mb": 122.42,
+        "rss_mb": 88.79,
+        "pss_mb": 60.83,
+        "private_dirty_mb": 39.64,
+        "vmhwm_mb": 89.65,
         "rows": 100000
       },
       "rss_vulkan": {
-        "rss_mb": 230.55,
-        "pss_mb": 203.77,
-        "private_dirty_mb": 106.4,
-        "vmhwm_mb": 245.38,
+        "rss_mb": 190.75,
+        "pss_mb": 127.61,
+        "private_dirty_mb": 62.57,
+        "vmhwm_mb": 205.58,
         "rows": 100000
       },
       "update_single": {
         "trials_us": [
-          2.7113,
-          2.6643,
-          2.7052
+          2.7323,
+          2.71,
+          2.7267
         ],
-        "median_us": 2.7052,
-        "median_total_ms": 2.7052,
+        "median_us": 2.7267,
+        "median_total_ms": 2.7267,
         "iters": 1000,
         "prop_mutations": 1,
         "memo_skipped": 2
       },
       "update_single_nomemo": {
         "trials_us": [
-          5.973,
-          5.8538,
-          5.8741
+          6.1284,
+          6.2173,
+          6.0479
         ],
-        "median_us": 5.8741,
-        "median_total_ms": 5.8741,
+        "median_us": 6.1284,
+        "median_total_ms": 6.1284,
         "iters": 1000,
         "prop_mutations": 1,
         "memo_skipped": 0
       },
       "update_batch50": {
         "trials_us": [
-          34.7784,
-          35.2939,
-          34.3716
+          35.3723,
+          35.526,
+          35.0662
         ],
-        "median_us": 34.7784,
-        "median_total_ms": 34.7784,
+        "median_us": 35.3723,
+        "median_total_ms": 35.3723,
         "iters": 1000,
         "prop_mutations": 50
       },
@@ -432,10 +431,10 @@
         "matched_vulkan": 16667,
         "bytes_err": 618403,
         "bytes_vulkan": 2101728,
-        "compute_err_ms": 6.377,
-        "compute_vulkan_ms": 5.067,
-        "full_err_ms": 31.386,
-        "full_vulkan_ms": 31.151
+        "compute_err_ms": 6.371,
+        "compute_vulkan_ms": 5.03,
+        "full_err_ms": 30.526,
+        "full_vulkan_ms": 29.535
       }
     }
   }

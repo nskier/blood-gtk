@@ -101,6 +101,7 @@ pub struct Reconciler {
     priv nodes: Vec<CommittedNode> = []
     priv free_indices: Vec<u64> = []
     priv key_to_idx: Map<u64, u64> = Map.new<u64, u64>()
+    priv vlist_by_key: Map<str, u64> = Map.new<str, u64>()
     priv handle_scratch: Vec<u64> = []
     priv root_handle: u64 = 0u64
     priv app_handle: u64 = 0u64
@@ -111,6 +112,11 @@ pub fn Reconciler.new() -> Reconciler {
     Reconciler {
         handle_scratch: Vec.with_capacity<u64>(256u64),
     }
+}
+
+/// Look up a live committed `.VList` widget handle by its logical key.
+pub fn Reconciler.vlist_handle(r: Reconciler, key: str) -> Option<u64> {
+    r.vlist_by_key.lookup(key)
 }
 
 priv fn free_slot<Msg>(mut decl: Decl<Msg>, kh: u64, slot: u32) {
@@ -719,10 +725,12 @@ priv fn Reconciler.sync_props<Msg>(
             }
         }
         .VList => {
+            let payload_idx = decl.int1[d_idx]
             let new_rev = decl.revs[d_idx]
-            if is_new || new_rev != r.nodes[c_idx].rev {
-                let s = span_to_str(decl.text_pool, sp1)
-                Backend.set_vlist_rows(h, s)
+            if payload_idx != -2i32 && (is_new || new_rev != r.nodes[c_idx].rev) {
+                if payload_idx >= 0i32 && payload_idx.to_u64() < decl.vlist_payloads.len() {
+                    Backend.set_vlist_rows(h, decl.vlist_payloads[payload_idx.to_u64()])
+                }
                 r.nodes[c_idx].rev = new_rev
                 stats.prop_mutations += 1u64
             }
@@ -874,6 +882,10 @@ priv fn Reconciler.reconcile_node<Msg>(
                 let bp = decl.int1[d_idx]
                 Backend.window_add_bool_breakpoint(win_handle, "max-width: ${bp}sp", created.main, "collapsed", true)
             }
+            if kind == .VList {
+                r.nodes[c_idx].str1 = key_s.clone()
+                r.vlist_by_key.insert(key_s, created.main)
+            }
             created
         }
 
@@ -896,6 +908,9 @@ priv fn Reconciler.reconcile_node<Msg>(
 
     // Sync properties
     r.sync_props(decl, c_idx, d_idx, is_new, mut stats)
+    if kind == .VList && decl.int1[d_idx] != -2i32 {
+        decl.vlist_prev_rev.insert(kh, decl.revs[d_idx])
+    }
 
     // Reconcile children if container or Memo
     if kind == .Memo {
@@ -1203,6 +1218,9 @@ pub fn Reconciler.commit<Msg>(
             let _ = r.key_to_idx.remove(kh)
             if k == .Memo {
                 let _ = decl.memo_prev.remove(kh)
+            } else if k == .VList {
+                let _ = decl.vlist_prev_rev.remove(kh)
+                let _ = r.vlist_by_key.remove(r.nodes[j].str1)
             } else if k == .Shortcut {
                 Backend.unregister_shortcut(r.app_handle, r.nodes[j].str1, slot)
             }
@@ -1222,6 +1240,22 @@ pub fn Reconciler.commit<Msg>(
             r.free_indices.push(j)
         }
         j += 1u64
+    }
+
+    // Free transient out-of-band VList payloads immediately after GTK upload.
+    if !decl.vlist_payloads.is_empty() {
+        let big = false
+        let pi: u64 = 0u64
+        while pi < decl.vlist_payloads.len() {
+            if decl.vlist_payloads[pi].len() >= 4194304u64 {
+                big = true
+            }
+            pi += 1u64
+        }
+        decl.vlist_payloads = []
+        if big {
+            let _ = std.mem.trim_heap()
+        }
     }
 
     stats
@@ -1313,4 +1347,5 @@ pub fn Reconciler.close(mut r: Reconciler, toast_overlay: u64) needs { Backend }
     r.nodes.clear()
     r.free_indices.clear()
     r.key_to_idx.clear()
+    r.vlist_by_key.clear()
 }

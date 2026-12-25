@@ -19,8 +19,6 @@ pub struct State {
     static_rev: u64 = 1u64
     labels: Vec<str> = []
     keys: Vec<str> = []
-    rows_tsv: str = ""
-    vlist_rev: u64 = 0u64
 }
 
 priv fn make_initial_state(include_vlist: bool, use_memo: bool) -> State {
@@ -38,8 +36,6 @@ priv fn make_initial_state(include_vlist: bool, use_memo: bool) -> State {
         static_rev: 1u64
         labels
         keys
-        rows_tsv: ""
-        vlist_rev: 0u64
     }
 }
 
@@ -146,7 +142,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                 v.size_request(-1i32, 180i32)
 
                 v.scroll("sc_vlist") { mut v =>
-                    v.vlist("logs_vlist", s.rows_tsv, s.vlist_rev, { pos => Msg.ActivateRow { pos } })
+                    v.vlist_slot("logs_vlist", { pos => Msg.ActivateRow { pos } })
                 }
                 v.expand(true, true)
             }
@@ -188,7 +184,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
     }
 }
 
-pub fn on(mut s: State, move msg: Msg, mut _cmds: adw.app.Cmds<Msg>) {
+pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
     match move msg {
         .Noop => {}
         .Tick { iter } => {
@@ -202,8 +198,7 @@ pub fn on(mut s: State, move msg: Msg, mut _cmds: adw.app.Cmds<Msg>) {
             }
         }
         .SetVList { rows_tsv } => {
-            s.rows_tsv = move rows_tsv
-            s.vlist_rev += 1u64
+            cmds.set_vlist_rows("logs_vlist", move rows_tsv)
         }
         .ActivateRow { pos: _ } => {}
     }
@@ -293,7 +288,7 @@ priv fn render_session(mut sess: AppSession) -> adw.app.ReconcileStats needs { a
     let view = adw.app.View.begin<Msg>(move decl)
     draw(sess.state, mut view)
     let populated = view.finish()
-    let stats = sess.rec.commit(mut populated, sess.win, sess.overlay)?
+    let stats = sess.rec.commit(mut populated, sess.win, sess.overlay, sess.app)?
     sess.decl = move populated
     stats
 }
@@ -301,7 +296,32 @@ priv fn render_session(mut sess: AppSession) -> adw.app.ReconcileStats needs { a
 priv fn step_session(mut sess: AppSession, move msg: Msg) -> adw.app.ReconcileStats needs { adw.app.Backend } fails { gobject.GError } {
     sess.cmds.clear()
     on(mut sess.state, move msg, mut sess.cmds)
-    render_session(mut sess)?
+    let emitted = sess.cmds.take_all()
+    let stats = render_session(mut sess)?
+    let big = false
+    for cmd in move emitted {
+        match move cmd {
+            .SetVListRows { key, rows_tsv } => {
+                if sess.rec.vlist_handle(key) is .Some(h) {
+                    if rows_tsv.len() >= 4194304u64 { big = true }
+                    adw.app.Backend.set_vlist_rows(h, rows_tsv)
+                }
+            }
+            _ => {}
+        }
+    }
+    if big {
+        let _ = std.mem.trim_heap()
+    }
+    stats
+}
+
+priv fn load_corpus_into_session(mut sess: AppSession, query: str) -> u64 needs { adw.app.Backend } fails { gobject.GError } {
+    let buf = std.bytes.Bytes.with_capacity(4194304u64)
+    let matched = filter_corpus(query, mut buf)
+    let tsv = try { buf.to_str()? } catch { _ => "" }
+    let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move tsv })?
+    matched
 }
 
 priv fn close_session(mut sess: AppSession) needs { gobject.GObjectSys, adw.app.Backend } {
@@ -358,10 +378,8 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             if mode == "rss-hold" {
                 let sess = open_session(true, false)?
                 defer close_session(mut sess)
-                let buf = std.bytes.Bytes.with_capacity(4194304u64)
-                let matched = filter_corpus(q_empty, mut buf)
-                let tsv = try { buf.to_str()? } catch { _ => "" }
-                let _ = step_session(mut sess, Msg.SetVList { rows_tsv: move tsv })?
+                let matched = load_corpus_into_session(mut sess, q_empty)?
+                let _ = std.mem.trim_heap()
 
                 let frames = wait_for_frames(sess.win, 5u64)
                 let pid = std.os.current_pid()

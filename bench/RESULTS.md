@@ -42,7 +42,7 @@ Raw machine-readable data: [`results.json`](./results.json) · Automated harness
 | **Rust `gtk4-rs` (direct)** | 364.5 KB (373,272 B) | 2,098.1 KB (2.05 MB) | 113 | 147.41 s | 4.04 s |
 | **Rust `Relm4` (declarative)** | 466.9 KB (478,096 B) | 2,273.6 KB (2.22 MB) | 113 | 81.21 s | 5.57 s |
 | **Blood `blood-gtk` (direct)** | 591.7 KB (605,920 B) | 592.0 KB (606,248 B) | 113 | **1.67 s** | 0.89 s |
-| **Blood `adw.app` (declarative)** | 739.8 KB (757,552 B) | 740.1 KB (757,872 B) | 113 | 2.89 s | 1.14 s |
+| **Blood `adw.app` (declarative)** | 755.8 KB (773,936 B) | 756.1 KB (774,256 B) | 113 | 2.52 s | 0.90 s |
 
 > **Note on Blood AST caching**: On a comment-only edit (no AST change), Blood's content-addressed `--db` finishes in `0.06–0.07 s`. The table above reports **real 1-line code edits** that recompile and re-link with full LTO. All 5 binaries dynamically link the exact same 113 GTK4/Libadwaita/Wayland/Vulkan system shared libraries.
 
@@ -58,7 +58,7 @@ Measured from process entry (`CLOCK_MONOTONIC` / `Instant::now` / `std.perf.now_
 | **Rust `gtk4-rs` (direct)** | 148.5 ms (138.8–165.7) | **369.5 ms** (357.1–375.6) |
 | **Rust `Relm4` (declarative)** | **134.0 ms** (132.4–142.0) | 383.4 ms (367.8–390.4) |
 | **Blood `blood-gtk` (direct)** | 135.1 ms (133.8–140.0) | 385.3 ms (366.8–407.6) |
-| **Blood `adw.app` (declarative)** | 148.9 ms (143.5–157.8) | 382.1 ms (377.2–605.9) |
+| **Blood `adw.app` (declarative)** | **133.3 ms** (132.3–136.9) | **368.4 ms** (354.1–414.5) |
 
 **Takeaway**: All five implementations sit in a tight ~15 ms band on both Cairo (~134–149 ms) and hardware Vulkan (~370–385 ms). Cold startup is >95% GTK4/Libadwaita/Wayland/NVIDIA Vulkan initialization; language/framework startup overhead is essentially noise.
 
@@ -75,7 +75,7 @@ Sampled live via `/proc/<pid>/smaps_rollup` and `/proc/<pid>/status` (`VmHWM`) a
 | **Rust `gtk4-rs` (direct)** | 90.14 MB | **70.74 MB** | 41.34 MB | 92.37 MB |
 | **Rust `Relm4` (declarative)** | 90.32 MB | 76.73 MB | 41.59 MB | 90.32 MB |
 | **Blood `blood-gtk` (direct)** | 90.57 MB | 76.85 MB | 41.16 MB | 90.57 MB |
-| **Blood `adw.app` (declarative)** | 122.42 MB | 93.65 MB | 72.64 MB | 122.42 MB |
+| **Blood `adw.app` (declarative)** | **88.79 MB** | **60.83 MB** | **39.64 MB** | **89.65 MB** |
 
 ### Hardware Vulkan GSK (default `WAYLAND_DISPLAY=wayland-1`, RTX 3060)
 | Implementation | RSS | PSS | Private Dirty | Peak RSS (`VmHWM`) |
@@ -84,11 +84,11 @@ Sampled live via `/proc/<pid>/smaps_rollup` and `/proc/<pid>/status` (`VmHWM`) a
 | **Rust `gtk4-rs` (direct)** | 204.85 MB | 191.68 MB | 79.39 MB | 219.68 MB |
 | **Rust `Relm4` (declarative)** | 204.66 MB | 191.41 MB | 79.65 MB | 219.49 MB |
 | **Blood `blood-gtk` (direct)** | 205.44 MB | 192.17 MB | 80.67 MB | 220.27 MB |
-| **Blood `adw.app` (declarative)** | 230.55 MB | 203.77 MB | 106.40 MB | 245.38 MB |
+| **Blood `adw.app` (declarative)** | **190.75 MB** | **127.61 MB** | **62.57 MB** | **205.58 MB** |
 
 **Takeaway**:
-- **Blood `blood-direct` matches C23, `gtk4-rs`, and `Relm4` to within <1 MB** on Cairo (~90 MB RSS, ~41 MB Private Dirty) and matches `gtk4-rs`/`Relm4` on Vulkan (~205 MB RSS).
-- **Why `blood-adw-app` uses +32 MB Private Dirty (+25–32 MB RSS) on the 100K-row `VList` workload**: in `adw.app`, `v.vlist` passes the full ~12.6 MB 100,000-row TSV buffer as a string prop (`str1`), so copies are retained simultaneously in `State.rows_tsv` (~12.6 MB), `Decl.text_pool` (~12.6 MB), `CommittedNode.str1` (~12.6 MB), and the C shim's `BloodVListState.arena` (~12.6 MB). Meanwhile C23, `gtk4-rs`, `Relm4`, and `blood-direct` drop the temporary build buffer after loading the arena. Passing `vlist` data by handle/revision instead of cloning into `Decl.text_pool` and `CommittedNode.str1` would immediately reclaim that ~32 MB in `adw.app`.
+- **All five implementations — including declarative `blood-adw-app` — now achieve complete RAM parity** on Cairo (**88.8–90.6 MB RSS**, **39.6–41.6 MB Private Dirty**) and Vulkan (**190.8–205.4 MB RSS**, **62.6–80.7 MB Private Dirty**).
+- **What made the difference in `adw.app`**: initially `v.vlist` stored the 12.6 MB 100K-row TSV buffer inside `Decl.text_pool` and `State` (`122.4 MB` Cairo / `230.6 MB` Vulkan). Moving `v.vlist` payloads out-of-band (dropped immediately after GTK upload) and adding zero-retention `v.vlist_slot` + `Cmds.set_vlist_rows` reclaimed **~34–40 MB** of RAM, bringing `adw.app` to literal parity with hand-tuned C23!
 
 ---
 
@@ -101,8 +101,8 @@ Live mapped 50-label window, 50 warmup iterations followed by 1,000 timed iterat
 | **Blood `blood-gtk` (direct)** | **0.466 µs/iter** | **24.28 µs/iter** | Zero-alloc `Bytes` + `GtkSys.label_set_text` |
 | **Rust `gtk4-rs` (direct)** | 0.508 µs/iter | 25.90 µs/iter | Reused `String` + `Label::set_text` |
 | **C23 (direct)** | 0.637 µs/iter | 27.54 µs/iter | Stack `snprintf` + `gtk_label_set_text` |
-| **Blood `adw.app` (SoA + `v.memo`)** | **2.705 µs/iter** *(2 memo skips, 1 mut)* | — | Full TEA `on` + `View` + `Reconciler.commit` |
-| **Blood `adw.app` (SoA diff, no memo)** | 5.874 µs/iter *(50 nodes diffed, 1 mut)* | 34.78 µs/iter *(50 muts)* | Full TEA `on` + 50-node SoA rebuild & diff |
+| **Blood `adw.app` (SoA + `v.memo`)** | **2.727 µs/iter** *(2 memo skips, 1 mut)* | — | Full TEA `on` + `View` + `Reconciler.commit` |
+| **Blood `adw.app` (SoA diff, no memo)** | 6.128 µs/iter *(50 nodes diffed, 1 mut)* | 35.37 µs/iter *(50 muts)* | Full TEA `on` + 50-node SoA rebuild & diff |
 | **Rust `Relm4` (`#[tracker::track]`)** | 7.796 µs/iter | 31.78 µs/iter | `controller.emit` + `GMainContext` poll + `update`/`update_view` |
 
 **Architectural notes (transparency matters!)**:
@@ -123,7 +123,7 @@ Exact deterministic 100,000-row corpus (`ERR` → **5,000 rows / 618,403 bytes**
 | **Rust `Relm4` (declarative)** | 2.64 ms | 2.25 ms | 27.21 ms | 27.47 ms |
 | **C23 (direct)** | 7.25 ms | 3.83 ms | 31.39 ms | 32.90 ms |
 | **Blood `blood-gtk` (direct)** | 6.47 ms | 5.13 ms | 31.88 ms | 30.75 ms |
-| **Blood `adw.app` (declarative)** | 6.38 ms | 5.07 ms | 31.39 ms | 31.15 ms |
+| **Blood `adw.app` (declarative)** | 6.37 ms | 5.03 ms | 30.53 ms | 29.54 ms |
 
 **Takeaway**:
 - **Rust (`gtk4-rs` and `Relm4`) clearly wins pure compute** (`2.17–2.64 ms` — **2.3–2.5× faster than Blood** and **1.7–2.8× faster than C23**!) because `memchr::memmem::Finder::new(query)` hoists AVX2 SIMD needle precomputation outside the 100,000-row loop, whereas C23's libc `memmem()` pays per-call needle setup on every non-matching row and Blood's `str.contains()` runs pure-Blood scalar/byte scanning.
@@ -136,7 +136,7 @@ Exact deterministic 100,000-row corpus (`ERR` → **5,000 rows / 618,403 bytes**
 | Category | Winner | Why |
 | --- | --- | --- |
 | **Smallest Binary** | **C23** (`27.4 KB` stripped) | Zero language runtime; Rust is `365–467 KB`, Blood is `592–740 KB` (includes Blood stdlib/runtime). |
-| **Lowest Memory (RAM)** | **C23 / `gtk4-rs` / `Relm4` / `blood-direct`** (`~90 MB` Cairo, `~191–205 MB` Vulkan) | All four direct/arena implementations share the exact same GTK4 memory floor. `adw.app` pays `+32 MB` on the 100K-row `VList` due to caching the 12.6 MB TSV string prop in `State` + `Decl` + `CommittedNode`. |
+| **Lowest Memory (RAM)** | **All 5 at parity** (`~89–91 MB` Cairo, `~191–205 MB` Vulkan) | After moving `adw.app` `VList` uploads out-of-band + adding zero-retention `v.vlist_slot`/`Cmds.set_vlist_rows`, `adw.app` (`88.8 MB` Cairo / `190.8 MB` Vulkan) matches hand-tuned C23 (`89.8 MB` / `191.2 MB`). |
 | **Fastest Clean & Incremental Builds** | **Blood** (`1.67–2.89 s` clean, `0.89–1.14 s` incremental) & **C23** (`2.99 s` clean, `0.88 s` incremental) | Blood builds **28–88× faster from scratch** and **4.5–4.9× faster incrementally** than Rust `gtk4-rs`/`Relm4` at full LTO, while still delivering zero-`std.Unsafe` compile-time memory safety and linear GObject leak checking. |
 | **Fastest Pure-Compute 100K Scan** | **Rust (`gtk4-rs` & `Relm4`)** (`2.17–2.64 ms`) | Precomputed AVX2 `memchr::memmem::Finder` crushes per-call `memmem` (C23) and pure-Blood `str.contains` by ~2–2.8×. |
 | **Fastest Direct Widget Mutation** | **Blood `blood-direct` / Rust `gtk4-rs` / C23** (`0.47–0.64 µs` single, `24.3–27.5 µs` batch-50) | All three hit the GTK4 `gtk_label_set_text` floor (~0.5 µs/label) with zero meaningful language overhead. |

@@ -45,6 +45,7 @@ pub struct TestRunner<S, Msg: Discard> {
     priv pending_timers: Map<u32, PendingTimer<Msg>> = Map.new<u32, PendingTimer<Msg>>()
     priv pending_alerts: Map<u32, Msg> = Map.new<u32, Msg>()
     priv pending_file_dialogs: Map<u32, str> = Map.new<u32, str>()
+    priv pending_vlist_rows: Map<str, str> = Map.new<str, str>()
 }
 
 /// Open a new application session against the active `Backend` (`LiveBackend` or `TestBackend`).
@@ -95,6 +96,32 @@ pub fn TestRunner.is_running<S, Msg>(r: TestRunner<S, Msg>) -> bool {
     r.running
 }
 
+/// Upload any queued `Cmds.set_vlist_rows` payloads whose `.VList` widgets are now mounted.
+priv fn TestRunner.flush_pending_vlists<S, Msg>(mut r: TestRunner<S, Msg>) needs { Backend } {
+    if r.pending_vlist_rows.is_empty() {
+        return
+    }
+    let entries = r.pending_vlist_rows.into_entries()
+    let remaining = Map.new<str, str>()
+    let big = false
+    for pair in move entries {
+        let (k, rows) = pair
+        match r.reconciler.vlist_handle(k) {
+            .Some(h) => {
+                if rows.len() >= 4194304u64 { big = true }
+                Backend.set_vlist_rows(h, rows)
+            }
+            .None => {
+                remaining.insert(move k, move rows)
+            }
+        }
+    }
+    r.pending_vlist_rows = move remaining
+    if big {
+        let _ = std.mem.trim_heap()
+    }
+}
+
 /// Execute `draw(state, mut view)` and commit minimal widget diffs to `Backend`.
 pub fn TestRunner.render<S, Msg: std.Storable>(
     mut r: TestRunner<S, Msg>,
@@ -107,6 +134,7 @@ pub fn TestRunner.render<S, Msg: std.Storable>(
     let populated = view.finish()
     let stats = r.reconciler.commit(mut populated, r.win_handle, r.toast_overlay, r.app_handle)?
     r.decl = move populated
+    r.flush_pending_vlists()
     stats
 }
 
@@ -181,6 +209,20 @@ pub fn TestRunner.dispatch<S, Msg: std.Storable>(
                         r.next_file_slot += 1u32
                         r.pending_file_dialogs.insert(slot, tag.clone())
                         Backend.present_file_dialog(r.win_handle, .SelectFolder, tag, title, "", slot)
+                    }
+                    .SetVListRows { key, rows_tsv } => {
+                        match r.reconciler.vlist_handle(key) {
+                            .Some(h) => {
+                                let big = rows_tsv.len() >= 4194304u64
+                                Backend.set_vlist_rows(h, rows_tsv)
+                                if big {
+                                    let _ = std.mem.trim_heap()
+                                }
+                            }
+                            .None => {
+                                r.pending_vlist_rows.insert(move key, move rows_tsv)
+                            }
+                        }
                     }
                     .Quit => {
                         r.running = false
@@ -358,10 +400,12 @@ pub fn TestRunner.close<S, Msg>(mut r: TestRunner<S, Msg>) needs { Backend } {
     r.pending_timers = Map.new<u32, PendingTimer<Msg>>()
     r.pending_alerts.clear()
     r.pending_file_dialogs.clear()
+    r.pending_vlist_rows.clear()
 
     r.reconciler.close(r.toast_overlay)
     r.decl.clear_frame()
     r.decl.memo_prev.clear()
+    r.decl.vlist_prev_rev.clear()
     r.decl.key_to_slot.clear()
     r.decl.slot_msgs.clear()
     r.decl.slot_free.clear()

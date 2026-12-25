@@ -183,6 +183,10 @@ pub struct Decl<Msg: Discard> {
     memo_prev: Map<u64, u64> = Map.new<u64, u64>()
     memo_skipped: u64 = 0u64
 
+    // Out-of-band VList payloads (never stored in persistent `text_pool`, freed right after commit).
+    vlist_prev_rev: Map<u64, u64> = Map.new<u64, u64>()
+    vlist_payloads: Vec<str> = []
+
     // Inline payload event probe state (active only during payload event resolution)
     probing: bool = false
     probe_done: bool = false
@@ -240,6 +244,7 @@ pub fn Decl.clear_frame<Msg>(mut d: Decl<Msg>) {
     d.css_tail.clear()
     d.css_links.clear()
     d.menu_items.clear()
+    d.vlist_payloads = []
     d.memo_skipped = 0u64
     d.probing = false
     d.probe_done = false
@@ -1115,7 +1120,7 @@ pub fn View.banner<Msg>(mut v: View<Msg>, key: str, title: str, button_label: st
 }
 
 /// Virtualized `GtkListView` accepting newline-delimited `"BADGE\tTITLE\tSUBTITLE"` rows.
-/// Rows are ONLY re-uploaded to GTK when `rev` changes, keeping warm redraws O(1).
+/// Rows are kept out of `Decl.text_pool`, only copied when `rev` changes, and freed right after commit.
 pub fn View.vlist<Msg>(
     mut v: View<Msg>,
     key: str,
@@ -1127,9 +1132,38 @@ pub fn View.vlist<Msg>(
         v.decl.probe_resolved = .Some(on_activate(v.decl.probe_a.to_u32()))
         return
     }
+    let payload_idx: i32 = -1i32
+    if !v.decl.probing {
+        let kh = mix_key_hash(v.cur_key_hash, key)
+        let unchanged = match v.decl.vlist_prev_rev.lookup(kh) {
+            .Some(prev) => prev == rev
+            .None => false
+        }
+        if !unchanged {
+            payload_idx = v.decl.vlist_payloads.len().to_i32()
+            v.decl.vlist_payloads.push(rows_tsv.clone())
+        }
+    }
     let _ = v.push_node(
-        .VList, key, .None, rows_tsv, "", "", false, "", 0i32, .Vertical, .None,
+        .VList, key, .None, "", "", "", false, "", payload_idx, .Vertical, .None,
         0.0, 0.0, 0.0, 0.0, rev, false, true, .None,
+    )
+}
+
+/// Command-driven virtualized `GtkListView` whose rows are uploaded zero-retention via
+/// `cmds.set_vlist_rows(key, move rows_tsv)`, avoiding duplicate copies in `State` or `Decl`.
+pub fn View.vlist_slot<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    on_activate: (u32) -> Msg,
+) {
+    if v.match_probe(key, gobject.EV_ROW_ACTIVATED) {
+        v.decl.probe_resolved = .Some(on_activate(v.decl.probe_a.to_u32()))
+        return
+    }
+    let _ = v.push_node(
+        .VList, key, .None, "", "", "", false, "", -2i32, .Vertical, .None,
+        0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
     )
 }
 

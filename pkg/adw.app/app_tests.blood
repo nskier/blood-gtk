@@ -1127,3 +1127,74 @@ test "v2_widgets_combo_spin_expander_bottom_sheet_and_view_stack" {
         assert c.batch_depth == 0i32
     }
 }
+
+
+// ============================================================================
+// Test 11: Zero-Bloat VList (`v.vlist` out-of-band + `v.vlist_slot` + `Cmds.set_vlist_rows`)
+// ============================================================================
+
+@derive(Eq, Show)
+enum VListMemMsg {
+    UploadSlot { rows: str }
+    Activated { pos: u32 }
+}
+
+struct VListMemState {
+    prop_rows: str = ""
+    prop_rev: u64 = 1u64
+    activated_pos: u32 = 999u32
+}
+
+fn draw_vlist_mem(s: VListMemState, mut v: View<VListMemMsg>) {
+    v.vbox("vl_root", 0i32) { mut v =>
+        v.vlist("vl_prop", s.prop_rows, s.prop_rev, { pos => .Activated { pos } })
+        v.vlist_slot("vl_slot", { pos => .Activated { pos } })
+    }
+}
+
+fn on_vlist_mem(mut s: VListMemState, move msg: VListMemMsg, mut cmds: Cmds<VListMemMsg>) {
+    match move msg {
+        .UploadSlot { rows } => cmds.set_vlist_rows("vl_slot", move rows)
+        .Activated { pos } => s.activated_pos = pos
+    }
+}
+
+test "vlist_zero_text_pool_bloat_and_slot_cmd" {
+    provide { TestBackend } {
+        let b = std.bytes.Bytes.with_capacity(131072u64)
+        let i: u64 = 0u64
+        while i < 2000u64 {
+            b.push_str("INFO\tRow #")
+            b.push_u64(i)
+            b.push_str("\tzero-bloat virtualized row payload\n")
+            i += 1u64
+        }
+        let big_tsv = b.to_str()?
+        assert big_tsv.len() > 90000u64
+
+        let st = VListMemState { prop_rows: big_tsv.clone(), prop_rev: 1u64 }
+        let app = TestRunner.open<VListMemState, VListMemMsg>(RunConfig { title: "VListMem" }, move st)?
+        let _ = app.render(draw_vlist_mem)?
+
+        assert TestControl.counters().vlist_uploads == 1u64
+        assert must_widget("vl_prop")?.vlist_rows.len() == big_tsv.len()
+
+        // Warm redraw with unchanged rev -> 0 uploads, 0 prop mutations!
+        let st_warm = app.render(draw_vlist_mem)?
+        assert st_warm.prop_mutations == 0u64
+        assert TestControl.counters().vlist_uploads == 1u64
+
+        // Command-driven zero-retention `v.vlist_slot` + `Cmds.set_vlist_rows`
+        let _ = app.send(.UploadSlot { rows: "ERR\t#0\tZero duplicate State copy\n" }, draw_vlist_mem, on_vlist_mem)?
+        assert TestControl.counters().vlist_uploads == 2u64
+        assert must_widget("vl_slot")?.vlist_rows == "ERR\t#0\tZero duplicate State copy\n"
+
+        // Activation events still work on `v.vlist_slot`
+        assert TestControl.push_vlist_activate("vl_slot", 7u32)
+        assert app.pump(draw_vlist_mem, on_vlist_mem)? == 1u64
+        assert app.state.activated_pos == 7u32
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
