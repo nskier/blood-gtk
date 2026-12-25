@@ -105,17 +105,17 @@ Comparison against C23, C23 + `.ui` (`GtkBuilder`), Rust `gtk4-rs`, and Rust `Re
 
 | Metric | C23 | C23 + `.ui` | Rust `gtk4-rs` | Rust `Relm4` | Blood `direct` | Blood `adw.app` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Stripped binary | 27.4 KB | 43.4 KB | 364.6 KB | 467.0 KB | 191.6 KB | 295.6 KB |
-| Clean build (offline, full LTO) | 0.87 s | 0.75 s | 52.41 s | 55.86 s | 1.27 s | 1.50 s |
-| 1-line incremental (med. of 3) | 0.72 s | 0.75 s | 3.76 s | 4.88 s | 0.78 s | 0.97 s |
-| Startup Cairo (20x interleaved) | 132.7 ms | 133.9 ms | 132.8 ms | 132.5 ms | 133.3 ms | 133.0 ms |
-| Startup Vulkan (20x interleaved) | 361.2 ms | 362.8 ms | 359.8 ms | 360.5 ms | 356.7 ms | 358.9 ms |
-| RAM 100K total (Cairo / Vulkan) | 90.0 / 191.4 MB | 90.0 / 191.6 MB | 90.2 / 191.8 MB | 90.6 / 191.7 MB | 71.7 / 170.4 MB | 72.1 / 170.6 MB |
-| Net 100K dirty delta (Cairo / Vulk) | +27.9 / +28.8 MB | +27.8 / +28.8 MB | +27.9 / +29.8 MB | +28.1 / +29.8 MB | +9.3 / +9.5 MB | +9.4 / +9.5 MB |
-| `update-single` (1/50 labels) | 0.529 µs | 0.540 µs | 0.488 µs | 7.254 µs | 0.435 µs | 0.743 µs |
-| `update-batch50` (50/50 labels) | 27.68 µs | 28.69 µs | 26.28 µs | 30.94 µs | 22.51 µs | 24.22 µs |
-| 100K filter compute (`ERR` / `vulkan`) | 5.11 / 3.17 ms | 5.09 / 3.16 ms | 2.59 / 2.27 ms | 2.63 / 2.22 ms | 0.86 / 0.96 ms | 0.87 / 0.97 ms |
-| 100K filter + `GtkListView` refresh | 29.17 / 27.65 ms | 29.06 / 27.75 ms | 25.52 / 24.53 ms | 26.39 / 26.32 ms | 1.25 / 1.40 ms | 1.36 / 1.66 ms |
+| Stripped binary | **27.4 KB** | 43.4 KB | 364.6 KB | 467.0 KB | 191.6 KB | 295.6 KB |
+| Clean build (offline, full LTO) | 0.87 s | **0.75 s** | 52.41 s | 55.86 s | 1.27 s | 1.50 s |
+| 1-line incremental (med. of 3) | **0.72 s** | 0.75 s | 3.76 s | 4.88 s | 0.78 s | 0.97 s |
+| Startup Cairo (20x interleaved) | 132.7 ms | 133.9 ms | 132.8 ms | **132.5 ms** | 133.3 ms | 133.0 ms |
+| Startup Vulkan (20x interleaved) | 361.2 ms | 362.8 ms | 359.8 ms | 360.5 ms | **356.7 ms** | 358.9 ms |
+| RAM 100K total (Cairo / Vulkan) | 90.0 / 191.4 MB | 90.0 / 191.6 MB | 90.2 / 191.8 MB | 90.6 / 191.7 MB | **71.7 / 170.4 MB** | 72.1 / 170.6 MB |
+| Net 100K dirty delta (Cairo / Vulk) | +27.9 / +28.8 MB | +27.8 / +28.8 MB | +27.9 / +29.8 MB | +28.1 / +29.8 MB | **+9.3 / +9.5 MB** | +9.4 / **+9.5 MB** |
+| `update-single` (1/50 labels) | 0.529 µs | 0.540 µs | 0.488 µs | 7.254 µs | **0.435 µs** | 0.743 µs |
+| `update-batch50` (50/50 labels) | 27.68 µs | 28.69 µs | 26.28 µs | 30.94 µs | **22.51 µs** | 24.22 µs |
+| 100K filter compute (`ERR` / `vulkan`) | 5.11 / 3.17 ms | 5.09 / 3.16 ms | 2.59 / 2.27 ms | 2.63 / 2.22 ms | **0.86 / 0.96 ms** | 0.87 / 0.97 ms |
+| 100K filter + `GtkListView` refresh | 29.17 / 27.65 ms | 29.06 / 27.75 ms | 25.52 / 24.53 ms | 26.39 / 26.32 ms | **1.25 / 1.40 ms** | 1.36 / 1.66 ms |
 
 ## License
 
