@@ -1,7 +1,8 @@
 /// GObject Introspection (`.gir`) data model and streaming parser.
-/// Extracts namespace metadata, `<enumeration>` + `<member>` definitions, and
-/// `<class>` declarations with parent chains, constructor/method counts, and
-/// full `<method>` parameter/return signatures for direct FFI binding generation.
+/// Extracts namespace metadata, `<enumeration>`, `<bitfield>`, plain C `<record>`,
+/// `<interface>`, and `<class>` definitions including `<implements>`, `<constructor>`,
+/// `<method>`, `<property>`, `<glib:signal>`, `nullable`/`allow-none`, and
+/// `transfer-ownership` annotations for full-coverage direct FFI binding generation.
 namespace blood_gir
 
 /// A single `<member>` inside a GIR `<enumeration>`.
@@ -20,7 +21,23 @@ pub struct GirEnum {
     members: Vec<GirEnumMember>
 }
 
-/// A parsed GIR `<type>` or `<array>` reference on a parameter or return value.
+/// A single `<member>` inside a GIR `<bitfield>` with a `u32` bitmask value.
+@derive(Eq, Show)
+pub struct GirBitfieldMember {
+    name: str
+    value: u32
+    c_identifier: str
+}
+
+/// A GIR `<bitfield>` definition (GFlags bitmask).
+@derive(Eq, Show)
+pub struct GirBitfield {
+    name: str
+    c_type: str
+    members: Vec<GirBitfieldMember>
+}
+
+/// A parsed GIR `<type>` or `<array>` reference on a parameter, return value, or field.
 @derive(Eq, Show)
 pub struct GirTypeRef {
     name: str = ""
@@ -28,39 +45,105 @@ pub struct GirTypeRef {
     is_array: bool = false
 }
 
-/// A single `<parameter>` inside a GIR `<method>`.
+/// A single `<field>` inside a GIR `<record>`.
+@derive(Eq, Show)
+pub struct GirRecordField {
+    name: str = ""
+    type_ref: GirTypeRef = GirTypeRef {}
+    is_private: bool = false
+    has_type: bool = false
+    is_callback: bool = false
+}
+
+/// A GIR `<record>` definition (e.g. plain C value structs like `GtkBorder`, `GtkRequisition`).
+@derive(Eq, Show)
+pub struct GirRecord {
+    name: str
+    c_type: str
+    fields: Vec<GirRecordField> = []
+}
+
+/// A single `<parameter>` inside a GIR `<method>` or `<constructor>`.
 @derive(Eq, Show)
 pub struct GirParam {
     name: str = ""
     direction: str = ""
+    nullable: bool = false
+    transfer_ownership: str = ""
     type_ref: GirTypeRef = GirTypeRef {}
     has_varargs: bool = false
     has_type: bool = false
 }
 
-/// A parsed GIR `<method>` inside a `<class>` (excluding deprecated,
-/// non-introspectable, throwing, or varargs methods).
+/// A parsed GIR `<method>` or `<constructor>` inside a `<class>` or `<interface>`
+/// (excluding deprecated, non-introspectable, throwing, or varargs callables).
 @derive(Eq, Show)
 pub struct GirMethod {
     name: str = ""
     c_identifier: str = ""
+    is_constructor: bool = false
     has_instance_param: bool = false
     has_varargs: bool = false
     has_return_type: bool = false
+    return_nullable: bool = false
+    return_transfer: str = ""
     return_type: GirTypeRef = GirTypeRef {}
     params: Vec<GirParam> = []
 }
 
-/// A GIR `<class>` definition with inheritance and API surface metadata.
+/// A GIR `<property>` inside a `<class>` or `<interface>`.
+@derive(Eq, Show)
+pub struct GirProperty {
+    name: str = ""
+    type_name: str = ""
+    writable: bool = false
+    readable: bool = true
+}
+
+/// A GIR `<glib:signal>` inside a `<class>` or `<interface>`.
+@derive(Eq, Show)
+pub struct GirSignal {
+    name: str = ""
+    param_count: u64 = 0u64
+    return_type_name: str = "none"
+}
+
+/// Returns true when the signal takes 0 user arguments and returns void (`none`/`void`).
+pub fn GirSignal.is_void_zero_arg(s: GirSignal) -> bool {
+    s.param_count == 0u64
+        && (s.return_type_name.is_empty()
+            || s.return_type_name == "none"
+            || s.return_type_name == "void")
+}
+
+/// A GIR `<interface>` definition with prerequisites, methods, properties, and signals.
+@derive(Eq, Show)
+pub struct GirInterface {
+    name: str
+    c_type: str
+    c_symbol_prefix: str
+    prerequisites: Vec<str> = []
+    method_count: u64 = 0u64
+    methods: Vec<GirMethod> = []
+    properties: Vec<GirProperty> = []
+    signals: Vec<GirSignal> = []
+}
+
+/// A GIR `<class>` definition with inheritance, implemented interfaces, constructors,
+/// methods, properties, and signals.
 @derive(Eq, Show)
 pub struct GirClass {
     name: str
     parent: str
     c_type: str
     c_symbol_prefix: str
+    implements: Vec<str> = []
     constructor_count: u64 = 0u64
     method_count: u64 = 0u64
+    constructors: Vec<GirMethod> = []
     methods: Vec<GirMethod> = []
+    properties: Vec<GirProperty> = []
+    signals: Vec<GirSignal> = []
 }
 
 /// Parsed top-level `<namespace>` from a `.gir` repository file.
@@ -72,16 +155,27 @@ pub struct GirNamespace {
     c_identifier_prefix: str = ""
     c_symbol_prefix: str = ""
     enums: Vec<GirEnum> = []
+    bitfields: Vec<GirBitfield> = []
+    records: Vec<GirRecord> = []
+    interfaces: Vec<GirInterface> = []
     classes: Vec<GirClass> = []
     total_constructors: u64 = 0u64
     total_methods: u64 = 0u64
+    total_properties: u64 = 0u64
+    total_signals: u64 = 0u64
 }
 
-/// Curated allowlist specifying which enums and classes to emit.
+/// Curated allowlist specifying which enums, bitfields, records, interfaces, and classes to emit.
 @derive(Eq, Show)
 pub struct GirAllowlist {
     gtk_enums: Vec<str> = []
     adw_enums: Vec<str> = []
+    gtk_bitfields: Vec<str> = []
+    adw_bitfields: Vec<str> = []
+    gtk_records: Vec<str> = []
+    adw_records: Vec<str> = []
+    gtk_interfaces: Vec<str> = []
+    adw_interfaces: Vec<str> = []
     gtk_classes: Vec<str> = []
     adw_classes: Vec<str> = []
 }
@@ -91,6 +185,42 @@ pub fn GirNamespace.find_enum(ns: GirNamespace, name: str) -> Option<u64> {
     let i: u64 = 0u64
     while i < ns.enums.len() {
         if ns.enums[i].name == name {
+            return .Some(i)
+        }
+        i = i + 1u64
+    }
+    .None
+}
+
+/// Look up a bitfield index by GIR name (e.g. `"InputHints"`).
+pub fn GirNamespace.find_bitfield(ns: GirNamespace, name: str) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < ns.bitfields.len() {
+        if ns.bitfields[i].name == name {
+            return .Some(i)
+        }
+        i = i + 1u64
+    }
+    .None
+}
+
+/// Look up a record index by GIR name (e.g. `"Border"`).
+pub fn GirNamespace.find_record(ns: GirNamespace, name: str) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < ns.records.len() {
+        if ns.records[i].name == name {
+            return .Some(i)
+        }
+        i = i + 1u64
+    }
+    .None
+}
+
+/// Look up an interface index by GIR name (e.g. `"Orientable"`, `"Swipeable"`).
+pub fn GirNamespace.find_interface(ns: GirNamespace, name: str) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < ns.interfaces.len() {
+        if ns.interfaces[i].name == name {
             return .Some(i)
         }
         i = i + 1u64
@@ -114,22 +244,65 @@ priv fn parse_i64_or_zero(raw: str) -> i64 {
     try { std.num.parse_i64(raw)? } catch { std.Malformed { .. } | std.Overflow { .. } => 0i64 }
 }
 
-priv fn is_method_eligible_header(data: [u8], attrs: Span) -> bool {
+priv fn parse_u32_or_zero(raw: str) -> u32 {
+    let v = try { std.num.parse_u64(raw)? } catch { std.Malformed { .. } | std.Overflow { .. } => 0u64 }
+    if v > 4294967295u64 { 0u32 } else { v.to_u32() }
+}
+
+priv fn is_deprecated_tag(data: [u8], attrs: Span) -> bool {
     if find_attr(data, attrs, "deprecated") is .Some(_) {
-        return false
+        return true
     }
     if find_attr(data, attrs, "deprecated-version") is .Some(_) {
+        return true
+    }
+    false
+}
+
+priv fn is_nullable_attr(data: [u8], attrs: Span) -> bool {
+    if find_attr(data, attrs, "nullable") is .Some(v) && span_eq(data, v, "1") {
+        return true
+    }
+    if find_attr(data, attrs, "allow-none") is .Some(v) && span_eq(data, v, "1") {
+        return true
+    }
+    false
+}
+
+priv fn is_attr_one(data: [u8], attrs: Span, key: str) -> bool {
+    find_attr(data, attrs, key) is .Some(v) && span_eq(data, v, "1")
+}
+
+priv fn is_attr_zero(data: [u8], attrs: Span, key: str) -> bool {
+    find_attr(data, attrs, key) is .Some(v) && span_eq(data, v, "0")
+}
+
+priv fn is_method_eligible_header(data: [u8], attrs: Span) -> bool {
+    if is_deprecated_tag(data, attrs) {
         return false
     }
-    if find_attr(data, attrs, "introspectable") is .Some(v) && span_eq(data, v, "0") {
+    if is_attr_zero(data, attrs, "introspectable") {
         return false
     }
-    if find_attr(data, attrs, "throws") is .Some(v) && span_eq(data, v, "1") {
+    if is_attr_one(data, attrs, "throws") {
         return false
     }
     let has_name = find_attr(data, attrs, "name") is .Some(n) && !n.is_empty()
     let has_cid = find_attr(data, attrs, "c:identifier") is .Some(c) && !c.is_empty()
     has_name && has_cid
+}
+
+priv fn is_eligible_record(data: [u8], attrs: Span) -> bool {
+    if is_deprecated_tag(data, attrs) {
+        return false
+    }
+    if find_attr(data, attrs, "glib:is-gtype-struct-for") is .Some(_) {
+        return false
+    }
+    if is_attr_one(data, attrs, "disguised") || is_attr_one(data, attrs, "opaque") {
+        return false
+    }
+    true
 }
 
 /// Stream-parse a `.gir` file buffer into a `GirNamespace`.
@@ -140,18 +313,28 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
     // XML element depth:
     //   0: <repository>
     //   1: <namespace>
-    //   2: direct children of <namespace> (<enumeration>, <class>, <record>, ...)
-    //   3: direct children of <enumeration> (<member>) or <class> (<constructor>, <method>)
-    //   4: direct children of <method> (<return-value>, <parameters>, <doc>, ...)
-    //   5: direct children of <return-value> (<type>, <array>) or <parameters> (<instance-parameter>, <parameter>)
-    //   6: direct children of <parameter> (<type>, <array>, <varargs>, <doc>)
+    //   2: direct children of <namespace> (<enumeration>, <bitfield>, <record>, <interface>, <class>)
+    //   3: children of depth-2 items (<member>, <field>, <implements>, <prerequisite>, <constructor>, <method>, <property>, <glib:signal>)
+    //   4: children of depth-3 items (<return-value>, <parameters>, <type>, <array>, <callback>)
+    //   5: children of <return-value>/<parameters> (<type>, <array>, <instance-parameter>, <parameter>)
+    //   6: children of <parameter> (<type>, <array>, <varargs>)
     let depth: u64 = 0u64
     let in_namespace = false
     let active_enum: Option<GirEnum> = .None
+    let active_bitfield: Option<GirBitfield> = .None
+    let active_record: Option<GirRecord> = .None
+    let active_interface: Option<GirInterface> = .None
     let active_class: Option<GirClass> = .None
+
+    let active_field: Option<GirRecordField> = .None
     let active_method: Option<GirMethod> = .None
+    let active_prop: Option<GirProperty> = .None
+    let active_signal: Option<GirSignal> = .None
+
     let in_return_value = false
     let in_parameters = false
+    let in_signal_return = false
+    let in_signal_params = false
     let active_param: Option<GirParam> = .None
 
     while true {
@@ -167,13 +350,30 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
                     ns.c_identifier_prefix = find_attr_str(data, attrs, "c:identifier-prefixes")
                     ns.c_symbol_prefix = find_attr_str(data, attrs, "c:symbol-prefixes")
                 } else if in_namespace && depth == 2u64 {
-                    if span_eq(data, name, "enumeration") {
+                    if span_eq(data, name, "enumeration") && !is_deprecated_tag(data, attrs) {
                         active_enum = .Some(GirEnum {
                             name: find_attr_str(data, attrs, "name"),
                             c_type: find_attr_str(data, attrs, "c:type"),
                             members: [],
                         })
-                    } else if span_eq(data, name, "class") {
+                    } else if span_eq(data, name, "bitfield") && !is_deprecated_tag(data, attrs) {
+                        active_bitfield = .Some(GirBitfield {
+                            name: find_attr_str(data, attrs, "name"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                            members: [],
+                        })
+                    } else if span_eq(data, name, "record") && is_eligible_record(data, attrs) {
+                        active_record = .Some(GirRecord {
+                            name: find_attr_str(data, attrs, "name"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                        })
+                    } else if span_eq(data, name, "interface") && !is_deprecated_tag(data, attrs) {
+                        active_interface = .Some(GirInterface {
+                            name: find_attr_str(data, attrs, "name"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                            c_symbol_prefix: find_attr_str(data, attrs, "c:symbol-prefix"),
+                        })
+                    } else if span_eq(data, name, "class") && !is_deprecated_tag(data, attrs) {
                         active_class = .Some(GirClass {
                             name: find_attr_str(data, attrs, "name"),
                             parent: find_attr_str(data, attrs, "parent"),
@@ -195,13 +395,88 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
                             })
                             active_enum = .Some(move cur)
                         }
+                    } else if active_bitfield is .Some(_) && span_eq(data, name, "member") {
+                        let m_name = find_attr_str(data, attrs, "name")
+                        let m_val = parse_u32_or_zero(find_attr_str(data, attrs, "value"))
+                        let m_cid = find_attr_str(data, attrs, "c:identifier")
+                        if std.mem.take(mut active_bitfield) is .Some(bf) {
+                            let cur = bf
+                            cur.members.push(GirBitfieldMember {
+                                name: move m_name,
+                                value: m_val,
+                                c_identifier: move m_cid,
+                            })
+                            active_bitfield = .Some(move cur)
+                        }
+                    } else if active_record is .Some(_) && span_eq(data, name, "field") {
+                        active_field = .Some(GirRecordField {
+                            name: find_attr_str(data, attrs, "name"),
+                            is_private: is_attr_one(data, attrs, "private"),
+                        })
+                    } else if active_interface is .Some(_) {
+                        if span_eq(data, name, "prerequisite") {
+                            let pname = find_attr_str(data, attrs, "name")
+                            if !pname.is_empty() {
+                                if std.mem.take(mut active_interface) is .Some(ifc) {
+                                    let cur = ifc
+                                    cur.prerequisites.push(move pname)
+                                    active_interface = .Some(move cur)
+                                }
+                            }
+                        } else if span_eq(data, name, "method") {
+                            ns.total_methods = ns.total_methods + 1u64
+                            if std.mem.take(mut active_interface) is .Some(ifc) {
+                                let cur = ifc
+                                cur.method_count = cur.method_count + 1u64
+                                active_interface = .Some(move cur)
+                            }
+                            if is_method_eligible_header(data, attrs) {
+                                active_method = .Some(GirMethod {
+                                    name: find_attr_str(data, attrs, "name"),
+                                    c_identifier: find_attr_str(data, attrs, "c:identifier"),
+                                    is_constructor: false,
+                                })
+                            }
+                        } else if span_eq(data, name, "property") && !is_deprecated_tag(data, attrs) {
+                            let pname = find_attr_str(data, attrs, "name")
+                            if !pname.is_empty() {
+                                ns.total_properties = ns.total_properties + 1u64
+                                active_prop = .Some(GirProperty {
+                                    name: move pname,
+                                    writable: is_attr_one(data, attrs, "writable"),
+                                    readable: !is_attr_zero(data, attrs, "readable"),
+                                })
+                            }
+                        } else if span_eq(data, name, "glib:signal") && !is_deprecated_tag(data, attrs) {
+                            let sname = find_attr_str(data, attrs, "name")
+                            if !sname.is_empty() {
+                                ns.total_signals = ns.total_signals + 1u64
+                                active_signal = .Some(GirSignal { name: move sname })
+                            }
+                        }
                     } else if active_class is .Some(_) {
-                        if span_eq(data, name, "constructor") {
+                        if span_eq(data, name, "implements") {
+                            let iname = find_attr_str(data, attrs, "name")
+                            if !iname.is_empty() {
+                                if std.mem.take(mut active_class) is .Some(c) {
+                                    let cur = c
+                                    cur.implements.push(move iname)
+                                    active_class = .Some(move cur)
+                                }
+                            }
+                        } else if span_eq(data, name, "constructor") {
                             ns.total_constructors = ns.total_constructors + 1u64
                             if std.mem.take(mut active_class) is .Some(c) {
                                 let cur = c
                                 cur.constructor_count = cur.constructor_count + 1u64
                                 active_class = .Some(move cur)
+                            }
+                            if is_method_eligible_header(data, attrs) {
+                                active_method = .Some(GirMethod {
+                                    name: find_attr_str(data, attrs, "name"),
+                                    c_identifier: find_attr_str(data, attrs, "c:identifier"),
+                                    is_constructor: true,
+                                })
                             }
                         } else if span_eq(data, name, "method") {
                             ns.total_methods = ns.total_methods + 1u64
@@ -214,50 +489,146 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
                                 active_method = .Some(GirMethod {
                                     name: find_attr_str(data, attrs, "name"),
                                     c_identifier: find_attr_str(data, attrs, "c:identifier"),
+                                    is_constructor: false,
                                 })
+                            }
+                        } else if span_eq(data, name, "property") && !is_deprecated_tag(data, attrs) {
+                            let pname = find_attr_str(data, attrs, "name")
+                            if !pname.is_empty() {
+                                ns.total_properties = ns.total_properties + 1u64
+                                active_prop = .Some(GirProperty {
+                                    name: move pname,
+                                    writable: is_attr_one(data, attrs, "writable"),
+                                    readable: !is_attr_zero(data, attrs, "readable"),
+                                })
+                            }
+                        } else if span_eq(data, name, "glib:signal") && !is_deprecated_tag(data, attrs) {
+                            let sname = find_attr_str(data, attrs, "name")
+                            if !sname.is_empty() {
+                                ns.total_signals = ns.total_signals + 1u64
+                                active_signal = .Some(GirSignal { name: move sname })
                             }
                         }
                     }
-                } else if in_namespace && depth == 4u64 && active_method is .Some(_) {
-                    if span_eq(data, name, "return-value") {
-                        in_return_value = true
-                    } else if span_eq(data, name, "parameters") {
-                        in_parameters = true
-                    }
-                } else if in_namespace && depth == 5u64 && active_method is .Some(_) {
-                    if in_return_value {
-                        if span_eq(data, name, "array") {
-                            if std.mem.take(mut active_method) is .Some(m) {
-                                let cur = m
-                                cur.return_type.is_array = true
-                                cur.has_return_type = true
-                                active_method = .Some(move cur)
+                } else if in_namespace && depth == 4u64 {
+                    if active_field is .Some(_) {
+                        if span_eq(data, name, "callback") {
+                            if std.mem.take(mut active_field) is .Some(f) {
+                                let cur = f
+                                cur.is_callback = true
+                                active_field = .Some(move cur)
+                            }
+                        } else if span_eq(data, name, "array") {
+                            if std.mem.take(mut active_field) is .Some(f) {
+                                let cur = f
+                                cur.type_ref.is_array = true
+                                cur.has_type = true
+                                active_field = .Some(move cur)
                             }
                         } else if span_eq(data, name, "type") {
                             let t_name = find_attr_str(data, attrs, "name")
                             let t_ctype = find_attr_str(data, attrs, "c:type")
-                            if std.mem.take(mut active_method) is .Some(m) {
-                                let cur = m
-                                if !cur.return_type.is_array {
-                                    cur.return_type.name = move t_name
-                                    cur.return_type.c_type = move t_ctype
-                                    cur.has_return_type = true
+                            if std.mem.take(mut active_field) is .Some(f) {
+                                let cur = f
+                                if !cur.type_ref.is_array {
+                                    cur.type_ref.name = move t_name
+                                    cur.type_ref.c_type = move t_ctype
+                                    cur.has_type = true
                                 }
-                                active_method = .Some(move cur)
+                                active_field = .Some(move cur)
                             }
                         }
-                    } else if in_parameters {
-                        if span_eq(data, name, "instance-parameter") {
+                    } else if active_method is .Some(_) {
+                        if span_eq(data, name, "return-value") {
+                            in_return_value = true
+                            let r_null = is_nullable_attr(data, attrs)
+                            let r_tr = find_attr_str(data, attrs, "transfer-ownership")
                             if std.mem.take(mut active_method) is .Some(m) {
                                 let cur = m
-                                cur.has_instance_param = true
+                                cur.return_nullable = r_null
+                                cur.return_transfer = move r_tr
                                 active_method = .Some(move cur)
                             }
-                        } else if span_eq(data, name, "parameter") {
-                            active_param = .Some(GirParam {
-                                name: find_attr_str(data, attrs, "name"),
-                                direction: find_attr_str(data, attrs, "direction"),
-                            })
+                        } else if span_eq(data, name, "parameters") {
+                            in_parameters = true
+                        }
+                    } else if active_signal is .Some(_) {
+                        if span_eq(data, name, "return-value") {
+                            in_signal_return = true
+                        } else if span_eq(data, name, "parameters") {
+                            in_signal_params = true
+                        }
+                    } else if active_prop is .Some(_) && span_eq(data, name, "type") {
+                        let t_name = find_attr_str(data, attrs, "name")
+                        if std.mem.take(mut active_prop) is .Some(p) {
+                            let cur = p
+                            if cur.type_name.is_empty() {
+                                cur.type_name = move t_name
+                            }
+                            active_prop = .Some(move cur)
+                        }
+                    }
+                } else if in_namespace && depth == 5u64 {
+                    if active_method is .Some(_) {
+                        if in_return_value {
+                            if span_eq(data, name, "array") {
+                                if std.mem.take(mut active_method) is .Some(m) {
+                                    let cur = m
+                                    cur.return_type.is_array = true
+                                    cur.has_return_type = true
+                                    active_method = .Some(move cur)
+                                }
+                            } else if span_eq(data, name, "type") {
+                                let t_name = find_attr_str(data, attrs, "name")
+                                let t_ctype = find_attr_str(data, attrs, "c:type")
+                                if std.mem.take(mut active_method) is .Some(m) {
+                                    let cur = m
+                                    if !cur.return_type.is_array {
+                                        cur.return_type.name = move t_name
+                                        cur.return_type.c_type = move t_ctype
+                                        cur.has_return_type = true
+                                    }
+                                    active_method = .Some(move cur)
+                                }
+                            }
+                        } else if in_parameters {
+                            if span_eq(data, name, "instance-parameter") {
+                                if std.mem.take(mut active_method) is .Some(m) {
+                                    let cur = m
+                                    cur.has_instance_param = true
+                                    active_method = .Some(move cur)
+                                }
+                            } else if span_eq(data, name, "parameter") {
+                                active_param = .Some(GirParam {
+                                    name: find_attr_str(data, attrs, "name"),
+                                    direction: find_attr_str(data, attrs, "direction"),
+                                    nullable: is_nullable_attr(data, attrs),
+                                    transfer_ownership: find_attr_str(data, attrs, "transfer-ownership"),
+                                })
+                            }
+                        }
+                    } else if active_signal is .Some(_) {
+                        if in_signal_return {
+                            if span_eq(data, name, "array") {
+                                if std.mem.take(mut active_signal) is .Some(s) {
+                                    let cur = s
+                                    cur.return_type_name = "array"
+                                    active_signal = .Some(move cur)
+                                }
+                            } else if span_eq(data, name, "type") {
+                                let t_name = find_attr_str(data, attrs, "name")
+                                if std.mem.take(mut active_signal) is .Some(s) {
+                                    let cur = s
+                                    cur.return_type_name = move t_name
+                                    active_signal = .Some(move cur)
+                                }
+                            }
+                        } else if in_signal_params && span_eq(data, name, "parameter") {
+                            if std.mem.take(mut active_signal) is .Some(s) {
+                                let cur = s
+                                cur.param_count = cur.param_count + 1u64
+                                active_signal = .Some(move cur)
+                            }
                         }
                     }
                 } else if in_namespace && depth == 6u64 && active_method is .Some(_) && in_parameters && active_param is .Some(_) {
@@ -297,13 +668,30 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
             }
             .Empty { name, attrs } => {
                 if in_namespace && depth == 2u64 {
-                    if span_eq(data, name, "enumeration") {
+                    if span_eq(data, name, "enumeration") && !is_deprecated_tag(data, attrs) {
                         ns.enums.push(GirEnum {
                             name: find_attr_str(data, attrs, "name"),
                             c_type: find_attr_str(data, attrs, "c:type"),
                             members: [],
                         })
-                    } else if span_eq(data, name, "class") {
+                    } else if span_eq(data, name, "bitfield") && !is_deprecated_tag(data, attrs) {
+                        ns.bitfields.push(GirBitfield {
+                            name: find_attr_str(data, attrs, "name"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                            members: [],
+                        })
+                    } else if span_eq(data, name, "record") && is_eligible_record(data, attrs) {
+                        ns.records.push(GirRecord {
+                            name: find_attr_str(data, attrs, "name"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                        })
+                    } else if span_eq(data, name, "interface") && !is_deprecated_tag(data, attrs) {
+                        ns.interfaces.push(GirInterface {
+                            name: find_attr_str(data, attrs, "name"),
+                            c_type: find_attr_str(data, attrs, "c:type"),
+                            c_symbol_prefix: find_attr_str(data, attrs, "c:symbol-prefix"),
+                        })
+                    } else if span_eq(data, name, "class") && !is_deprecated_tag(data, attrs) {
                         ns.classes.push(GirClass {
                             name: find_attr_str(data, attrs, "name"),
                             parent: find_attr_str(data, attrs, "parent"),
@@ -325,8 +713,72 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
                             })
                             active_enum = .Some(move cur)
                         }
+                    } else if active_bitfield is .Some(_) && span_eq(data, name, "member") {
+                        let m_name = find_attr_str(data, attrs, "name")
+                        let m_val = parse_u32_or_zero(find_attr_str(data, attrs, "value"))
+                        let m_cid = find_attr_str(data, attrs, "c:identifier")
+                        if std.mem.take(mut active_bitfield) is .Some(bf) {
+                            let cur = bf
+                            cur.members.push(GirBitfieldMember {
+                                name: move m_name,
+                                value: m_val,
+                                c_identifier: move m_cid,
+                            })
+                            active_bitfield = .Some(move cur)
+                        }
+                    } else if active_interface is .Some(_) {
+                        if span_eq(data, name, "prerequisite") {
+                            let pname = find_attr_str(data, attrs, "name")
+                            if !pname.is_empty() {
+                                if std.mem.take(mut active_interface) is .Some(ifc) {
+                                    let cur = ifc
+                                    cur.prerequisites.push(move pname)
+                                    active_interface = .Some(move cur)
+                                }
+                            }
+                        } else if span_eq(data, name, "method") {
+                            ns.total_methods = ns.total_methods + 1u64
+                            if std.mem.take(mut active_interface) is .Some(ifc) {
+                                let cur = ifc
+                                cur.method_count = cur.method_count + 1u64
+                                active_interface = .Some(move cur)
+                            }
+                        } else if span_eq(data, name, "property") && !is_deprecated_tag(data, attrs) {
+                            let pname = find_attr_str(data, attrs, "name")
+                            if !pname.is_empty() {
+                                ns.total_properties = ns.total_properties + 1u64
+                                if std.mem.take(mut active_interface) is .Some(ifc) {
+                                    let cur = ifc
+                                    cur.properties.push(GirProperty {
+                                        name: move pname,
+                                        writable: is_attr_one(data, attrs, "writable"),
+                                        readable: !is_attr_zero(data, attrs, "readable"),
+                                    })
+                                    active_interface = .Some(move cur)
+                                }
+                            }
+                        } else if span_eq(data, name, "glib:signal") && !is_deprecated_tag(data, attrs) {
+                            let sname = find_attr_str(data, attrs, "name")
+                            if !sname.is_empty() {
+                                ns.total_signals = ns.total_signals + 1u64
+                                if std.mem.take(mut active_interface) is .Some(ifc) {
+                                    let cur = ifc
+                                    cur.signals.push(GirSignal { name: move sname })
+                                    active_interface = .Some(move cur)
+                                }
+                            }
+                        }
                     } else if active_class is .Some(_) {
-                        if span_eq(data, name, "constructor") {
+                        if span_eq(data, name, "implements") {
+                            let iname = find_attr_str(data, attrs, "name")
+                            if !iname.is_empty() {
+                                if std.mem.take(mut active_class) is .Some(c) {
+                                    let cur = c
+                                    cur.implements.push(move iname)
+                                    active_class = .Some(move cur)
+                                }
+                            }
+                        } else if span_eq(data, name, "constructor") {
                             ns.total_constructors = ns.total_constructors + 1u64
                             if std.mem.take(mut active_class) is .Some(c) {
                                 let cur = c
@@ -340,35 +792,122 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
                                 cur.method_count = cur.method_count + 1u64
                                 active_class = .Some(move cur)
                             }
+                        } else if span_eq(data, name, "property") && !is_deprecated_tag(data, attrs) {
+                            let pname = find_attr_str(data, attrs, "name")
+                            if !pname.is_empty() {
+                                ns.total_properties = ns.total_properties + 1u64
+                                if std.mem.take(mut active_class) is .Some(c) {
+                                    let cur = c
+                                    cur.properties.push(GirProperty {
+                                        name: move pname,
+                                        writable: is_attr_one(data, attrs, "writable"),
+                                        readable: !is_attr_zero(data, attrs, "readable"),
+                                    })
+                                    active_class = .Some(move cur)
+                                }
+                            }
+                        } else if span_eq(data, name, "glib:signal") && !is_deprecated_tag(data, attrs) {
+                            let sname = find_attr_str(data, attrs, "name")
+                            if !sname.is_empty() {
+                                ns.total_signals = ns.total_signals + 1u64
+                                if std.mem.take(mut active_class) is .Some(c) {
+                                    let cur = c
+                                    cur.signals.push(GirSignal { name: move sname })
+                                    active_class = .Some(move cur)
+                                }
+                            }
                         }
                     }
-                } else if in_namespace && depth == 5u64 && active_method is .Some(_) {
-                    if in_return_value {
-                        if span_eq(data, name, "array") {
-                            if std.mem.take(mut active_method) is .Some(m) {
-                                let cur = m
-                                cur.return_type.is_array = true
-                                cur.has_return_type = true
-                                active_method = .Some(move cur)
+                } else if in_namespace && depth == 4u64 {
+                    if active_field is .Some(_) {
+                        if span_eq(data, name, "callback") {
+                            if std.mem.take(mut active_field) is .Some(f) {
+                                let cur = f
+                                cur.is_callback = true
+                                active_field = .Some(move cur)
+                            }
+                        } else if span_eq(data, name, "array") {
+                            if std.mem.take(mut active_field) is .Some(f) {
+                                let cur = f
+                                cur.type_ref.is_array = true
+                                cur.has_type = true
+                                active_field = .Some(move cur)
                             }
                         } else if span_eq(data, name, "type") {
                             let t_name = find_attr_str(data, attrs, "name")
                             let t_ctype = find_attr_str(data, attrs, "c:type")
+                            if std.mem.take(mut active_field) is .Some(f) {
+                                let cur = f
+                                if !cur.type_ref.is_array {
+                                    cur.type_ref.name = move t_name
+                                    cur.type_ref.c_type = move t_ctype
+                                    cur.has_type = true
+                                }
+                                active_field = .Some(move cur)
+                            }
+                        }
+                    } else if active_prop is .Some(_) && span_eq(data, name, "type") {
+                        let t_name = find_attr_str(data, attrs, "name")
+                        if std.mem.take(mut active_prop) is .Some(p) {
+                            let cur = p
+                            if cur.type_name.is_empty() {
+                                cur.type_name = move t_name
+                            }
+                            active_prop = .Some(move cur)
+                        }
+                    }
+                } else if in_namespace && depth == 5u64 {
+                    if active_method is .Some(_) {
+                        if in_return_value {
+                            if span_eq(data, name, "array") {
+                                if std.mem.take(mut active_method) is .Some(m) {
+                                    let cur = m
+                                    cur.return_type.is_array = true
+                                    cur.has_return_type = true
+                                    active_method = .Some(move cur)
+                                }
+                            } else if span_eq(data, name, "type") {
+                                let t_name = find_attr_str(data, attrs, "name")
+                                let t_ctype = find_attr_str(data, attrs, "c:type")
+                                if std.mem.take(mut active_method) is .Some(m) {
+                                    let cur = m
+                                    if !cur.return_type.is_array {
+                                        cur.return_type.name = move t_name
+                                        cur.return_type.c_type = move t_ctype
+                                        cur.has_return_type = true
+                                    }
+                                    active_method = .Some(move cur)
+                                }
+                            }
+                        } else if in_parameters && span_eq(data, name, "instance-parameter") {
                             if std.mem.take(mut active_method) is .Some(m) {
                                 let cur = m
-                                if !cur.return_type.is_array {
-                                    cur.return_type.name = move t_name
-                                    cur.return_type.c_type = move t_ctype
-                                    cur.has_return_type = true
-                                }
+                                cur.has_instance_param = true
                                 active_method = .Some(move cur)
                             }
                         }
-                    } else if in_parameters && span_eq(data, name, "instance-parameter") {
-                        if std.mem.take(mut active_method) is .Some(m) {
-                            let cur = m
-                            cur.has_instance_param = true
-                            active_method = .Some(move cur)
+                    } else if active_signal is .Some(_) {
+                        if in_signal_return {
+                            if span_eq(data, name, "array") {
+                                if std.mem.take(mut active_signal) is .Some(s) {
+                                    let cur = s
+                                    cur.return_type_name = "array"
+                                    active_signal = .Some(move cur)
+                                }
+                            } else if span_eq(data, name, "type") {
+                                let t_name = find_attr_str(data, attrs, "name")
+                                if std.mem.take(mut active_signal) is .Some(s) {
+                                    let cur = s
+                                    cur.return_type_name = move t_name
+                                    active_signal = .Some(move cur)
+                                }
+                            }
+                        } else if in_signal_params && span_eq(data, name, "parameter") {
+                            if std.mem.take(mut active_signal) is .Some(s) {
+                                let cur = s
+                                cur.param_count = cur.param_count + 1u64
+                                active_signal = .Some(move cur)
+                            }
                         }
                     }
                 } else if in_namespace && depth == 6u64 && active_method is .Some(_) && in_parameters && active_param is .Some(_) {
@@ -421,26 +960,81 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
                 } else if depth == 4u64 {
                     in_return_value = false
                     in_parameters = false
+                    in_signal_return = false
+                    in_signal_params = false
                 } else if depth == 3u64 {
                     in_return_value = false
                     in_parameters = false
+                    in_signal_return = false
+                    in_signal_params = false
                     let _ = std.mem.take(mut active_param)
+                    if std.mem.take(mut active_field) is .Some(f) {
+                        if std.mem.take(mut active_record) is .Some(r) {
+                            let cur_r = r
+                            cur_r.fields.push(move f)
+                            active_record = .Some(move cur_r)
+                        }
+                    }
+                    if std.mem.take(mut active_prop) is .Some(p) {
+                        if std.mem.take(mut active_class) is .Some(c) {
+                            let cur_c = c
+                            cur_c.properties.push(move p)
+                            active_class = .Some(move cur_c)
+                        } else if std.mem.take(mut active_interface) is .Some(ifc) {
+                            let cur_i = ifc
+                            cur_i.properties.push(move p)
+                            active_interface = .Some(move cur_i)
+                        }
+                    }
+                    if std.mem.take(mut active_signal) is .Some(s) {
+                        if std.mem.take(mut active_class) is .Some(c) {
+                            let cur_c = c
+                            cur_c.signals.push(move s)
+                            active_class = .Some(move cur_c)
+                        } else if std.mem.take(mut active_interface) is .Some(ifc) {
+                            let cur_i = ifc
+                            cur_i.signals.push(move s)
+                            active_interface = .Some(move cur_i)
+                        }
+                    }
                     if std.mem.take(mut active_method) is .Some(m) {
                         if !m.has_varargs {
                             if std.mem.take(mut active_class) is .Some(c) {
                                 let cur_c = c
-                                cur_c.methods.push(move m)
+                                if m.is_constructor {
+                                    cur_c.constructors.push(move m)
+                                } else {
+                                    cur_c.methods.push(move m)
+                                }
                                 active_class = .Some(move cur_c)
+                            } else if std.mem.take(mut active_interface) is .Some(ifc) {
+                                let cur_i = ifc
+                                cur_i.methods.push(move m)
+                                active_interface = .Some(move cur_i)
                             }
                         }
                     }
                 } else if depth == 2u64 {
                     in_return_value = false
                     in_parameters = false
+                    in_signal_return = false
+                    in_signal_params = false
                     let _ = std.mem.take(mut active_param)
+                    let _ = std.mem.take(mut active_field)
+                    let _ = std.mem.take(mut active_prop)
+                    let _ = std.mem.take(mut active_signal)
                     let _ = std.mem.take(mut active_method)
                     if std.mem.take(mut active_enum) is .Some(e) {
                         ns.enums.push(move e)
+                    }
+                    if std.mem.take(mut active_bitfield) is .Some(bf) {
+                        ns.bitfields.push(move bf)
+                    }
+                    if std.mem.take(mut active_record) is .Some(r) {
+                        ns.records.push(move r)
+                    }
+                    if std.mem.take(mut active_interface) is .Some(ifc) {
+                        ns.interfaces.push(move ifc)
                     }
                     if std.mem.take(mut active_class) is .Some(c) {
                         ns.classes.push(move c)
@@ -456,6 +1050,15 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
     if std.mem.take(mut active_enum) is .Some(e) {
         ns.enums.push(move e)
     }
+    if std.mem.take(mut active_bitfield) is .Some(bf) {
+        ns.bitfields.push(move bf)
+    }
+    if std.mem.take(mut active_record) is .Some(r) {
+        ns.records.push(move r)
+    }
+    if std.mem.take(mut active_interface) is .Some(ifc) {
+        ns.interfaces.push(move ifc)
+    }
     if std.mem.take(mut active_class) is .Some(c) {
         ns.classes.push(move c)
     }
@@ -463,10 +1066,11 @@ pub fn parse_gir(data: [u8]) -> GirNamespace {
 }
 
 /// Parse `allowlist.txt` entries of the form:
-///   `gtk.enum Name`
-///   `adw.enum Name`
-///   `gtk.class Name`
-///   `adw.class Name`
+///   `gtk.enum Name`, `adw.enum Name`
+///   `gtk.bitfield Name`, `adw.bitfield Name`
+///   `gtk.record Name`, `adw.record Name`
+///   `gtk.interface Name`, `adw.interface Name`
+///   `gtk.class Name`, `adw.class Name`
 pub fn parse_allowlist(text: str) -> GirAllowlist {
     let al = GirAllowlist {}
     let lines = text.lines()
@@ -475,7 +1079,6 @@ pub fn parse_allowlist(text: str) -> GirAllowlist {
         if trimmed.is_empty() || trimmed.starts_with("#") {
             continue
         }
-        // Split on first ASCII space or tab.
         let sep_opt = find_space(trimmed)
         let .Some(sep) = sep_opt else { continue }
         let kind = trimmed[0..sep].trim()
@@ -490,6 +1093,30 @@ pub fn parse_allowlist(text: str) -> GirAllowlist {
         } else if kind == "adw.enum" {
             if !al.adw_enums.contains(name) {
                 al.adw_enums.push(move name)
+            }
+        } else if kind == "gtk.bitfield" {
+            if !al.gtk_bitfields.contains(name) {
+                al.gtk_bitfields.push(move name)
+            }
+        } else if kind == "adw.bitfield" {
+            if !al.adw_bitfields.contains(name) {
+                al.adw_bitfields.push(move name)
+            }
+        } else if kind == "gtk.record" {
+            if !al.gtk_records.contains(name) {
+                al.gtk_records.push(move name)
+            }
+        } else if kind == "adw.record" {
+            if !al.adw_records.contains(name) {
+                al.adw_records.push(move name)
+            }
+        } else if kind == "gtk.interface" {
+            if !al.gtk_interfaces.contains(name) {
+                al.gtk_interfaces.push(move name)
+            }
+        } else if kind == "adw.interface" {
+            if !al.adw_interfaces.contains(name) {
+                al.adw_interfaces.push(move name)
             }
         } else if kind == "gtk.class" {
             if !al.gtk_classes.contains(name) {

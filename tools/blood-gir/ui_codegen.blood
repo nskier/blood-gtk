@@ -1,6 +1,7 @@
 /// Typed GtkBuilder / compiled Blueprint (`.ui` XML) template code generator.
-/// Scans `<object class="..." id="...">` elements via `XmlScanner` + `parse_attrs`
-/// and emits a linear wrapper over `gtk.Template` with zero `std.Unsafe`.
+/// Scans `<object class="..." id="...">` and nested `<signal name="..." handler="..."/>`
+/// elements via `XmlScanner` + `parse_attrs`, emitting a linear wrapper over `gtk.Template`
+/// with typed getters, `SIGNAL_*` constants, and `connect_<handler>` helpers (zero `std.Unsafe`).
 namespace blood_gir
 
 /// A single named widget entry parsed from a GtkBuilder `.ui` XML document.
@@ -12,11 +13,32 @@ pub struct UiObject {
     getter_name: str
 }
 
+/// A `<signal name="..." handler="..."/>` entry declared inside a named `<object>`.
+@derive(Eq, Show)
+pub struct UiSignal {
+    object_id: str
+    object_getter: str
+    object_blood_type: str
+    signal_name: str
+    handler_name: str
+    const_name: str
+    connect_fn_name: str
+}
+
+/// Combined parse result for a GtkBuilder `.ui` XML document.
+@derive(Eq, Show)
+pub struct UiTemplateAst {
+    objects: Vec<UiObject> = []
+    signals: Vec<UiSignal> = []
+}
+
 /// Summary statistics from generating a `.ui` template binding file.
 @derive(Copy, Eq, Show)
 pub struct UiGenStats {
     objects_found: u64 = 0u64
     getters_emitted: u64 = 0u64
+    signals_found: u64 = 0u64
+    signal_helpers_emitted: u64 = 0u64
 }
 
 /// Generated `.ui` template `.blood` source plus summary stats.
@@ -29,42 +51,137 @@ pub struct UiGenOutput {
 /// Map a GtkBuilder GType class name (e.g. `"GtkLabel"`, `"GtkBox"`, `"AdwSwitchRow"`)
 /// to its typed Blood phantom struct path, falling back to `"gtk.Widget"` for unmapped classes.
 pub fn map_ui_class_to_blood_type(class_name: str) -> str {
-    // GTK4 widgets (pkg/gtk/gtk.blood + gtk_generated_hierarchy.blood)
-    if class_name == "GtkApplication" { return "gtk.Application" }
+    // GTK4 widgets, containers, models, layouts, dialogs, and controllers
     if class_name == "GtkWidget" { return "gtk.Widget" }
+    if class_name == "GtkApplication" { return "gtk.Application" }
     if class_name == "GtkWindow" { return "gtk.Window" }
     if class_name == "GtkApplicationWindow" { return "gtk.ApplicationWindow" }
+    if class_name == "GtkAboutDialog" { return "gtk.AboutDialog" }
     if class_name == "GtkHeaderBar" { return "gtk.HeaderBar" }
+    if class_name == "GtkActionBar" { return "gtk.ActionBar" }
+    if class_name == "GtkCenterBox" { return "gtk.CenterBox" }
+    if class_name == "GtkWindowControls" { return "gtk.WindowControls" }
+    if class_name == "GtkWindowHandle" { return "gtk.WindowHandle" }
+    if class_name == "GtkWindowGroup" { return "gtk.WindowGroup" }
     if class_name == "GtkBox" { return "gtk.BoxWidget" }
+    if class_name == "GtkFrame" { return "gtk.Frame" }
+    if class_name == "GtkAspectFrame" { return "gtk.AspectFrame" }
+    if class_name == "GtkGrid" { return "gtk.Grid" }
+    if class_name == "GtkPaned" { return "gtk.Paned" }
+    if class_name == "GtkOverlay" { return "gtk.Overlay" }
+    if class_name == "GtkRevealer" { return "gtk.Revealer" }
+    if class_name == "GtkExpander" { return "gtk.Expander" }
+    if class_name == "GtkFixed" { return "gtk.Fixed" }
+    if class_name == "GtkScrolledWindow" { return "gtk.ScrolledWindow" }
+    if class_name == "GtkScrollbar" { return "gtk.Scrollbar" }
+    if class_name == "GtkViewport" { return "gtk.Viewport" }
+    if class_name == "GtkStack" { return "gtk.Stack" }
+    if class_name == "GtkStackPage" { return "gtk.StackPage" }
+    if class_name == "GtkStackSwitcher" { return "gtk.StackSwitcher" }
+    if class_name == "GtkStackSidebar" { return "gtk.StackSidebar" }
+    if class_name == "GtkNotebook" { return "gtk.Notebook" }
+    if class_name == "GtkNotebookPage" { return "gtk.NotebookPage" }
+    if class_name == "GtkSearchBar" { return "gtk.SearchBar" }
     if class_name == "GtkLabel" { return "gtk.Label" }
+    if class_name == "GtkInscription" { return "gtk.Inscription" }
+    if class_name == "GtkImage" { return "gtk.Image" }
+    if class_name == "GtkPicture" { return "gtk.Picture" }
+    if class_name == "GtkSeparator" { return "gtk.Separator" }
+    if class_name == "GtkProgressBar" { return "gtk.ProgressBar" }
+    if class_name == "GtkLevelBar" { return "gtk.LevelBar" }
+    if class_name == "GtkSpinner" { return "gtk.Spinner" }
+    if class_name == "GtkDrawingArea" { return "gtk.DrawingArea" }
+    if class_name == "GtkGLArea" { return "gtk.GLArea" }
+    if class_name == "GtkVideo" { return "gtk.Video" }
+    if class_name == "GtkMediaControls" { return "gtk.MediaControls" }
+    if class_name == "GtkGraphicsOffload" { return "gtk.GraphicsOffload" }
+    if class_name == "GtkCalendar" { return "gtk.Calendar" }
     if class_name == "GtkButton" { return "gtk.Button" }
     if class_name == "GtkToggleButton" { return "gtk.ToggleButton" }
-    if class_name == "GtkSwitch" { return "gtk.Switch" }
     if class_name == "GtkCheckButton" { return "gtk.CheckButton" }
+    if class_name == "GtkLinkButton" { return "gtk.LinkButton" }
+    if class_name == "GtkMenuButton" { return "gtk.MenuButton" }
+    if class_name == "GtkSwitch" { return "gtk.Switch" }
+    if class_name == "GtkScaleButton" { return "gtk.ScaleButton" }
+    if class_name == "GtkColorDialogButton" { return "gtk.ColorDialogButton" }
+    if class_name == "GtkFontDialogButton" { return "gtk.FontDialogButton" }
     if class_name == "GtkEntry" { return "gtk.Entry" }
     if class_name == "GtkSearchEntry" { return "gtk.SearchEntry" }
-    if class_name == "GtkScale" { return "gtk.Scale" }
+    if class_name == "GtkPasswordEntry" { return "gtk.PasswordEntry" }
+    if class_name == "GtkEditableLabel" { return "gtk.EditableLabel" }
+    if class_name == "GtkEntryBuffer" { return "gtk.EntryBuffer" }
     if class_name == "GtkRange" { return "gtk.Range" }
-    if class_name == "GtkProgressBar" { return "gtk.ProgressBar" }
-    if class_name == "GtkImage" { return "gtk.Image" }
-    if class_name == "GtkSeparator" { return "gtk.Separator" }
-    if class_name == "GtkScrolledWindow" { return "gtk.ScrolledWindow" }
-    if class_name == "GtkStack" { return "gtk.Stack" }
+    if class_name == "GtkScale" { return "gtk.Scale" }
+    if class_name == "GtkSpinButton" { return "gtk.SpinButton" }
+    if class_name == "GtkText" { return "gtk.Text" }
+    if class_name == "GtkTextView" { return "gtk.TextView" }
+    if class_name == "GtkTextBuffer" { return "gtk.TextBuffer" }
+    if class_name == "GtkTextTag" { return "gtk.TextTag" }
+    if class_name == "GtkTextTagTable" { return "gtk.TextTagTable" }
+    if class_name == "GtkTextMark" { return "gtk.TextMark" }
+    if class_name == "GtkListBase" { return "gtk.ListBase" }
     if class_name == "GtkListBox" { return "gtk.ListBox" }
     if class_name == "GtkListBoxRow" { return "gtk.ListBoxRow" }
     if class_name == "GtkListView" { return "gtk.ListView" }
-    if class_name == "GtkListBase" { return "gtk.ListBase" }
-    if class_name == "GtkActionBar" { return "gtk.ActionBar" }
-    if class_name == "GtkCenterBox" { return "gtk.CenterBox" }
-    if class_name == "GtkFrame" { return "gtk.Frame" }
-    if class_name == "GtkGrid" { return "gtk.Grid" }
-    if class_name == "GtkPaned" { return "gtk.Paned" }
-    if class_name == "GtkRevealer" { return "gtk.Revealer" }
+    if class_name == "GtkGridView" { return "gtk.GridView" }
+    if class_name == "GtkColumnView" { return "gtk.ColumnView" }
+    if class_name == "GtkColumnViewColumn" { return "gtk.ColumnViewColumn" }
+    if class_name == "GtkColumnViewRow" { return "gtk.ColumnViewRow" }
+    if class_name == "GtkFlowBox" { return "gtk.FlowBox" }
+    if class_name == "GtkFlowBoxChild" { return "gtk.FlowBoxChild" }
+    if class_name == "GtkDropDown" { return "gtk.DropDown" }
+    if class_name == "GtkTreeExpander" { return "gtk.TreeExpander" }
     if class_name == "GtkPopover" { return "gtk.Popover" }
-    if class_name == "GtkMenuButton" { return "gtk.MenuButton" }
+    if class_name == "GtkPopoverMenu" { return "gtk.PopoverMenu" }
+    if class_name == "GtkPopoverMenuBar" { return "gtk.PopoverMenuBar" }
+    if class_name == "GtkEmojiChooser" { return "gtk.EmojiChooser" }
+    if class_name == "GtkAdjustment" { return "gtk.Adjustment" }
     if class_name == "GtkBuilder" { return "gtk.Builder" }
+    if class_name == "GtkCssProvider" { return "gtk.CssProvider" }
+    if class_name == "GtkIconTheme" { return "gtk.IconTheme" }
+    if class_name == "GtkSettings" { return "gtk.Settings" }
+    if class_name == "GtkSizeGroup" { return "gtk.SizeGroup" }
+    if class_name == "GtkStringList" { return "gtk.StringList" }
+    if class_name == "GtkStringObject" { return "gtk.StringObject" }
+    if class_name == "GtkSingleSelection" { return "gtk.SingleSelection" }
+    if class_name == "GtkMultiSelection" { return "gtk.MultiSelection" }
+    if class_name == "GtkNoSelection" { return "gtk.NoSelection" }
+    if class_name == "GtkFilterListModel" { return "gtk.FilterListModel" }
+    if class_name == "GtkSortListModel" { return "gtk.SortListModel" }
+    if class_name == "GtkSliceListModel" { return "gtk.SliceListModel" }
+    if class_name == "GtkTreeListModel" { return "gtk.TreeListModel" }
+    if class_name == "GtkTreeListRow" { return "gtk.TreeListRow" }
+    if class_name == "GtkSelectionFilterModel" { return "gtk.SelectionFilterModel" }
+    if class_name == "GtkFlattenListModel" { return "gtk.FlattenListModel" }
+    if class_name == "GtkStringFilter" { return "gtk.StringFilter" }
+    if class_name == "GtkStringSorter" { return "gtk.StringSorter" }
+    if class_name == "GtkLayoutManager" { return "gtk.LayoutManager" }
+    if class_name == "GtkBoxLayout" { return "gtk.BoxLayout" }
+    if class_name == "GtkBinLayout" { return "gtk.BinLayout" }
+    if class_name == "GtkCenterLayout" { return "gtk.CenterLayout" }
+    if class_name == "GtkGridLayout" { return "gtk.GridLayout" }
+    if class_name == "GtkOverlayLayout" { return "gtk.OverlayLayout" }
+    if class_name == "GtkFixedLayout" { return "gtk.FixedLayout" }
+    if class_name == "GtkEventController" { return "gtk.EventController" }
+    if class_name == "GtkEventControllerKey" { return "gtk.EventControllerKey" }
+    if class_name == "GtkEventControllerMotion" { return "gtk.EventControllerMotion" }
+    if class_name == "GtkEventControllerFocus" { return "gtk.EventControllerFocus" }
+    if class_name == "GtkEventControllerScroll" { return "gtk.EventControllerScroll" }
+    if class_name == "GtkGesture" { return "gtk.Gesture" }
+    if class_name == "GtkGestureSingle" { return "gtk.GestureSingle" }
+    if class_name == "GtkGestureClick" { return "gtk.GestureClick" }
+    if class_name == "GtkGestureDrag" { return "gtk.GestureDrag" }
+    if class_name == "GtkGestureLongPress" { return "gtk.GestureLongPress" }
+    if class_name == "GtkGestureSwipe" { return "gtk.GestureSwipe" }
+    if class_name == "GtkAlertDialog" { return "gtk.AlertDialog" }
+    if class_name == "GtkFileDialog" { return "gtk.FileDialog" }
+    if class_name == "GtkColorDialog" { return "gtk.ColorDialog" }
+    if class_name == "GtkFontDialog" { return "gtk.FontDialog" }
+    if class_name == "GtkUriLauncher" { return "gtk.UriLauncher" }
+    if class_name == "GtkFileLauncher" { return "gtk.FileLauncher" }
+    if class_name == "GtkTooltip" { return "gtk.Tooltip" }
 
-    // Libadwaita widgets (pkg/adw/adw.blood + adw_generated_hierarchy.blood)
+    // Libadwaita widgets, rows, navigation views, dialogs, tabs, and animations
     if class_name == "AdwApplication" { return "adw.Application" }
     if class_name == "AdwApplicationWindow" { return "adw.ApplicationWindow" }
     if class_name == "AdwWindow" { return "adw.Window" }
@@ -72,8 +189,20 @@ pub fn map_ui_class_to_blood_type(class_name: str) -> str {
     if class_name == "AdwHeaderBar" { return "adw.HeaderBar" }
     if class_name == "AdwWindowTitle" { return "adw.WindowTitle" }
     if class_name == "AdwClamp" { return "adw.Clamp" }
+    if class_name == "AdwClampLayout" { return "adw.ClampLayout" }
+    if class_name == "AdwClampScrollable" { return "adw.ClampScrollable" }
     if class_name == "AdwBin" { return "adw.Bin" }
+    if class_name == "AdwBreakpointBin" { return "adw.BreakpointBin" }
+    if class_name == "AdwBreakpoint" { return "adw.Breakpoint" }
     if class_name == "AdwToastOverlay" { return "adw.ToastOverlay" }
+    if class_name == "AdwToast" { return "adw.Toast" }
+    if class_name == "AdwStatusPage" { return "adw.StatusPage" }
+    if class_name == "AdwBanner" { return "adw.Banner" }
+    if class_name == "AdwMultiLayoutView" { return "adw.MultiLayoutView" }
+    if class_name == "AdwLayout" { return "adw.Layout" }
+    if class_name == "AdwLayoutSlot" { return "adw.LayoutSlot" }
+    if class_name == "AdwWrapBox" { return "adw.WrapBox" }
+    if class_name == "AdwWrapLayout" { return "adw.WrapLayout" }
     if class_name == "AdwPreferencesPage" { return "adw.PreferencesPage" }
     if class_name == "AdwPreferencesGroup" { return "adw.PreferencesGroup" }
     if class_name == "AdwPreferencesRow" { return "adw.PreferencesRow" }
@@ -81,21 +210,54 @@ pub fn map_ui_class_to_blood_type(class_name: str) -> str {
     if class_name == "AdwActionRow" { return "adw.ActionRow" }
     if class_name == "AdwSwitchRow" { return "adw.SwitchRow" }
     if class_name == "AdwEntryRow" { return "adw.EntryRow" }
+    if class_name == "AdwPasswordEntryRow" { return "adw.PasswordEntryRow" }
     if class_name == "AdwComboRow" { return "adw.ComboRow" }
     if class_name == "AdwSpinRow" { return "adw.SpinRow" }
     if class_name == "AdwExpanderRow" { return "adw.ExpanderRow" }
-    if class_name == "AdwStatusPage" { return "adw.StatusPage" }
+    if class_name == "AdwButtonRow" { return "adw.ButtonRow" }
     if class_name == "AdwNavigationSplitView" { return "adw.NavigationSplitView" }
     if class_name == "AdwNavigationView" { return "adw.NavigationView" }
     if class_name == "AdwNavigationPage" { return "adw.NavigationPage" }
     if class_name == "AdwOverlaySplitView" { return "adw.OverlaySplitView" }
-    if class_name == "AdwBanner" { return "adw.Banner" }
+    if class_name == "AdwViewStack" { return "adw.ViewStack" }
+    if class_name == "AdwViewStackPage" { return "adw.ViewStackPage" }
+    if class_name == "AdwViewStackPages" { return "adw.ViewStackPages" }
+    if class_name == "AdwViewSwitcher" { return "adw.ViewSwitcher" }
+    if class_name == "AdwViewSwitcherBar" { return "adw.ViewSwitcherBar" }
+    if class_name == "AdwViewSwitcherSidebar" { return "adw.ViewSwitcherSidebar" }
+    if class_name == "AdwInlineViewSwitcher" { return "adw.InlineViewSwitcher" }
+    if class_name == "AdwSidebar" { return "adw.Sidebar" }
+    if class_name == "AdwSidebarItem" { return "adw.SidebarItem" }
+    if class_name == "AdwSidebarSection" { return "adw.SidebarSection" }
     if class_name == "AdwDialog" { return "adw.Dialog" }
     if class_name == "AdwAlertDialog" { return "adw.AlertDialog" }
     if class_name == "AdwAboutDialog" { return "adw.AboutDialog" }
-    if class_name == "AdwViewStack" { return "adw.ViewStack" }
-    if class_name == "AdwViewSwitcher" { return "adw.ViewSwitcher" }
     if class_name == "AdwBottomSheet" { return "adw.BottomSheet" }
+    if class_name == "AdwShortcutsDialog" { return "adw.ShortcutsDialog" }
+    if class_name == "AdwShortcutsSection" { return "adw.ShortcutsSection" }
+    if class_name == "AdwShortcutsItem" { return "adw.ShortcutsItem" }
+    if class_name == "AdwShortcutLabel" { return "adw.ShortcutLabel" }
+    if class_name == "AdwTabBar" { return "adw.TabBar" }
+    if class_name == "AdwTabView" { return "adw.TabView" }
+    if class_name == "AdwTabPage" { return "adw.TabPage" }
+    if class_name == "AdwTabButton" { return "adw.TabButton" }
+    if class_name == "AdwTabOverview" { return "adw.TabOverview" }
+    if class_name == "AdwCarousel" { return "adw.Carousel" }
+    if class_name == "AdwCarouselIndicatorDots" { return "adw.CarouselIndicatorDots" }
+    if class_name == "AdwCarouselIndicatorLines" { return "adw.CarouselIndicatorLines" }
+    if class_name == "AdwSplitButton" { return "adw.SplitButton" }
+    if class_name == "AdwButtonContent" { return "adw.ButtonContent" }
+    if class_name == "AdwAvatar" { return "adw.Avatar" }
+    if class_name == "AdwSpinner" { return "adw.Spinner" }
+    if class_name == "AdwSpinnerPaintable" { return "adw.SpinnerPaintable" }
+    if class_name == "AdwToggle" { return "adw.Toggle" }
+    if class_name == "AdwToggleGroup" { return "adw.ToggleGroup" }
+    if class_name == "AdwStyleManager" { return "adw.StyleManager" }
+    if class_name == "AdwAnimation" { return "adw.Animation" }
+    if class_name == "AdwAnimationTarget" { return "adw.AnimationTarget" }
+    if class_name == "AdwTimedAnimation" { return "adw.TimedAnimation" }
+    if class_name == "AdwSpringAnimation" { return "adw.SpringAnimation" }
+    if class_name == "AdwSwipeTracker" { return "adw.SwipeTracker" }
 
     "gtk.Widget"
 }
@@ -106,11 +268,11 @@ priv fn escape_blood_str_literal(raw: str) -> str {
     let n = raw.len()
     while i < n {
         let ch = raw.byte(i)
-        if ch == 92u8 { // '\\'
+        if ch == 92u8 {
             out.push_str("\\\\")
-        } else if ch == 34u8 { // '"'
+        } else if ch == 34u8 {
             out.push_str("\\\"")
-        } else if ch == 36u8 { // '$'
+        } else if ch == 36u8 {
             out.push_str("\\$")
         } else {
             out.push_byte(ch)
@@ -120,75 +282,184 @@ priv fn escape_blood_str_literal(raw: str) -> str {
     try { out.to_str()? } catch { std.Malformed { .. } => std.text.from_utf8_lossy(out.view_of()) }
 }
 
-/// Parse all `<object class="..." id="...">` elements from a GtkBuilder `.ui` XML document.
-pub fn parse_ui_objects(data: [u8]) -> Vec<UiObject> {
-    let objects: Vec<UiObject> = []
-    let seen_ids: Vec<str> = []
-    let seen_getters: Vec<str> = ["load", "close"]
+@derive(Eq, Show)
+struct UiObjFrame {
+    depth: u64
+    id: str
+    getter_name: str
+    blood_type: str
+}
+
+/// Parse all named `<object>` elements and their `<signal name="..." handler="..."/>` children.
+pub fn parse_ui_template(data: [u8]) -> UiTemplateAst {
+    let ast = UiTemplateAst {}
+    let seen_ids = Set.new<str>()
+    let seen_methods = Set.new<str>()
+    let _ = seen_methods.insert("load")
+    let _ = seen_methods.insert("close")
+    let seen_sig_consts = Set.new<str>()
+    let obj_stack: Vec<UiObjFrame> = []
+    let depth: u64 = 0u64
     let scanner = XmlScanner.new(data)
 
     while true {
         let ev = scanner.next(data)
         match ev {
             .Eof => break
-            .End { .. } => continue
+            .End { .. } => {
+                if depth > 0u64 {
+                    depth = depth - 1u64
+                }
+                if !obj_stack.is_empty() && obj_stack[obj_stack.len() - 1u64].depth == depth {
+                    let _ = try { obj_stack.pop()? } catch { NotFound { .. } => UiObjFrame { depth: 0u64, id: "", getter_name: "", blood_type: "" } }
+                }
+            }
             .Start { name, attrs } | .Empty { name, attrs } => {
-                if !span_eq(data, name, "object") {
-                    continue
-                }
-                let parsed = parse_attrs(data, attrs)
-                let class_name = ""
-                let obj_id = ""
-                let i: u64 = 0u64
-                while i < parsed.len() {
-                    if span_eq(data, parsed[i].name, "class") {
-                        class_name = span_str(data, parsed[i].value)
-                    } else if span_eq(data, parsed[i].name, "id") {
-                        obj_id = span_str(data, parsed[i].value)
+                let is_start = ev is .Start { .. }
+                if span_eq(data, name, "object") {
+                    let parsed = parse_attrs(data, attrs)
+                    let class_name = ""
+                    let obj_id = ""
+                    let i: u64 = 0u64
+                    while i < parsed.len() {
+                        if span_eq(data, parsed[i].name, "class") {
+                            class_name = span_str(data, parsed[i].value)
+                        } else if span_eq(data, parsed[i].name, "id") {
+                            obj_id = span_str(data, parsed[i].value)
+                        }
+                        i = i + 1u64
                     }
-                    i = i + 1u64
-                }
-                if obj_id.is_empty() || seen_ids.contains(obj_id) {
-                    continue
-                }
-                seen_ids.push(obj_id.clone())
-
-                let base_getter = sanitize_ident(obj_id)
-                let getter = if seen_getters.contains(base_getter) {
-                    let cand = "${base_getter}_widget"
-                    let suffix: u64 = 2u64
-                    while seen_getters.contains(cand) {
-                        cand = "${base_getter}_${suffix}"
-                        suffix = suffix + 1u64
+                    let frame_id = ""
+                    let frame_getter = ""
+                    let frame_btype = ""
+                    if !obj_id.is_empty() && !seen_ids.contains(obj_id) {
+                        let _ = seen_ids.insert(obj_id.clone())
+                        let base_getter = sanitize_ident(obj_id)
+                        let getter = if seen_methods.contains(base_getter) {
+                            let cand = "${base_getter}_widget"
+                            let suffix: u64 = 2u64
+                            while seen_methods.contains(cand) {
+                                cand = "${base_getter}_${suffix}"
+                                suffix = suffix + 1u64
+                            }
+                            move cand
+                        } else {
+                            move base_getter
+                        }
+                        let _ = seen_methods.insert(getter.clone())
+                        let blood_type = map_ui_class_to_blood_type(class_name)
+                        frame_id = obj_id.clone()
+                        frame_getter = getter.clone()
+                        frame_btype = blood_type.clone()
+                        ast.objects.push(UiObject {
+                            class_name: move class_name,
+                            id: move obj_id,
+                            blood_type: move blood_type,
+                            getter_name: move getter,
+                        })
                     }
-                    move cand
-                } else {
-                    move base_getter
-                }
-                seen_getters.push(getter.clone())
+                    if is_start {
+                        obj_stack.push(UiObjFrame {
+                            depth,
+                            id: move frame_id,
+                            getter_name: move frame_getter,
+                            blood_type: move frame_btype,
+                        })
+                    }
+                } else if span_eq(data, name, "signal") {
+                    if !obj_stack.is_empty() {
+                        let top = obj_stack[obj_stack.len() - 1u64]
+                        if top.depth + 1u64 == depth && !top.id.is_empty() {
+                            let parsed = parse_attrs(data, attrs)
+                            let sig_name = ""
+                            let handler = ""
+                            let i: u64 = 0u64
+                            while i < parsed.len() {
+                                if span_eq(data, parsed[i].name, "name") {
+                                    sig_name = span_str(data, parsed[i].value)
+                                } else if span_eq(data, parsed[i].name, "handler") {
+                                    handler = span_str(data, parsed[i].value)
+                                }
+                                i = i + 1u64
+                            }
+                            if !sig_name.is_empty() {
+                                let label_src = if handler.is_empty() {
+                                    "${top.id}_${sig_name}"
+                                } else {
+                                    handler.clone()
+                                }
+                                let base_const = "SIGNAL_${to_upper_snake_case(label_src)}"
+                                let const_name = if seen_sig_consts.contains(base_const) {
+                                    let cand = "${base_const}_2"
+                                    let k: u64 = 3u64
+                                    while seen_sig_consts.contains(cand) {
+                                        cand = "${base_const}_${k}"
+                                        k = k + 1u64
+                                    }
+                                    move cand
+                                } else {
+                                    move base_const
+                                }
+                                let _ = seen_sig_consts.insert(const_name.clone())
 
-                let blood_type = map_ui_class_to_blood_type(class_name)
-                objects.push(UiObject {
-                    class_name: move class_name,
-                    id: move obj_id,
-                    blood_type: move blood_type,
-                    getter_name: move getter,
-                })
+                                let base_conn = "connect_${to_snake_case_raw(label_src)}"
+                                let conn_fn = if seen_methods.contains(base_conn) {
+                                    let cand = "${base_conn}_2"
+                                    let k: u64 = 3u64
+                                    while seen_methods.contains(cand) {
+                                        cand = "${base_conn}_${k}"
+                                        k = k + 1u64
+                                    }
+                                    move cand
+                                } else {
+                                    move base_conn
+                                }
+                                let _ = seen_methods.insert(conn_fn.clone())
+
+                                ast.signals.push(UiSignal {
+                                    object_id: top.id.clone(),
+                                    object_getter: top.getter_name.clone(),
+                                    object_blood_type: top.blood_type.clone(),
+                                    signal_name: move sig_name,
+                                    handler_name: move handler,
+                                    const_name: move const_name,
+                                    connect_fn_name: move conn_fn,
+                                })
+                            }
+                        }
+                    }
+                }
+                if is_start {
+                    depth = depth + 1u64
+                }
             }
         }
     }
-    objects
+    ast
+}
+
+/// Parse all `<object class="..." id="...">` elements from a GtkBuilder `.ui` XML document.
+pub fn parse_ui_objects(data: [u8]) -> Vec<UiObject> {
+    parse_ui_template(data).objects
+}
+
+/// Parse all `<signal name="..." handler="..."/>` elements inside named `<object>` elements.
+pub fn parse_ui_signals(data: [u8]) -> Vec<UiSignal> {
+    parse_ui_template(data).signals
 }
 
 /// Generate a typed `pub linear struct <struct_name>` wrapper over `gtk.Template`
-/// from a GtkBuilder / compiled Blueprint `.ui` XML document.
+/// from a GtkBuilder / compiled Blueprint `.ui` XML document, including `SIGNAL_*`
+/// constants and `connect_<handler>` helpers for declared `<signal>` elements.
 pub fn generate_ui_template(
     data: [u8],
     ui_filename: str,
     target_ns: str,
     struct_name: str,
 ) -> UiGenOutput {
-    let objects = parse_ui_objects(data)
+    let ast = parse_ui_template(data)
+    let objects = ast.objects
+    let signals = ast.signals
     let clean_struct = to_pascal_case(struct_name)
     let out = std.bytes.Bytes.with_capacity(4096u64)
 
@@ -247,6 +518,41 @@ pub fn generate_ui_template(
         i = i + 1u64
     }
 
+    let s: u64 = 0u64
+    while s < signals.len() {
+        let sig = signals[s]
+        let lit_sig = escape_blood_str_literal(sig.signal_name)
+        out.push_str("\n/// `<signal name=\"")
+        out.push_str(sig.signal_name)
+        out.push_str("\" handler=\"")
+        out.push_str(sig.handler_name)
+        out.push_str("\"/>` on `")
+        out.push_str(sig.object_id)
+        out.push_str("`.\n")
+        out.push_str("pub const ")
+        out.push_str(clean_struct)
+        out.push_str(".")
+        out.push_str(sig.const_name)
+        out.push_str(": str = \"")
+        out.push_str(lit_sig)
+        out.push_str("\"\n")
+        out.push_str("pub fn ")
+        out.push_str(clean_struct)
+        out.push_str(".")
+        out.push_str(sig.connect_fn_name)
+        out.push_str("(t: ")
+        out.push_str(clean_struct)
+        out.push_str(", slot: u32) -> u64 needs { gtk.GtkSys, gobject.GObjectSys } fails { gobject.GError } {\n")
+        out.push_str("    let w = t.")
+        out.push_str(sig.object_getter)
+        out.push_str("()?\n")
+        out.push_str("    defer gobject.unref(move w)\n")
+        out.push_str("    gobject.GObjectSys.connect_void(gobject.as_handle(w).raw(), \"")
+        out.push_str(lit_sig)
+        out.push_str("\", slot)\n}\n")
+        s = s + 1u64
+    }
+
     out.push_str("\n/// Release the underlying `GtkBuilder` template cleanly.\n")
     out.push_str("pub fn ")
     out.push_str(clean_struct)
@@ -262,6 +568,8 @@ pub fn generate_ui_template(
     let stats = UiGenStats {
         objects_found: objects.len(),
         getters_emitted: objects.len(),
+        signals_found: signals.len(),
+        signal_helpers_emitted: signals.len(),
     }
     UiGenOutput { content, stats }
 }

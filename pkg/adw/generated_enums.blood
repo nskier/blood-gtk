@@ -2,144 +2,6 @@
 /// Source namespace: Adw 1 (libadwaita-1.so.0)
 namespace adw
 
-/// `AdwFoldThresholdPolicy` (2 variants, from `Adw-1.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum FoldThresholdPolicy {
-    Minimum
-    Natural
-}
-
-pub fn FoldThresholdPolicy.raw(v: FoldThresholdPolicy) -> i32 {
-    match v {
-        .Minimum => 0i32
-        .Natural => 1i32
-    }
-}
-
-pub fn FoldThresholdPolicy.from_raw(raw: i32) -> Option<FoldThresholdPolicy> {
-    match raw {
-        0i32 => .Some(.Minimum)
-        1i32 => .Some(.Natural)
-        _ => .None
-    }
-}
-
-/// `AdwCenteringPolicy` (2 variants, from `Adw-1.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum CenteringPolicy {
-    Loose
-    Strict
-}
-
-pub fn CenteringPolicy.raw(v: CenteringPolicy) -> i32 {
-    match v {
-        .Loose => 0i32
-        .Strict => 1i32
-    }
-}
-
-pub fn CenteringPolicy.from_raw(raw: i32) -> Option<CenteringPolicy> {
-    match raw {
-        0i32 => .Some(.Loose)
-        1i32 => .Some(.Strict)
-        _ => .None
-    }
-}
-
-/// `AdwNavigationDirection` (2 variants, from `Adw-1.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum NavigationDirection {
-    Back
-    Forward
-}
-
-pub fn NavigationDirection.raw(v: NavigationDirection) -> i32 {
-    match v {
-        .Back => 0i32
-        .Forward => 1i32
-    }
-}
-
-pub fn NavigationDirection.from_raw(raw: i32) -> Option<NavigationDirection> {
-    match raw {
-        0i32 => .Some(.Back)
-        1i32 => .Some(.Forward)
-        _ => .None
-    }
-}
-
-/// `AdwLengthUnit` (3 variants, from `Adw-1.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum LengthUnit {
-    Px
-    Pt
-    Sp
-}
-
-pub fn LengthUnit.raw(v: LengthUnit) -> i32 {
-    match v {
-        .Px => 0i32
-        .Pt => 1i32
-        .Sp => 2i32
-    }
-}
-
-pub fn LengthUnit.from_raw(raw: i32) -> Option<LengthUnit> {
-    match raw {
-        0i32 => .Some(.Px)
-        1i32 => .Some(.Pt)
-        2i32 => .Some(.Sp)
-        _ => .None
-    }
-}
-
-/// `AdwToastPriority` (2 variants, from `Adw-1.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum ToastPriority {
-    Normal
-    High
-}
-
-pub fn ToastPriority.raw(v: ToastPriority) -> i32 {
-    match v {
-        .Normal => 0i32
-        .High => 1i32
-    }
-}
-
-pub fn ToastPriority.from_raw(raw: i32) -> Option<ToastPriority> {
-    match raw {
-        0i32 => .Some(.Normal)
-        1i32 => .Some(.High)
-        _ => .None
-    }
-}
-
-/// `AdwDialogPresentationMode` (3 variants, from `Adw-1.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum DialogPresentationMode {
-    Auto
-    Floating
-    BottomSheet
-}
-
-pub fn DialogPresentationMode.raw(v: DialogPresentationMode) -> i32 {
-    match v {
-        .Auto => 0i32
-        .Floating => 1i32
-        .BottomSheet => 2i32
-    }
-}
-
-pub fn DialogPresentationMode.from_raw(raw: i32) -> Option<DialogPresentationMode> {
-    match raw {
-        0i32 => .Some(.Auto)
-        1i32 => .Some(.Floating)
-        2i32 => .Some(.BottomSheet)
-        _ => .None
-    }
-}
-
 /// `AdwAccentColor` (9 variants, from `Adw-1.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccentColor {
@@ -183,6 +45,437 @@ pub fn AccentColor.from_raw(raw: i32) -> Option<AccentColor> {
     }
 }
 
+/// `AdwAnimationState` (4 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum AnimationState {
+    Idle
+    Paused
+    Playing
+    Finished
+}
+
+pub fn AnimationState.raw(v: AnimationState) -> i32 {
+    match v {
+        .Idle => 0i32
+        .Paused => 1i32
+        .Playing => 2i32
+        .Finished => 3i32
+    }
+}
+
+pub fn AnimationState.from_raw(raw: i32) -> Option<AnimationState> {
+    match raw {
+        0i32 => .Some(.Idle)
+        1i32 => .Some(.Paused)
+        2i32 => .Some(.Playing)
+        3i32 => .Some(.Finished)
+        _ => .None
+    }
+}
+
+/// `AdwBannerButtonStyle` (2 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum BannerButtonStyle {
+    Default
+    Suggested
+}
+
+pub fn BannerButtonStyle.raw(v: BannerButtonStyle) -> i32 {
+    match v {
+        .Default => 0i32
+        .Suggested => 1i32
+    }
+}
+
+pub fn BannerButtonStyle.from_raw(raw: i32) -> Option<BannerButtonStyle> {
+    match raw {
+        0i32 => .Some(.Default)
+        1i32 => .Some(.Suggested)
+        _ => .None
+    }
+}
+
+/// `AdwBreakpointConditionLengthType` (4 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum BreakpointConditionLengthType {
+    MinWidth
+    MaxWidth
+    MinHeight
+    MaxHeight
+}
+
+pub fn BreakpointConditionLengthType.raw(v: BreakpointConditionLengthType) -> i32 {
+    match v {
+        .MinWidth => 0i32
+        .MaxWidth => 1i32
+        .MinHeight => 2i32
+        .MaxHeight => 3i32
+    }
+}
+
+pub fn BreakpointConditionLengthType.from_raw(raw: i32) -> Option<BreakpointConditionLengthType> {
+    match raw {
+        0i32 => .Some(.MinWidth)
+        1i32 => .Some(.MaxWidth)
+        2i32 => .Some(.MinHeight)
+        3i32 => .Some(.MaxHeight)
+        _ => .None
+    }
+}
+
+/// `AdwBreakpointConditionRatioType` (2 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum BreakpointConditionRatioType {
+    MinAspectRatio
+    MaxAspectRatio
+}
+
+pub fn BreakpointConditionRatioType.raw(v: BreakpointConditionRatioType) -> i32 {
+    match v {
+        .MinAspectRatio => 0i32
+        .MaxAspectRatio => 1i32
+    }
+}
+
+pub fn BreakpointConditionRatioType.from_raw(raw: i32) -> Option<BreakpointConditionRatioType> {
+    match raw {
+        0i32 => .Some(.MinAspectRatio)
+        1i32 => .Some(.MaxAspectRatio)
+        _ => .None
+    }
+}
+
+/// `AdwCenteringPolicy` (2 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum CenteringPolicy {
+    Loose
+    Strict
+}
+
+pub fn CenteringPolicy.raw(v: CenteringPolicy) -> i32 {
+    match v {
+        .Loose => 0i32
+        .Strict => 1i32
+    }
+}
+
+pub fn CenteringPolicy.from_raw(raw: i32) -> Option<CenteringPolicy> {
+    match raw {
+        0i32 => .Some(.Loose)
+        1i32 => .Some(.Strict)
+        _ => .None
+    }
+}
+
+/// `AdwDialogPresentationMode` (3 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum DialogPresentationMode {
+    Auto
+    Floating
+    BottomSheet
+}
+
+pub fn DialogPresentationMode.raw(v: DialogPresentationMode) -> i32 {
+    match v {
+        .Auto => 0i32
+        .Floating => 1i32
+        .BottomSheet => 2i32
+    }
+}
+
+pub fn DialogPresentationMode.from_raw(raw: i32) -> Option<DialogPresentationMode> {
+    match raw {
+        0i32 => .Some(.Auto)
+        1i32 => .Some(.Floating)
+        2i32 => .Some(.BottomSheet)
+        _ => .None
+    }
+}
+
+/// `AdwEasing` (35 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum Easing {
+    Linear
+    EaseInQuad
+    EaseOutQuad
+    EaseInOutQuad
+    EaseInCubic
+    EaseOutCubic
+    EaseInOutCubic
+    EaseInQuart
+    EaseOutQuart
+    EaseInOutQuart
+    EaseInQuint
+    EaseOutQuint
+    EaseInOutQuint
+    EaseInSine
+    EaseOutSine
+    EaseInOutSine
+    EaseInExpo
+    EaseOutExpo
+    EaseInOutExpo
+    EaseInCirc
+    EaseOutCirc
+    EaseInOutCirc
+    EaseInElastic
+    EaseOutElastic
+    EaseInOutElastic
+    EaseInBack
+    EaseOutBack
+    EaseInOutBack
+    EaseInBounce
+    EaseOutBounce
+    EaseInOutBounce
+    Ease
+    EaseIn
+    EaseOut
+    EaseInOut
+}
+
+pub fn Easing.raw(v: Easing) -> i32 {
+    match v {
+        .Linear => 0i32
+        .EaseInQuad => 1i32
+        .EaseOutQuad => 2i32
+        .EaseInOutQuad => 3i32
+        .EaseInCubic => 4i32
+        .EaseOutCubic => 5i32
+        .EaseInOutCubic => 6i32
+        .EaseInQuart => 7i32
+        .EaseOutQuart => 8i32
+        .EaseInOutQuart => 9i32
+        .EaseInQuint => 10i32
+        .EaseOutQuint => 11i32
+        .EaseInOutQuint => 12i32
+        .EaseInSine => 13i32
+        .EaseOutSine => 14i32
+        .EaseInOutSine => 15i32
+        .EaseInExpo => 16i32
+        .EaseOutExpo => 17i32
+        .EaseInOutExpo => 18i32
+        .EaseInCirc => 19i32
+        .EaseOutCirc => 20i32
+        .EaseInOutCirc => 21i32
+        .EaseInElastic => 22i32
+        .EaseOutElastic => 23i32
+        .EaseInOutElastic => 24i32
+        .EaseInBack => 25i32
+        .EaseOutBack => 26i32
+        .EaseInOutBack => 27i32
+        .EaseInBounce => 28i32
+        .EaseOutBounce => 29i32
+        .EaseInOutBounce => 30i32
+        .Ease => 31i32
+        .EaseIn => 32i32
+        .EaseOut => 33i32
+        .EaseInOut => 34i32
+    }
+}
+
+pub fn Easing.from_raw(raw: i32) -> Option<Easing> {
+    match raw {
+        0i32 => .Some(.Linear)
+        1i32 => .Some(.EaseInQuad)
+        2i32 => .Some(.EaseOutQuad)
+        3i32 => .Some(.EaseInOutQuad)
+        4i32 => .Some(.EaseInCubic)
+        5i32 => .Some(.EaseOutCubic)
+        6i32 => .Some(.EaseInOutCubic)
+        7i32 => .Some(.EaseInQuart)
+        8i32 => .Some(.EaseOutQuart)
+        9i32 => .Some(.EaseInOutQuart)
+        10i32 => .Some(.EaseInQuint)
+        11i32 => .Some(.EaseOutQuint)
+        12i32 => .Some(.EaseInOutQuint)
+        13i32 => .Some(.EaseInSine)
+        14i32 => .Some(.EaseOutSine)
+        15i32 => .Some(.EaseInOutSine)
+        16i32 => .Some(.EaseInExpo)
+        17i32 => .Some(.EaseOutExpo)
+        18i32 => .Some(.EaseInOutExpo)
+        19i32 => .Some(.EaseInCirc)
+        20i32 => .Some(.EaseOutCirc)
+        21i32 => .Some(.EaseInOutCirc)
+        22i32 => .Some(.EaseInElastic)
+        23i32 => .Some(.EaseOutElastic)
+        24i32 => .Some(.EaseInOutElastic)
+        25i32 => .Some(.EaseInBack)
+        26i32 => .Some(.EaseOutBack)
+        27i32 => .Some(.EaseInOutBack)
+        28i32 => .Some(.EaseInBounce)
+        29i32 => .Some(.EaseOutBounce)
+        30i32 => .Some(.EaseInOutBounce)
+        31i32 => .Some(.Ease)
+        32i32 => .Some(.EaseIn)
+        33i32 => .Some(.EaseOut)
+        34i32 => .Some(.EaseInOut)
+        _ => .None
+    }
+}
+
+/// `AdwInlineViewSwitcherDisplayMode` (3 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum InlineViewSwitcherDisplayMode {
+    Labels
+    Icons
+    Both
+}
+
+pub fn InlineViewSwitcherDisplayMode.raw(v: InlineViewSwitcherDisplayMode) -> i32 {
+    match v {
+        .Labels => 0i32
+        .Icons => 1i32
+        .Both => 2i32
+    }
+}
+
+pub fn InlineViewSwitcherDisplayMode.from_raw(raw: i32) -> Option<InlineViewSwitcherDisplayMode> {
+    match raw {
+        0i32 => .Some(.Labels)
+        1i32 => .Some(.Icons)
+        2i32 => .Some(.Both)
+        _ => .None
+    }
+}
+
+/// `AdwJustifyMode` (3 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum JustifyMode {
+    None
+    Fill
+    Spread
+}
+
+pub fn JustifyMode.raw(v: JustifyMode) -> i32 {
+    match v {
+        .None => 0i32
+        .Fill => 1i32
+        .Spread => 2i32
+    }
+}
+
+pub fn JustifyMode.from_raw(raw: i32) -> Option<JustifyMode> {
+    match raw {
+        0i32 => .Some(.None)
+        1i32 => .Some(.Fill)
+        2i32 => .Some(.Spread)
+        _ => .None
+    }
+}
+
+/// `AdwLengthUnit` (3 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum LengthUnit {
+    Px
+    Pt
+    Sp
+}
+
+pub fn LengthUnit.raw(v: LengthUnit) -> i32 {
+    match v {
+        .Px => 0i32
+        .Pt => 1i32
+        .Sp => 2i32
+    }
+}
+
+pub fn LengthUnit.from_raw(raw: i32) -> Option<LengthUnit> {
+    match raw {
+        0i32 => .Some(.Px)
+        1i32 => .Some(.Pt)
+        2i32 => .Some(.Sp)
+        _ => .None
+    }
+}
+
+/// `AdwNavigationDirection` (2 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum NavigationDirection {
+    Back
+    Forward
+}
+
+pub fn NavigationDirection.raw(v: NavigationDirection) -> i32 {
+    match v {
+        .Back => 0i32
+        .Forward => 1i32
+    }
+}
+
+pub fn NavigationDirection.from_raw(raw: i32) -> Option<NavigationDirection> {
+    match raw {
+        0i32 => .Some(.Back)
+        1i32 => .Some(.Forward)
+        _ => .None
+    }
+}
+
+/// `AdwPackDirection` (2 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum PackDirection {
+    StartToEnd
+    EndToStart
+}
+
+pub fn PackDirection.raw(v: PackDirection) -> i32 {
+    match v {
+        .StartToEnd => 0i32
+        .EndToStart => 1i32
+    }
+}
+
+pub fn PackDirection.from_raw(raw: i32) -> Option<PackDirection> {
+    match raw {
+        0i32 => .Some(.StartToEnd)
+        1i32 => .Some(.EndToStart)
+        _ => .None
+    }
+}
+
+/// `AdwSidebarMode` (2 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum SidebarMode {
+    Sidebar
+    Page
+}
+
+pub fn SidebarMode.raw(v: SidebarMode) -> i32 {
+    match v {
+        .Sidebar => 0i32
+        .Page => 1i32
+    }
+}
+
+pub fn SidebarMode.from_raw(raw: i32) -> Option<SidebarMode> {
+    match raw {
+        0i32 => .Some(.Sidebar)
+        1i32 => .Some(.Page)
+        _ => .None
+    }
+}
+
+/// `AdwToastPriority` (2 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum ToastPriority {
+    Normal
+    High
+}
+
+pub fn ToastPriority.raw(v: ToastPriority) -> i32 {
+    match v {
+        .Normal => 0i32
+        .High => 1i32
+    }
+}
+
+pub fn ToastPriority.from_raw(raw: i32) -> Option<ToastPriority> {
+    match raw {
+        0i32 => .Some(.Normal)
+        1i32 => .Some(.High)
+        _ => .None
+    }
+}
+
 /// `AdwViewSwitcherPolicy` (2 variants, from `Adw-1.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ViewSwitcherPolicy {
@@ -201,6 +494,57 @@ pub fn ViewSwitcherPolicy.from_raw(raw: i32) -> Option<ViewSwitcherPolicy> {
     match raw {
         0i32 => .Some(.Narrow)
         1i32 => .Some(.Wide)
+        _ => .None
+    }
+}
+
+/// `AdwWrapPolicy` (2 variants, from `Adw-1.gir`).
+@derive(Copy, Eq, Hash, Show)
+pub enum WrapPolicy {
+    Minimum
+    Natural
+}
+
+pub fn WrapPolicy.raw(v: WrapPolicy) -> i32 {
+    match v {
+        .Minimum => 0i32
+        .Natural => 1i32
+    }
+}
+
+pub fn WrapPolicy.from_raw(raw: i32) -> Option<WrapPolicy> {
+    match raw {
+        0i32 => .Some(.Minimum)
+        1i32 => .Some(.Natural)
+        _ => .None
+    }
+}
+
+pub fn ColorScheme.from_raw(raw: i32) -> Option<ColorScheme> {
+    match raw {
+        0i32 => .Some(.Default)
+        1i32 => .Some(.ForceLight)
+        2i32 => .Some(.PreferLight)
+        3i32 => .Some(.PreferDark)
+        4i32 => .Some(.ForceDark)
+        _ => .None
+    }
+}
+
+pub fn ToolbarStyle.from_raw(raw: i32) -> Option<ToolbarStyle> {
+    match raw {
+        0i32 => .Some(.Flat)
+        1i32 => .Some(.Raised)
+        2i32 => .Some(.RaisedBorder)
+        _ => .None
+    }
+}
+
+pub fn ResponseAppearance.from_raw(raw: i32) -> Option<ResponseAppearance> {
+    match raw {
+        0i32 => .Some(.Default)
+        1i32 => .Some(.Suggested)
+        2i32 => .Some(.Destructive)
         _ => .None
     }
 }

@@ -1,5 +1,6 @@
 /// CLI entry point for `blood_gir`: parses real GTK4 and Libadwaita `.gir` XML files
-/// (emitting deterministic enums, hierarchy helpers, and direct C-symbol method bindings)
+/// (emitting deterministic enums, bitfields, plain C records, interface/class hierarchy
+/// upcasts, typed signals/properties, and direct C-symbol constructor/method bindings)
 /// and GtkBuilder / compiled Blueprint `.ui` templates (`blood_gir ui`).
 namespace blood_gir
 
@@ -169,8 +170,8 @@ priv fn run_ui_cli(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails 
     std.sys.write_text(cfg.out_path, gen.content)?
 
     println_out("blood_gir ui summary:")?
-    println_out("  Parsed ${cfg.in_path}: ${gen.stats.objects_found} named objects")?
-    println_out("  Emitted ${cfg.out_path}: struct ${to_pascal_case(cfg.struct_name)} (${gen.stats.getters_emitted} getters, ${gen.content.len()} bytes)")?
+    println_out("  Parsed ${cfg.in_path}: ${gen.stats.objects_found} named objects, ${gen.stats.signals_found} signals")?
+    println_out("  Emitted ${cfg.out_path}: struct ${to_pascal_case(cfg.struct_name)} (${gen.stats.getters_emitted} getters, ${gen.stats.signal_helpers_emitted} signal helpers, ${gen.content.len()} bytes)")?
     0u8
 }
 
@@ -199,8 +200,12 @@ priv fn run_cli() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails {
     let adw_file = path_basename(cfg.adw_gir)
 
     let gtk_enums_gen = generate_enums(gtk_ns, "gtk", gtk_file, allowlist.gtk_enums)
-    let gtk_hier_gen = generate_gtk_hierarchy(gtk_ns, gtk_file, allowlist.gtk_classes)
+    let gtk_bitfields_gen = generate_bitfields(gtk_ns, "gtk", gtk_file, allowlist.gtk_bitfields)
+    let gtk_records_gen = generate_records(gtk_ns, "gtk", gtk_file, allowlist.gtk_records)
+    let gtk_hier_gen = generate_gtk_hierarchy(gtk_ns, gtk_file, allowlist.gtk_classes, allowlist.gtk_interfaces)
+    let gtk_signals_gen = generate_signals(gtk_ns, "gtk", gtk_file, allowlist.gtk_classes, allowlist.gtk_interfaces)
     let gtk_methods_gen = generate_methods(
+        gtk_ns,
         gtk_ns,
         MethodGenTarget {
             blood_ns: "gtk",
@@ -208,50 +213,94 @@ priv fn run_cli() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails {
             c_prefix: "gtk_",
             gir_filename: gtk_file.clone(),
         },
-        allowlist.gtk_classes,
-        allowlist.gtk_enums,
-        allowlist.gtk_enums,
+        MethodGenContext {
+            classes: allowlist.gtk_classes.clone(),
+            interfaces: allowlist.gtk_interfaces.clone(),
+            own_enums: allowlist.gtk_enums.clone(),
+            gtk_enums: allowlist.gtk_enums.clone(),
+            own_bitfields: allowlist.gtk_bitfields.clone(),
+            gtk_bitfields: allowlist.gtk_bitfields.clone(),
+        },
     )
+
     let adw_enums_gen = generate_enums(adw_ns, "adw", adw_file, allowlist.adw_enums)
-    let adw_hier_gen = generate_adw_hierarchy(adw_ns, gtk_ns, adw_file, allowlist.adw_classes, allowlist.gtk_classes)
+    let adw_bitfields_gen = generate_bitfields(adw_ns, "adw", adw_file, allowlist.adw_bitfields)
+    let adw_records_gen = generate_records(adw_ns, "adw", adw_file, allowlist.adw_records)
+    let adw_hier_gen = generate_adw_hierarchy(
+        adw_ns,
+        gtk_ns,
+        adw_file,
+        allowlist.adw_classes,
+        allowlist.gtk_classes,
+        allowlist.adw_interfaces,
+        allowlist.gtk_interfaces,
+    )
+    let adw_signals_gen = generate_signals(adw_ns, "adw", adw_file, allowlist.adw_classes, allowlist.adw_interfaces)
     let adw_methods_gen = generate_methods(
         adw_ns,
+        gtk_ns,
         MethodGenTarget {
             blood_ns: "adw",
             service_name: "AdwGirSys",
             c_prefix: "adw_",
             gir_filename: adw_file.clone(),
         },
-        allowlist.adw_classes,
-        allowlist.adw_enums,
-        allowlist.gtk_enums,
+        MethodGenContext {
+            classes: allowlist.adw_classes.clone(),
+            interfaces: allowlist.adw_interfaces.clone(),
+            own_enums: allowlist.adw_enums.clone(),
+            gtk_enums: allowlist.gtk_enums.clone(),
+            own_bitfields: allowlist.adw_bitfields.clone(),
+            gtk_bitfields: allowlist.gtk_bitfields.clone(),
+        },
     )
 
     std.sys.Fs.make_dir_all(cfg.out_dir)?
 
     let p_gtk_enums = std.path.join(cfg.out_dir, "gtk_generated_enums.blood")
+    let p_gtk_bitfields = std.path.join(cfg.out_dir, "gtk_generated_bitfields.blood")
+    let p_gtk_records = std.path.join(cfg.out_dir, "gtk_generated_records.blood")
     let p_gtk_hier = std.path.join(cfg.out_dir, "gtk_generated_hierarchy.blood")
+    let p_gtk_signals = std.path.join(cfg.out_dir, "gtk_generated_signals.blood")
     let p_gtk_methods = std.path.join(cfg.out_dir, "gtk_generated_methods.blood")
+
     let p_adw_enums = std.path.join(cfg.out_dir, "adw_generated_enums.blood")
+    let p_adw_bitfields = std.path.join(cfg.out_dir, "adw_generated_bitfields.blood")
     let p_adw_hier = std.path.join(cfg.out_dir, "adw_generated_hierarchy.blood")
+    let p_adw_signals = std.path.join(cfg.out_dir, "adw_generated_signals.blood")
     let p_adw_methods = std.path.join(cfg.out_dir, "adw_generated_methods.blood")
 
     std.sys.write_text(p_gtk_enums, gtk_enums_gen.content)?
+    std.sys.write_text(p_gtk_bitfields, gtk_bitfields_gen.content)?
+    std.sys.write_text(p_gtk_records, gtk_records_gen.content)?
     std.sys.write_text(p_gtk_hier, gtk_hier_gen.content)?
+    std.sys.write_text(p_gtk_signals, gtk_signals_gen.content)?
     std.sys.write_text(p_gtk_methods, gtk_methods_gen.content)?
+
     std.sys.write_text(p_adw_enums, adw_enums_gen.content)?
+    std.sys.write_text(p_adw_bitfields, adw_bitfields_gen.content)?
+    if adw_records_gen.stats.records_emitted > 0u64 {
+        let p_adw_records = std.path.join(cfg.out_dir, "adw_generated_records.blood")
+        std.sys.write_text(p_adw_records, adw_records_gen.content)?
+    }
     std.sys.write_text(p_adw_hier, adw_hier_gen.content)?
+    std.sys.write_text(p_adw_signals, adw_signals_gen.content)?
     std.sys.write_text(p_adw_methods, adw_methods_gen.content)?
 
-    println_out("blood_gir summary:")?
-    println_out("  Parsed ${gtk_ns.name} ${gtk_ns.version} (${gtk_ns.shared_library}): ${gtk_ns.enums.len()} enums, ${gtk_ns.classes.len()} classes, ${gtk_ns.total_constructors} constructors, ${gtk_ns.total_methods} methods")?
-    println_out("  Parsed ${adw_ns.name} ${adw_ns.version} (${adw_ns.shared_library}): ${adw_ns.enums.len()} enums, ${adw_ns.classes.len()} classes, ${adw_ns.total_constructors} constructors, ${adw_ns.total_methods} methods")?
+    println_out("blood_gir v3 summary:")?
+    println_out("  Parsed ${gtk_ns.name} ${gtk_ns.version} (${gtk_ns.shared_library}): ${gtk_ns.enums.len()} enums, ${gtk_ns.bitfields.len()} bitfields, ${gtk_ns.records.len()} records, ${gtk_ns.interfaces.len()} interfaces, ${gtk_ns.classes.len()} classes, ${gtk_ns.total_constructors} constructors, ${gtk_ns.total_methods} methods, ${gtk_ns.total_properties} props, ${gtk_ns.total_signals} signals")?
+    println_out("  Parsed ${adw_ns.name} ${adw_ns.version} (${adw_ns.shared_library}): ${adw_ns.enums.len()} enums, ${adw_ns.bitfields.len()} bitfields, ${adw_ns.records.len()} records, ${adw_ns.interfaces.len()} interfaces, ${adw_ns.classes.len()} classes, ${adw_ns.total_constructors} constructors, ${adw_ns.total_methods} methods, ${adw_ns.total_properties} props, ${adw_ns.total_signals} signals")?
     println_out("  Emitted ${p_gtk_enums}: ${gtk_enums_gen.stats.enums_emitted} enums (${gtk_enums_gen.stats.enum_variants} variants, ${gtk_enums_gen.content.len()} bytes)")?
-    println_out("  Emitted ${p_gtk_hier}: ${gtk_hier_gen.stats.classes_processed} classes (${gtk_hier_gen.stats.structs_emitted} new structs, ${gtk_hier_gen.stats.upcasts_emitted} upcasts, ${gtk_hier_gen.content.len()} bytes)")?
-    println_out("  Emitted ${p_gtk_methods}: ${gtk_methods_gen.stats.methods_emitted} direct methods across ${gtk_methods_gen.stats.classes_processed} classes (${gtk_methods_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_gtk_bitfields}: ${gtk_bitfields_gen.stats.bitfields_emitted} bitfields (${gtk_bitfields_gen.stats.bitfield_members} flags, ${gtk_bitfields_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_gtk_records}: ${gtk_records_gen.stats.records_emitted} records (${gtk_records_gen.stats.record_fields} fields, ${gtk_records_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_gtk_hier}: ${gtk_hier_gen.stats.classes_processed} classes, ${gtk_hier_gen.stats.interfaces_emitted} interfaces (${gtk_hier_gen.stats.structs_emitted} new structs, ${gtk_hier_gen.stats.upcasts_emitted} upcasts, ${gtk_hier_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_gtk_signals}: ${gtk_signals_gen.stats.signals_emitted} signals (${gtk_signals_gen.stats.void_signal_connectors} void connectors), ${gtk_signals_gen.stats.properties_emitted} props across ${gtk_signals_gen.stats.classes_processed} types (${gtk_signals_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_gtk_methods}: ${gtk_methods_gen.stats.constructors_emitted} constructors, ${gtk_methods_gen.stats.methods_emitted} direct methods across ${gtk_methods_gen.stats.classes_processed} classes + ${gtk_methods_gen.stats.interfaces_emitted} interfaces (${gtk_methods_gen.content.len()} bytes)")?
     println_out("  Emitted ${p_adw_enums}: ${adw_enums_gen.stats.enums_emitted} enums (${adw_enums_gen.stats.enum_variants} variants, ${adw_enums_gen.content.len()} bytes)")?
-    println_out("  Emitted ${p_adw_hier}: ${adw_hier_gen.stats.classes_processed} classes (${adw_hier_gen.stats.structs_emitted} new structs, ${adw_hier_gen.stats.upcasts_emitted} upcasts, ${adw_hier_gen.content.len()} bytes)")?
-    println_out("  Emitted ${p_adw_methods}: ${adw_methods_gen.stats.methods_emitted} direct methods across ${adw_methods_gen.stats.classes_processed} classes (${adw_methods_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_adw_bitfields}: ${adw_bitfields_gen.stats.bitfields_emitted} bitfields (${adw_bitfields_gen.stats.bitfield_members} flags, ${adw_bitfields_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_adw_hier}: ${adw_hier_gen.stats.classes_processed} classes, ${adw_hier_gen.stats.interfaces_emitted} interfaces (${adw_hier_gen.stats.structs_emitted} new structs, ${adw_hier_gen.stats.upcasts_emitted} upcasts, ${adw_hier_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_adw_signals}: ${adw_signals_gen.stats.signals_emitted} signals (${adw_signals_gen.stats.void_signal_connectors} void connectors), ${adw_signals_gen.stats.properties_emitted} props across ${adw_signals_gen.stats.classes_processed} types (${adw_signals_gen.content.len()} bytes)")?
+    println_out("  Emitted ${p_adw_methods}: ${adw_methods_gen.stats.constructors_emitted} constructors, ${adw_methods_gen.stats.methods_emitted} direct methods across ${adw_methods_gen.stats.classes_processed} classes + ${adw_methods_gen.stats.interfaces_emitted} interfaces (${adw_methods_gen.content.len()} bytes)")?
     0u8
 }
 

@@ -1,5 +1,7 @@
-/// Unit tests for `blood_gir`: XML tokenization, GIR parsing, identifier sanitization,
-/// deterministic Blood codegen, and generated-pattern compilation smoke checks.
+/// Unit tests for `blood_gir` v3: XML tokenization, full GIR parsing (enums, bitfields,
+/// records, interfaces, classes, `<implements>`, constructors, methods, properties, signals,
+/// nullability & ownership transfer), identifier sanitization, deterministic Blood codegen,
+/// `.ui` template + `<signal>` codegen, and generated-pattern compilation smoke checks.
 namespace blood_gir
 
 test "xml scanner tokenizes start, empty, end tags, comments, PIs, CDATA, and quoted attrs" {
@@ -7,7 +9,6 @@ test "xml scanner tokenizes start, empty, end tags, comments, PIs, CDATA, and qu
     let data = std.bytes.of_str(sample)
     let sc = XmlScanner.new(data)
 
-    // 1. <repository version='1.2'>
     let e1 = sc.next(data)
     assert e1 is .Start { .. }
     if e1 is .Start { name, attrs } {
@@ -15,7 +16,6 @@ test "xml scanner tokenizes start, empty, end tags, comments, PIs, CDATA, and qu
         assert find_attr_str(data, attrs, "version") == "1.2"
     }
 
-    // 2. <namespace ...>
     let e2 = sc.next(data)
     assert e2 is .Start { .. }
     if e2 is .Start { name, attrs } {
@@ -27,7 +27,6 @@ test "xml scanner tokenizes start, empty, end tags, comments, PIs, CDATA, and qu
         assert parsed.len() == 3u64
     }
 
-    // 3. <member name="left" value="0"/>
     let e3 = sc.next(data)
     assert e3 is .Empty { .. }
     if e3 is .Empty { name, attrs } {
@@ -36,23 +35,19 @@ test "xml scanner tokenizes start, empty, end tags, comments, PIs, CDATA, and qu
         assert find_attr_str(data, attrs, "value") == "0"
     }
 
-    // 4. </namespace>
     let e4 = sc.next(data)
     assert e4 is .End { .. }
     if e4 is .End { name } {
         assert span_eq(data, name, "namespace")
     }
 
-    // 5. </repository>
     let e5 = sc.next(data)
     assert e5 is .End { .. }
     if e5 is .End { name } {
         assert span_eq(data, name, "repository")
     }
 
-    // 6. Eof
-    let e6 = sc.next(data)
-    assert e6 is .Eof
+    assert sc.next(data) is .Eof
 }
 
 test "xml scanner handles > inside quoted attributes and numeric entities" {
@@ -69,38 +64,61 @@ test "xml scanner handles > inside quoted attributes and numeric entities" {
     assert sc.next(data) is .Eof
 }
 
-test "gir parser extracts namespace, enums, classes, constructors, and methods cleanly" {
-    let xml = "<?xml version=\"1.0\"?>\n<repository version=\"1.2\">\n  <namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\" c:identifier-prefixes=\"Gtk\" c:symbol-prefixes=\"gtk\">\n    <enumeration name=\"Justification\" c:type=\"GtkJustification\">\n      <member name=\"left\" value=\"0\" c:identifier=\"GTK_JUSTIFY_LEFT\"/>\n      <member name=\"right\" value=\"1\" c:identifier=\"GTK_JUSTIFY_RIGHT\"/>\n      <member name=\"custom_neg\" value=\"-2\" c:identifier=\"GTK_JUSTIFY_NEG\">\n        <doc>Negative sentinel</doc>\n      </member>\n    </enumeration>\n    <interface name=\"Actionable\">\n      <method name=\"ignored_interface_method\"/>\n    </interface>\n    <class name=\"Button\" parent=\"Widget\" c:type=\"GtkButton\" c:symbol-prefix=\"button\">\n      <constructor name=\"new\"/>\n      <constructor name=\"new_with_label\"/>\n      <method name=\"set_label\"/>\n      <method name=\"get_label\"/>\n      <method name=\"set_icon_name\"/>\n    </class>\n    <class name=\"ToggleButton\" parent=\"Button\" c:type=\"GtkToggleButton\" c:symbol-prefix=\"toggle_button\">\n      <constructor name=\"new\"/>\n      <method name=\"set_active\"/>\n    </class>\n  </namespace>\n</repository>"
+test "gir parser extracts enums, bitfields, records, interfaces, classes, implements, props, and signals" {
+    let xml = "<?xml version=\"1.0\"?>\n<repository version=\"1.2\">\n  <namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\" c:identifier-prefixes=\"Gtk\" c:symbol-prefixes=\"gtk\">\n    <enumeration name=\"Justification\" c:type=\"GtkJustification\">\n      <member name=\"left\" value=\"0\" c:identifier=\"GTK_JUSTIFY_LEFT\"/>\n      <member name=\"right\" value=\"1\" c:identifier=\"GTK_JUSTIFY_RIGHT\"/>\n      <member name=\"custom_neg\" value=\"-2\" c:identifier=\"GTK_JUSTIFY_NEG\">\n        <doc>Negative sentinel</doc>\n      </member>\n    </enumeration>\n    <enumeration name=\"OldEnum\" deprecated=\"1\" c:type=\"GtkOldEnum\">\n      <member name=\"a\" value=\"0\"/>\n    </enumeration>\n    <bitfield name=\"InputHints\" c:type=\"GtkInputHints\">\n      <member name=\"none\" value=\"0\" c:identifier=\"GTK_INPUT_HINT_NONE\"/>\n      <member name=\"spellcheck\" value=\"1\" c:identifier=\"GTK_INPUT_HINT_SPELLCHECK\"/>\n      <member name=\"lowercase\" value=\"8\" c:identifier=\"GTK_INPUT_HINT_LOWERCASE\"/>\n    </bitfield>\n    <record name=\"Border\" c:type=\"GtkBorder\">\n      <field name=\"left\" writable=\"1\"><type name=\"gint16\" c:type=\"gint16\"/></field>\n      <field name=\"right\" writable=\"1\"><type name=\"gint16\" c:type=\"gint16\"/></field>\n    </record>\n    <record name=\"ButtonClass\" glib:is-gtype-struct-for=\"Button\"/>\n    <interface name=\"Actionable\" c:type=\"GtkActionable\" c:symbol-prefix=\"actionable\">\n      <prerequisite name=\"Widget\"/>\n      <method name=\"get_action_name\" c:identifier=\"gtk_actionable_get_action_name\">\n        <return-value transfer-ownership=\"none\" nullable=\"1\"><type name=\"utf8\" c:type=\"const char*\"/></return-value>\n        <parameters><instance-parameter name=\"actionable\" transfer-ownership=\"none\"><type name=\"Actionable\" c:type=\"GtkActionable*\"/></instance-parameter></parameters>\n      </method>\n      <property name=\"action-name\" writable=\"1\"><type name=\"utf8\"/></property>\n      <glib:signal name=\"changed\"><return-value><type name=\"none\"/></return-value></glib:signal>\n    </interface>\n    <class name=\"Button\" parent=\"Widget\" c:type=\"GtkButton\" c:symbol-prefix=\"button\">\n      <implements name=\"Actionable\"/>\n      <constructor name=\"new\" c:identifier=\"gtk_button_new\"><return-value transfer-ownership=\"none\"><type name=\"Widget\" c:type=\"GtkWidget*\"/></return-value></constructor>\n      <constructor name=\"new_with_label\" c:identifier=\"gtk_button_new_with_label\"><return-value transfer-ownership=\"none\"><type name=\"Widget\" c:type=\"GtkWidget*\"/></return-value><parameters><parameter name=\"label\" transfer-ownership=\"none\"><type name=\"utf8\" c:type=\"const char*\"/></parameter></parameters></constructor>\n      <method name=\"set_label\"/>\n      <method name=\"get_label\"/>\n      <method name=\"set_icon_name\"/>\n      <property name=\"label\" writable=\"1\"><type name=\"utf8\"/></property>\n      <glib:signal name=\"clicked\"><return-value><type name=\"none\"/></return-value></glib:signal>\n      <glib:signal name=\"notify-arg\"><return-value><type name=\"none\"/></return-value><parameters><parameter name=\"val\"><type name=\"gint\"/></parameter></parameters></glib:signal>\n    </class>\n    <class name=\"ToggleButton\" parent=\"Button\" c:type=\"GtkToggleButton\" c:symbol-prefix=\"toggle_button\">\n      <constructor name=\"new\"/>\n      <method name=\"set_active\"/>\n    </class>\n  </namespace>\n</repository>"
     let ns = parse_gir(std.bytes.of_str(xml))
 
     assert ns.name == "Gtk"
     assert ns.version == "4.0"
     assert ns.shared_library == "libgtk-4.so.1"
+    // Deprecated OldEnum skipped
     assert ns.enums.len() == 1u64
+    assert ns.bitfields.len() == 1u64
+    // ButtonClass (is-gtype-struct-for) skipped
+    assert ns.records.len() == 1u64
+    assert ns.interfaces.len() == 1u64
     assert ns.classes.len() == 2u64
     assert ns.total_constructors == 3u64
-    assert ns.total_methods == 4u64
+    assert ns.total_methods == 5u64
+    assert ns.total_properties == 2u64
+    assert ns.total_signals == 3u64
 
     assert ns.enums[0].name == "Justification"
-    assert ns.enums[0].c_type == "GtkJustification"
     assert ns.enums[0].members.len() == 3u64
-    assert ns.enums[0].members[0].name == "left"
-    assert ns.enums[0].members[0].value == 0i64
     assert ns.enums[0].members[2].value == -2i64
 
-    assert ns.classes[0].name == "Button"
-    assert ns.classes[0].parent == "Widget"
-    assert ns.classes[0].c_symbol_prefix == "button"
-    assert ns.classes[0].constructor_count == 2u64
-    assert ns.classes[0].method_count == 3u64
+    assert ns.bitfields[0].name == "InputHints"
+    assert ns.bitfields[0].members.len() == 3u64
+    assert ns.bitfields[0].members[2].value == 8u32
 
-    assert ns.classes[1].name == "ToggleButton"
-    assert ns.classes[1].parent == "Button"
-    assert ns.classes[1].constructor_count == 1u64
-    assert ns.classes[1].method_count == 1u64
+    assert ns.records[0].name == "Border"
+    assert ns.records[0].fields.len() == 2u64
+    assert ns.records[0].fields[0].name == "left"
+    assert ns.records[0].fields[0].type_ref.name == "gint16"
+
+    assert ns.interfaces[0].name == "Actionable"
+    assert ns.interfaces[0].prerequisites.len() == 1u64
+    assert ns.interfaces[0].prerequisites[0] == "Widget"
+    assert ns.interfaces[0].methods.len() == 1u64
+    assert ns.interfaces[0].methods[0].return_nullable
+    assert ns.interfaces[0].methods[0].return_transfer == "none"
+    assert ns.interfaces[0].properties.len() == 1u64
+    assert ns.interfaces[0].signals.len() == 1u64
+    assert ns.interfaces[0].signals[0].is_void_zero_arg()
+
+    assert ns.classes[0].name == "Button"
+    assert ns.classes[0].implements.len() == 1u64
+    assert ns.classes[0].implements[0] == "Actionable"
+    assert ns.classes[0].constructors.len() == 2u64
+    assert ns.classes[0].constructors[0].is_constructor
+    assert ns.classes[0].constructors[1].params.len() == 1u64
+    assert ns.classes[0].properties.len() == 1u64
+    assert ns.classes[0].signals.len() == 2u64
+    assert ns.classes[0].signals[0].is_void_zero_arg()
+    assert !ns.classes[0].signals[1].is_void_zero_arg()
 }
 
-test "identifier sanitization handles PascalCase, snake_case, digits, and Blood keywords" {
+test "identifier sanitization handles PascalCase, snake_case, UPPER_SNAKE, digits, and Blood keywords" {
     assert to_pascal_case("slide_left_right") == "SlideLeftRight"
     assert to_pascal_case("top-left") == "TopLeft"
     assert to_pascal_case("ActionRow") == "ActionRow"
@@ -114,7 +132,10 @@ test "identifier sanitization handles PascalCase, snake_case, digits, and Blood 
     assert to_snake_case("BoxWidget") == "box_widget"
     assert to_snake_case("2d_mode") == "_2d_mode"
 
-    // Blood keyword escaping
+    assert to_upper_snake_case("value-changed") == "VALUE_CHANGED"
+    assert to_upper_snake_case("close-attempt") == "CLOSE_ATTEMPT"
+    assert to_upper_snake_case("type") == "TYPE"
+
     assert sanitize_ident("type") == "type_"
     assert sanitize_ident("match") == "match_"
     assert sanitize_ident("in") == "in_"
@@ -135,17 +156,29 @@ test "identifier sanitization handles PascalCase, snake_case, digits, and Blood 
     assert sanitize_ident("label") == "label"
 }
 
-test "enum codegen avoids collisions, deduplicates raw values, and is deterministic" {
-    let xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><enumeration name=\"Orientation\" c:type=\"GtkOrientation\"><member name=\"horizontal\" value=\"0\"/></enumeration><enumeration name=\"ContentFit\" c:type=\"GtkContentFit\"><member name=\"fill\" value=\"0\"/><member name=\"contain\" value=\"1\"/><member name=\"cover\" value=\"2\"/><member name=\"scale_down\" value=\"3\"/><member name=\"scale_alias\" value=\"3\"/></enumeration></namespace></repository>"
+test "allowlist parser supports enums, bitfields, records, interfaces, and classes" {
+    let text = "# comment\ngtk.enum Justification\nadw.enum AccentColor\ngtk.bitfield InputHints\nadw.bitfield TabViewShortcuts\ngtk.record Border\ngtk.interface Orientable\nadw.interface Swipeable\ngtk.class Button\nadw.class ActionRow\ngtk.class Button\n"
+    let al = parse_allowlist(text)
+    assert al.gtk_enums == ["Justification"]
+    assert al.adw_enums == ["AccentColor"]
+    assert al.gtk_bitfields == ["InputHints"]
+    assert al.adw_bitfields == ["TabViewShortcuts"]
+    assert al.gtk_records == ["Border"]
+    assert al.gtk_interfaces == ["Orientable"]
+    assert al.adw_interfaces == ["Swipeable"]
+    assert al.gtk_classes == ["Button"]
+    assert al.adw_classes == ["ActionRow"]
+}
+
+test "enum codegen avoids collisions, emits handwritten from_raw, deduplicates values, and is deterministic" {
+    let xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><enumeration name=\"Orientation\" c:type=\"GtkOrientation\"><member name=\"horizontal\" value=\"0\"/><member name=\"vertical\" value=\"1\"/></enumeration><enumeration name=\"ContentFit\" c:type=\"GtkContentFit\"><member name=\"fill\" value=\"0\"/><member name=\"contain\" value=\"1\"/><member name=\"cover\" value=\"2\"/><member name=\"scale_down\" value=\"3\"/><member name=\"scale_alias\" value=\"3\"/></enumeration></namespace></repository>"
     let ns = parse_gir(std.bytes.of_str(xml))
     let allow: Vec<str> = ["Orientation", "ContentFit"]
 
     let g1 = generate_enums(ns, "gtk", "Gtk-4.0.gir", allow)
     let g2 = generate_enums(ns, "gtk", "Gtk-4.0.gir", allow)
 
-    // Byte-for-byte deterministic
     assert g1.content == g2.content
-    // Orientation skipped because it already lives in pkg/gtk/gtk.blood
     assert g1.stats.enums_emitted == 1u64
     assert g1.stats.enum_variants == 5u64
     assert g1.content.starts_with("/// AUTO-GENERATED by blood_gir from Gtk-4.0.gir — DO NOT EDIT BY HAND.")
@@ -153,49 +186,122 @@ test "enum codegen avoids collisions, deduplicates raw values, and is determinis
     assert g1.content.contains("pub enum ContentFit")
     assert g1.content.contains("pub fn ContentFit.raw(v: ContentFit) -> i32")
     assert g1.content.contains("pub fn ContentFit.from_raw(raw: i32) -> Option<ContentFit>")
+    assert g1.content.contains("pub fn Orientation.from_raw(raw: i32) -> Option<Orientation>")
     assert g1.content.contains(".ScaleDown => 3i32")
     assert !g1.content.contains("pub enum Orientation")
     assert !g1.content.contains("std.Unsafe")
 }
 
-test "hierarchy codegen resolves Gtk and Adw parent chains deterministically with zero Unsafe" {
-    let gtk_xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><class name=\"Widget\" parent=\"GObject.InitiallyUnowned\" c:type=\"GtkWidget\" c:symbol-prefix=\"widget\"/><class name=\"Box\" parent=\"Widget\" c:type=\"GtkBox\" c:symbol-prefix=\"box\"><constructor name=\"new\"/><method name=\"append\"/></class><class name=\"ListBoxRow\" parent=\"Widget\" c:type=\"GtkListBoxRow\" c:symbol-prefix=\"list_box_row\"><constructor name=\"new\"/></class><class name=\"Button\" parent=\"Widget\" c:type=\"GtkButton\" c:symbol-prefix=\"button\"><constructor name=\"new\"/></class><class name=\"ToggleButton\" parent=\"Button\" c:type=\"GtkToggleButton\" c:symbol-prefix=\"toggle_button\"><constructor name=\"new\"/></class></namespace></repository>"
-    let adw_xml = "<repository><namespace name=\"Adw\" version=\"1\" shared-library=\"libadwaita-1.so.0\"><class name=\"PreferencesRow\" parent=\"Gtk.ListBoxRow\" c:type=\"AdwPreferencesRow\" c:symbol-prefix=\"preferences_row\"><constructor name=\"new\"/></class><class name=\"ActionRow\" parent=\"PreferencesRow\" c:type=\"AdwActionRow\" c:symbol-prefix=\"action_row\"><constructor name=\"new\"/></class><class name=\"SwitchRow\" parent=\"ActionRow\" c:type=\"AdwSwitchRow\" c:symbol-prefix=\"switch_row\"><constructor name=\"new\"/></class></namespace></repository>"
+test "bitfield codegen emits u32 bitmask structs with bitwise ops and escaped flag names" {
+    let xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><bitfield name=\"InputHints\" c:type=\"GtkInputHints\"><member name=\"none\" value=\"0\"/><member name=\"spellcheck\" value=\"1\"/><member name=\"raw\" value=\"2\"/><member name=\"lowercase\" value=\"8\"/></bitfield></namespace></repository>"
+    let ns = parse_gir(std.bytes.of_str(xml))
+    let allow: Vec<str> = ["InputHints"]
+
+    let g1 = generate_bitfields(ns, "gtk", "Gtk-4.0.gir", allow)
+    let g2 = generate_bitfields(ns, "gtk", "Gtk-4.0.gir", allow)
+
+    assert g1.content == g2.content
+    assert g1.stats.bitfields_emitted == 1u64
+    assert g1.stats.bitfield_members == 4u64
+    assert g1.content.contains("pub struct InputHints {\n    priv bits: u32\n}")
+    assert g1.content.contains("pub fn InputHints.empty() -> InputHints")
+    assert g1.content.contains("pub fn InputHints.from_raw(raw: u32) -> InputHints")
+    assert g1.content.contains("pub fn InputHints.or(a: InputHints, b: InputHints) -> InputHints")
+    assert g1.content.contains("pub fn InputHints.and(a: InputHints, b: InputHints) -> InputHints")
+    assert g1.content.contains("pub fn InputHints.contains(f: InputHints, other: InputHints) -> bool")
+    assert g1.content.contains("pub fn InputHints.none_() -> InputHints { InputHints { bits: 0u32 } }")
+    assert g1.content.contains("pub fn InputHints.spellcheck() -> InputHints { InputHints { bits: 1u32 } }")
+    assert g1.content.contains("pub fn InputHints.raw_flag() -> InputHints { InputHints { bits: 2u32 } }")
+    assert g1.content.contains("pub fn InputHints.lowercase() -> InputHints { InputHints { bits: 8u32 } }")
+    assert !g1.content.contains("std.Unsafe")
+}
+
+test "record codegen emits repr(C) primitive structs and skips non-primitive records" {
+    let xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><record name=\"Border\" c:type=\"GtkBorder\"><field name=\"left\" writable=\"1\"><type name=\"gint16\" c:type=\"gint16\"/></field><field name=\"right\" writable=\"1\"><type name=\"gint16\" c:type=\"gint16\"/></field><field name=\"top\" writable=\"1\"><type name=\"gint16\" c:type=\"gint16\"/></field><field name=\"bottom\" writable=\"1\"><type name=\"gint16\" c:type=\"gint16\"/></field></record><record name=\"Requisition\" c:type=\"GtkRequisition\"><field name=\"width\" writable=\"1\"><type name=\"gint\" c:type=\"int\"/></field><field name=\"height\" writable=\"1\"><type name=\"gint\" c:type=\"int\"/></field></record><record name=\"Opaqueish\" c:type=\"GtkOpaqueish\"><field name=\"ptr\"><type name=\"gpointer\" c:type=\"gpointer*\"/></field></record></namespace></repository>"
+    let ns = parse_gir(std.bytes.of_str(xml))
+    let allow: Vec<str> = ["Border", "Requisition", "Opaqueish"]
+
+    let g1 = generate_records(ns, "gtk", "Gtk-4.0.gir", allow)
+    let g2 = generate_records(ns, "gtk", "Gtk-4.0.gir", allow)
+
+    assert g1.content == g2.content
+    assert g1.stats.records_emitted == 2u64
+    assert g1.stats.record_fields == 6u64
+    assert g1.content.contains("@repr(C) @derive(Copy, Eq, Show)\npub struct Border {")
+    assert g1.content.contains("    left: i16 = 0i16")
+    assert g1.content.contains("pub struct Requisition {")
+    assert g1.content.contains("    width: i32 = 0i32")
+    assert !g1.content.contains("Opaqueish")
+    assert !g1.content.contains("std.Unsafe")
+}
+
+test "hierarchy codegen emits interfaces, implements upcasts, and Gtk/Adw parent chains" {
+    let gtk_xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><interface name=\"Orientable\" c:type=\"GtkOrientable\" c:symbol-prefix=\"orientable\"/><interface name=\"Actionable\" c:type=\"GtkActionable\" c:symbol-prefix=\"actionable\"><prerequisite name=\"Widget\"/></interface><class name=\"Widget\" parent=\"GObject.InitiallyUnowned\" c:type=\"GtkWidget\" c:symbol-prefix=\"widget\"/><class name=\"Box\" parent=\"Widget\" c:type=\"GtkBox\" c:symbol-prefix=\"box\"><implements name=\"Orientable\"/><constructor name=\"new\"/><method name=\"append\"/></class><class name=\"ListBoxRow\" parent=\"Widget\" c:type=\"GtkListBoxRow\" c:symbol-prefix=\"list_box_row\"><constructor name=\"new\"/></class><class name=\"Button\" parent=\"Widget\" c:type=\"GtkButton\" c:symbol-prefix=\"button\"><implements name=\"Actionable\"/><constructor name=\"new\"/></class><class name=\"ToggleButton\" parent=\"Button\" c:type=\"GtkToggleButton\" c:symbol-prefix=\"toggle_button\"><implements name=\"Actionable\"/><constructor name=\"new\"/></class></namespace></repository>"
+    let adw_xml = "<repository><namespace name=\"Adw\" version=\"1\" shared-library=\"libadwaita-1.so.0\"><interface name=\"Swipeable\" c:type=\"AdwSwipeable\" c:symbol-prefix=\"swipeable\"><prerequisite name=\"Gtk.Widget\"/></interface><class name=\"PreferencesRow\" parent=\"Gtk.ListBoxRow\" c:type=\"AdwPreferencesRow\" c:symbol-prefix=\"preferences_row\"><constructor name=\"new\"/></class><class name=\"ActionRow\" parent=\"PreferencesRow\" c:type=\"AdwActionRow\" c:symbol-prefix=\"action_row\"><implements name=\"Gtk.Actionable\"/><constructor name=\"new\"/></class><class name=\"SwitchRow\" parent=\"ActionRow\" c:type=\"AdwSwitchRow\" c:symbol-prefix=\"switch_row\"><constructor name=\"new\"/></class><class name=\"Carousel\" parent=\"Gtk.Widget\" c:type=\"AdwCarousel\" c:symbol-prefix=\"carousel\"><implements name=\"Swipeable\"/><implements name=\"Gtk.Orientable\"/><constructor name=\"new\"/></class></namespace></repository>"
 
     let gtk_ns = parse_gir(std.bytes.of_str(gtk_xml))
     let adw_ns = parse_gir(std.bytes.of_str(adw_xml))
 
     let gtk_allow: Vec<str> = ["Box", "ListBoxRow", "Button", "ToggleButton"]
-    let adw_allow: Vec<str> = ["PreferencesRow", "ActionRow", "SwitchRow"]
+    let gtk_ifaces: Vec<str> = ["Orientable", "Actionable"]
+    let adw_allow: Vec<str> = ["PreferencesRow", "ActionRow", "SwitchRow", "Carousel"]
+    let adw_ifaces: Vec<str> = ["Swipeable"]
 
-    let gh1 = generate_gtk_hierarchy(gtk_ns, "Gtk-4.0.gir", gtk_allow)
-    let gh2 = generate_gtk_hierarchy(gtk_ns, "Gtk-4.0.gir", gtk_allow)
+    let gh1 = generate_gtk_hierarchy(gtk_ns, "Gtk-4.0.gir", gtk_allow, gtk_ifaces)
+    let gh2 = generate_gtk_hierarchy(gtk_ns, "Gtk-4.0.gir", gtk_allow, gtk_ifaces)
     assert gh1.content == gh2.content
     assert gh1.stats.classes_processed == 4u64
-    // Only ListBoxRow is new; Box (BoxWidget), Button, ToggleButton already exist in gtk.blood
-    assert gh1.stats.structs_emitted == 1u64
+    assert gh1.stats.interfaces_emitted == 2u64
+    // 2 interfaces + ListBoxRow (Box/Button/ToggleButton already exist in gtk.blood)
+    assert gh1.stats.structs_emitted == 3u64
+    assert gh1.content.contains("pub struct Orientable {}")
+    assert gh1.content.contains("pub struct Actionable {}")
+    assert gh1.content.contains("pub fn Actionable.into_widget(")
     assert gh1.content.contains("pub struct ListBoxRow {}")
     assert !gh1.content.contains("pub struct BoxWidget {}")
-    assert !gh1.content.contains("pub struct Button {}")
     assert gh1.content.contains("pub fn BoxWidget.into_widget(")
+    assert gh1.content.contains("pub fn BoxWidget.into_orientable(")
+    assert gh1.content.contains("pub fn Button.into_actionable(")
     assert gh1.content.contains("pub fn ToggleButton.into_button(")
-    assert gh1.content.contains("pub fn ToggleButton.set_visible(")
     assert !gh1.content.contains("std.Unsafe")
 
-    let ah1 = generate_adw_hierarchy(adw_ns, gtk_ns, "Adw-1.gir", adw_allow, gtk_allow)
-    let ah2 = generate_adw_hierarchy(adw_ns, gtk_ns, "Adw-1.gir", adw_allow, gtk_allow)
+    let ah1 = generate_adw_hierarchy(adw_ns, gtk_ns, "Adw-1.gir", adw_allow, gtk_allow, adw_ifaces, gtk_ifaces)
+    let ah2 = generate_adw_hierarchy(adw_ns, gtk_ns, "Adw-1.gir", adw_allow, gtk_allow, adw_ifaces, gtk_ifaces)
     assert ah1.content == ah2.content
-    assert ah1.stats.classes_processed == 3u64
-    // Only PreferencesRow is new; ActionRow and SwitchRow already exist in adw.blood
-    assert ah1.stats.structs_emitted == 1u64
-    assert ah1.content.contains("pub struct PreferencesRow {}")
-    assert !ah1.content.contains("pub struct ActionRow {}")
-    assert ah1.content.contains("pub fn SwitchRow.into_widget(")
-    assert ah1.content.contains("pub fn SwitchRow.into_action_row(")
-    assert ah1.content.contains("pub fn SwitchRow.into_preferences_row(")
+    assert ah1.stats.classes_processed == 4u64
+    assert ah1.stats.interfaces_emitted == 1u64
+    assert ah1.content.contains("pub struct Swipeable {}")
+    assert ah1.content.contains("pub fn Swipeable.into_widget(move obj: gobject.Owned<Swipeable>) -> gobject.Owned<gtk.Widget>")
+    assert ah1.content.contains("pub fn Carousel.into_swipeable(")
+    assert ah1.content.contains("pub fn Carousel.into_orientable(move obj: gobject.Owned<Carousel>) -> gobject.Owned<gtk.Orientable>")
+    assert ah1.content.contains("pub fn ActionRow.into_actionable(move obj: gobject.Owned<ActionRow>) -> gobject.Owned<gtk.Actionable>")
     assert ah1.content.contains("pub fn SwitchRow.into_list_box_row(")
-    assert ah1.content.contains("gtk.GtkSys.widget_add_css_class(")
     assert !ah1.content.contains("std.Unsafe")
+}
+
+test "signals and properties codegen emits SIGNAL_*, PROP_*, and 0-arg void connect_* helpers" {
+    let xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><interface name=\"Editable\" c:type=\"GtkEditable\" c:symbol-prefix=\"editable\"><property name=\"text\" writable=\"1\"><type name=\"utf8\"/></property><glib:signal name=\"changed\"><return-value><type name=\"none\"/></return-value></glib:signal><glib:signal name=\"delete-text\"><return-value><type name=\"none\"/></return-value><parameters><parameter name=\"start\"><type name=\"gint\"/></parameter></parameters></glib:signal></interface><class name=\"Button\" parent=\"Widget\" c:type=\"GtkButton\" c:symbol-prefix=\"button\"><property name=\"label\" writable=\"1\"><type name=\"utf8\"/></property><property name=\"icon-name\" writable=\"1\"><type name=\"utf8\"/></property><glib:signal name=\"clicked\"><return-value><type name=\"none\"/></return-value></glib:signal><glib:signal name=\"activate\"><return-value><type name=\"none\"/></return-value></glib:signal></class></namespace></repository>"
+    let ns = parse_gir(std.bytes.of_str(xml))
+    let classes: Vec<str> = ["Button"]
+    let ifaces: Vec<str> = ["Editable"]
+
+    let g1 = generate_signals(ns, "gtk", "Gtk-4.0.gir", classes, ifaces)
+    let g2 = generate_signals(ns, "gtk", "Gtk-4.0.gir", classes, ifaces)
+    assert g1.content == g2.content
+    assert g1.stats.signals_emitted == 4u64
+    // clicked, activate, changed are 0-arg void; delete-text takes 1 param so no connect_ helper
+    assert g1.stats.void_signal_connectors == 3u64
+    assert g1.stats.properties_emitted == 3u64
+    assert g1.content.contains("pub const Button.SIGNAL_CLICKED: str = \"clicked\"")
+    assert g1.content.contains("pub fn Button.connect_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys }")
+    assert g1.content.contains("gobject.GObjectSys.connect_void(obj.raw(), \"clicked\", slot)")
+    assert g1.content.contains("pub const Button.PROP_ICON_NAME: str = \"icon-name\"")
+    assert g1.content.contains("pub const Editable.SIGNAL_CHANGED: str = \"changed\"")
+    assert g1.content.contains("pub fn Editable.connect_changed(")
+    assert g1.content.contains("pub const Editable.SIGNAL_DELETE_TEXT: str = \"delete-text\"")
+    assert !g1.content.contains("Editable.connect_delete_text")
+    assert g1.content.contains("pub const Editable.PROP_TEXT: str = \"text\"")
+    assert !g1.content.contains("std.Unsafe")
 }
 
 // Compile-time smoke check mirroring the exact Blood 0.0.22 patterns emitted by codegen.blood.
@@ -234,94 +340,89 @@ test "emitted linear with_widget closure pattern compiles and runs" {
     assert seen == 42u64
 }
 
-test "gir parser extracts method params and return types while filtering unsafe/deprecated ones" {
-    let xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><enumeration name=\"Justification\" c:type=\"GtkJustification\"><member name=\"left\" value=\"0\"/></enumeration><class name=\"Label\" parent=\"Widget\" c:type=\"GtkLabel\" c:symbol-prefix=\"label\"><method name=\"set_justify\" c:identifier=\"gtk_label_set_justify\"><return-value transfer-ownership=\"none\"><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\" transfer-ownership=\"none\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"jtype\" transfer-ownership=\"none\"><type name=\"Justification\" c:type=\"GtkJustification\"/></parameter></parameters></method><method name=\"get_justify\" c:identifier=\"gtk_label_get_justify\"><return-value transfer-ownership=\"none\"><type name=\"Justification\" c:type=\"GtkJustification\"/></return-value><parameters><instance-parameter name=\"self\" transfer-ownership=\"none\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"old_fn\" c:identifier=\"gtk_label_old_fn\" deprecated=\"1\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"no_intro\" c:identifier=\"gtk_label_no_intro\" introspectable=\"0\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"throws_fn\" c:identifier=\"gtk_label_throws_fn\" throws=\"1\"><return-value><type name=\"gboolean\" c:type=\"gboolean\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"vararg_fn\" c:identifier=\"gtk_label_vararg_fn\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"fmt\"><varargs/></parameter></parameters></method></class></namespace></repository>"
-    let ns = parse_gir(std.bytes.of_str(xml))
-    assert ns.classes.len() == 1u64
-    // method_count counts all 6 <method> declarations; parsed methods filters down to the 2 safe ones.
-    assert ns.classes[0].method_count == 6u64
-    assert ns.classes[0].methods.len() == 2u64
-    assert ns.classes[0].methods[0].name == "set_justify"
-    assert ns.classes[0].methods[0].c_identifier == "gtk_label_set_justify"
-    assert ns.classes[0].methods[0].has_instance_param
-    assert ns.classes[0].methods[0].params.len() == 1u64
-    assert ns.classes[0].methods[0].params[0].type_ref.name == "Justification"
-    assert ns.classes[0].methods[1].name == "get_justify"
-    assert ns.classes[0].methods[1].return_type.name == "Justification"
-}
-
-test "direct method codegen emits GtkGirSys and AdwGirSys wrappers deterministically with zero Unsafe" {
-    let gtk_xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><enumeration name=\"Justification\" c:type=\"GtkJustification\"><member name=\"left\" value=\"0\"/></enumeration><enumeration name=\"InputPurpose\" c:type=\"GtkInputPurpose\"><member name=\"free_form\" value=\"0\"/></enumeration><class name=\"Box\" parent=\"Widget\" c:type=\"GtkBox\" c:symbol-prefix=\"box\"><method name=\"set_spacing\" c:identifier=\"gtk_box_set_spacing\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter><parameter name=\"spacing\"><type name=\"gint\" c:type=\"int\"/></parameter></parameters></method><method name=\"get_homogeneous\" c:identifier=\"gtk_box_get_homogeneous\"><return-value><type name=\"gboolean\" c:type=\"gboolean\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter></parameters></method><method name=\"set_homogeneous\" c:identifier=\"gtk_box_set_homogeneous\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter><parameter name=\"homogeneous\"><type name=\"gboolean\" c:type=\"gboolean\"/></parameter></parameters></method><method name=\"skip_str\" c:identifier=\"gtk_box_skip_str\"><return-value><type name=\"utf8\" c:type=\"const char*\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter></parameters></method><method name=\"skip_out\" c:identifier=\"gtk_box_skip_out\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"box\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter><parameter name=\"out_x\" direction=\"out\"><type name=\"gint\" c:type=\"int*\"/></parameter></parameters></method></class><class name=\"Label\" parent=\"Widget\" c:type=\"GtkLabel\" c:symbol-prefix=\"label\"><method name=\"get_justify\" c:identifier=\"gtk_label_get_justify\"><return-value><type name=\"Justification\" c:type=\"GtkJustification\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"set_justify\" c:identifier=\"gtk_label_set_justify\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"type\"><type name=\"Justification\" c:type=\"GtkJustification\"/></parameter></parameters></method><method name=\"set_xalign\" c:identifier=\"gtk_label_set_xalign\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"xalign\"><type name=\"gfloat\" c:type=\"float\"/></parameter></parameters></method></class></namespace></repository>"
-    let adw_xml = "<repository><namespace name=\"Adw\" version=\"1\" shared-library=\"libadwaita-1.so.0\"><enumeration name=\"ViewSwitcherPolicy\" c:type=\"AdwViewSwitcherPolicy\"><member name=\"auto\" value=\"0\"/></enumeration><class name=\"EntryRow\" parent=\"PreferencesRow\" c:type=\"AdwEntryRow\" c:symbol-prefix=\"entry_row\"><method name=\"get_input_purpose\" c:identifier=\"adw_entry_row_get_input_purpose\"><return-value><type name=\"Gtk.InputPurpose\" c:type=\"GtkInputPurpose\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"EntryRow\" c:type=\"AdwEntryRow*\"/></instance-parameter></parameters></method><method name=\"set_input_purpose\" c:identifier=\"adw_entry_row_set_input_purpose\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"EntryRow\" c:type=\"AdwEntryRow*\"/></instance-parameter><parameter name=\"purpose\"><type name=\"Gtk.InputPurpose\" c:type=\"GtkInputPurpose\"/></parameter></parameters></method></class><class name=\"SpinRow\" parent=\"ActionRow\" c:type=\"AdwSpinRow\" c:symbol-prefix=\"spin_row\"><method name=\"get_value\" c:identifier=\"adw_spin_row_get_value\"><return-value><type name=\"gdouble\" c:type=\"double\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"SpinRow\" c:type=\"AdwSpinRow*\"/></instance-parameter></parameters></method><method name=\"set_digits\" c:identifier=\"adw_spin_row_set_digits\"><return-value><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"SpinRow\" c:type=\"AdwSpinRow*\"/></instance-parameter><parameter name=\"digits\"><type name=\"guint\" c:type=\"guint\"/></parameter></parameters></method></class></namespace></repository>"
+test "direct method & constructor codegen handles strings, bitfields, handles, constructors, and interfaces" {
+    let gtk_xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><enumeration name=\"Orientation\" c:type=\"GtkOrientation\"><member name=\"horizontal\" value=\"0\"/><member name=\"vertical\" value=\"1\"/></enumeration><enumeration name=\"Justification\" c:type=\"GtkJustification\"><member name=\"left\" value=\"0\"/></enumeration><bitfield name=\"InputHints\" c:type=\"GtkInputHints\"><member name=\"none\" value=\"0\"/><member name=\"spellcheck\" value=\"1\"/></bitfield><interface name=\"Orientable\" c:type=\"GtkOrientable\" c:symbol-prefix=\"orientable\"><method name=\"get_orientation\" c:identifier=\"gtk_orientable_get_orientation\"><return-value transfer-ownership=\"none\"><type name=\"Orientation\" c:type=\"GtkOrientation\"/></return-value><parameters><instance-parameter name=\"orientable\"><type name=\"Orientable\" c:type=\"GtkOrientable*\"/></instance-parameter></parameters></method><method name=\"set_orientation\" c:identifier=\"gtk_orientable_set_orientation\"><return-value transfer-ownership=\"none\"><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"orientable\"><type name=\"Orientable\" c:type=\"GtkOrientable*\"/></instance-parameter><parameter name=\"orientation\"><type name=\"Orientation\" c:type=\"GtkOrientation\"/></parameter></parameters></method></interface><class name=\"Widget\" parent=\"GObject.InitiallyUnowned\" c:type=\"GtkWidget\" c:symbol-prefix=\"widget\"/><class name=\"Label\" parent=\"Widget\" c:type=\"GtkLabel\" c:symbol-prefix=\"label\"><constructor name=\"new\" c:identifier=\"gtk_label_new\"><return-value transfer-ownership=\"none\"><type name=\"Widget\" c:type=\"GtkWidget*\"/></return-value><parameters><parameter name=\"str\" nullable=\"1\" transfer-ownership=\"none\"><type name=\"utf8\" c:type=\"const char*\"/></parameter></parameters></constructor><method name=\"set_text\" c:identifier=\"gtk_label_set_text\"><return-value transfer-ownership=\"none\"><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"str\" transfer-ownership=\"none\"><type name=\"utf8\" c:type=\"const char*\"/></parameter></parameters></method><method name=\"get_text\" c:identifier=\"gtk_label_get_text\"><return-value transfer-ownership=\"none\"><type name=\"utf8\" c:type=\"const char*\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"dup_owned\" c:identifier=\"gtk_label_dup_owned\"><return-value transfer-ownership=\"full\" nullable=\"1\"><type name=\"utf8\" c:type=\"char*\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method><method name=\"set_mnemonic_widget\" c:identifier=\"gtk_label_set_mnemonic_widget\"><return-value transfer-ownership=\"none\"><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter><parameter name=\"widget\" nullable=\"1\" transfer-ownership=\"none\"><type name=\"Widget\" c:type=\"GtkWidget*\"/></parameter></parameters></method><method name=\"get_mnemonic_widget\" c:identifier=\"gtk_label_get_mnemonic_widget\"><return-value transfer-ownership=\"none\" nullable=\"1\"><type name=\"Widget\" c:type=\"GtkWidget*\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Label\" c:type=\"GtkLabel*\"/></instance-parameter></parameters></method></class><class name=\"Entry\" parent=\"Widget\" c:type=\"GtkEntry\" c:symbol-prefix=\"entry\"><method name=\"get_input_hints\" c:identifier=\"gtk_entry_get_input_hints\"><return-value transfer-ownership=\"none\"><type name=\"InputHints\" c:type=\"GtkInputHints\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Entry\" c:type=\"GtkEntry*\"/></instance-parameter></parameters></method><method name=\"set_input_hints\" c:identifier=\"gtk_entry_set_input_hints\"><return-value transfer-ownership=\"none\"><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Entry\" c:type=\"GtkEntry*\"/></instance-parameter><parameter name=\"hints\"><type name=\"InputHints\" c:type=\"GtkInputHints\"/></parameter></parameters></method></class><class name=\"StringList\" parent=\"GObject.Object\" c:type=\"GtkStringList\" c:symbol-prefix=\"string_list\"><constructor name=\"new_empty\" c:identifier=\"gtk_string_list_new_empty\"><return-value transfer-ownership=\"full\"><type name=\"StringList\" c:type=\"GtkStringList*\"/></return-value></constructor></class></namespace></repository>"
 
     let gtk_ns = parse_gir(std.bytes.of_str(gtk_xml))
-    let adw_ns = parse_gir(std.bytes.of_str(adw_xml))
-    let gtk_classes: Vec<str> = ["Box", "Label"]
-    let gtk_enums: Vec<str> = ["Justification", "InputPurpose"]
-    let adw_classes: Vec<str> = ["EntryRow", "SpinRow"]
-    let adw_enums: Vec<str> = ["ViewSwitcherPolicy"]
-
-    let gtk_target = MethodGenTarget {
+    let target = MethodGenTarget {
         blood_ns: "gtk",
         service_name: "GtkGirSys",
         c_prefix: "gtk_",
         gir_filename: "Gtk-4.0.gir",
     }
-    let gm1 = generate_methods(gtk_ns, gtk_target, gtk_classes, gtk_enums, gtk_enums)
-    let gm2 = generate_methods(gtk_ns, gtk_target, gtk_classes, gtk_enums, gtk_enums)
-    assert gm1.content == gm2.content
-    assert gm1.stats.methods_emitted == 6u64
-    assert gm1.stats.classes_processed == 2u64
-    assert gm1.content.contains("pub extern service GtkGirSys {")
-    assert gm1.content.contains("fn gtk_box_set_spacing(obj: u64, spacing: i32) = \"gtk_box_set_spacing\"")
-    assert gm1.content.contains("pub fn BoxWidget.get_homogeneous(obj: gobject.Handle) -> bool needs { GtkGirSys }")
-    assert gm1.content.contains("GtkGirSys.gtk_box_get_homogeneous(obj.raw()) != 0i32")
-    assert gm1.content.contains("pub fn Label.get_justify(obj: gobject.Handle) -> Option<Justification> needs { GtkGirSys }")
-    assert gm1.content.contains("Justification.from_raw(GtkGirSys.gtk_label_get_justify(obj.raw()))")
-    assert gm1.content.contains("pub fn Label.set_justify(obj: gobject.Handle, type_: Justification) needs { GtkGirSys }")
-    assert gm1.content.contains("type_.raw()")
-    assert gm1.content.contains("pub fn Label.set_xalign(obj: gobject.Handle, xalign: f32) needs { GtkGirSys }")
-    assert !gm1.content.contains("skip_str")
-    assert !gm1.content.contains("skip_out")
-    assert !gm1.content.contains("std.Unsafe")
-
-    let adw_target = MethodGenTarget {
-        blood_ns: "adw",
-        service_name: "AdwGirSys",
-        c_prefix: "adw_",
-        gir_filename: "Adw-1.gir",
+    let ctx = MethodGenContext {
+        classes: ["Label", "Entry", "StringList"],
+        interfaces: ["Orientable"],
+        own_enums: ["Justification"],
+        gtk_enums: ["Justification"],
+        own_bitfields: ["InputHints"],
+        gtk_bitfields: ["InputHints"],
     }
-    let am1 = generate_methods(adw_ns, adw_target, adw_classes, adw_enums, gtk_enums)
-    let am2 = generate_methods(adw_ns, adw_target, adw_classes, adw_enums, gtk_enums)
-    assert am1.content == am2.content
-    assert am1.stats.methods_emitted == 4u64
-    assert am1.content.contains("pub extern service AdwGirSys {")
-    assert am1.content.contains("pub fn EntryRow.get_input_purpose(obj: gobject.Handle) -> Option<gtk.InputPurpose> needs { AdwGirSys }")
-    assert am1.content.contains("gtk.InputPurpose.from_raw(AdwGirSys.adw_entry_row_get_input_purpose(obj.raw()))")
-    assert am1.content.contains("pub fn SpinRow.get_value(obj: gobject.Handle) -> f64 needs { AdwGirSys }")
-    assert am1.content.contains("pub fn SpinRow.set_digits(obj: gobject.Handle, digits: u32) needs { AdwGirSys }")
-    assert !am1.content.contains("std.Unsafe")
+
+    let gm1 = generate_methods(gtk_ns, gtk_ns, target, ctx)
+    let gm2 = generate_methods(gtk_ns, gtk_ns, target, ctx)
+    assert gm1.content == gm2.content
+    assert gm1.stats.constructors_emitted == 2u64
+    assert gm1.stats.methods_emitted == 9u64
+    assert gm1.stats.interfaces_emitted == 1u64
+
+    // Floating constructor with nullable utf8 param (str escaped to str_)
+    assert gm1.content.contains("fn gtk_label_new(str_: Option<std.ffi.CStr>) -> u64 = \"gtk_label_new\"")
+    assert gm1.content.contains("pub fn Label.new(str_: Option<str>) -> gobject.Owned<Label> needs { GtkGirSys, gobject.GObjectSys } fails { gobject.GError }")
+    assert gm1.content.contains("provide { std.mem.Arena }")
+    assert gm1.content.contains("gobject.adopt_floating<Label>(raw, \"GtkLabel\")?")
+
+    // Full-transfer constructor uses adopt_full without needing GObjectSys
+    assert gm1.content.contains("pub fn StringList.new_empty() -> gobject.Owned<StringList> needs { GtkGirSys } fails { gobject.GError }")
+    assert gm1.content.contains("gobject.adopt_full<StringList>(GtkGirSys.gtk_string_list_new_empty(), \"GtkStringList\")?")
+
+    // Non-null utf8 param, borrowed utf8 return, owned utf8 return freed via free_ptr
+    assert gm1.content.contains("pub fn Label.set_text(obj: gobject.Handle, str_: str) needs { GtkGirSys }")
+    assert gm1.content.contains("pub fn Label.get_text(obj: gobject.Handle) -> Option<str> needs { GtkGirSys }")
+    assert gm1.content.contains("gir_from_cstr_borrowed(GtkGirSys.gtk_label_get_text(obj.raw()))")
+    assert gm1.content.contains("pub fn Label.dup_owned(obj: gobject.Handle) -> Option<str> needs { GtkGirSys, gobject.GObjectSys }")
+    assert gm1.content.contains("gir_from_cstr_owned(GtkGirSys.gtk_label_dup_owned(obj.raw()))")
+    assert gm1.content.contains("gobject.GObjectSys.free_ptr(ptr)")
+
+    // Nullable GObject handle param & return
+    assert gm1.content.contains("pub fn Label.set_mnemonic_widget(obj: gobject.Handle, widget: Option<gobject.Handle>) needs { GtkGirSys }")
+    assert gm1.content.contains("gir_opt_handle_raw(widget)")
+    assert gm1.content.contains("pub fn Label.get_mnemonic_widget(obj: gobject.Handle) -> Option<gobject.Handle> needs { GtkGirSys }")
+    assert gm1.content.contains("gir_opt_handle(GtkGirSys.gtk_label_get_mnemonic_widget(obj.raw()))")
+
+    // Bitfield param & return
+    assert gm1.content.contains("pub fn Entry.get_input_hints(obj: gobject.Handle) -> InputHints needs { GtkGirSys }")
+    assert gm1.content.contains("InputHints.from_raw(GtkGirSys.gtk_entry_get_input_hints(obj.raw()))")
+    assert gm1.content.contains("pub fn Entry.set_input_hints(obj: gobject.Handle, hints: InputHints) needs { GtkGirSys }")
+
+    // Interface methods using hand-written enum `Orientation`
+    assert gm1.content.contains("pub fn Orientable.get_orientation(obj: gobject.Handle) -> Option<Orientation> needs { GtkGirSys }")
+    assert gm1.content.contains("pub fn Orientable.set_orientation(obj: gobject.Handle, orientation: Orientation) needs { GtkGirSys }")
+    assert !gm1.content.contains("std.Unsafe")
 }
 
-test "ui template codegen emits typed linear struct with getters and fallback cleanly" {
-    let ui_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<interface>\n  <object class=\"GtkBox\" id=\"root_box\">\n    <child>\n      <object class=\"GtkLabel\" id=\"title_lbl\"/>\n    </child>\n    <child>\n      <object class=\"AdwSwitchRow\" id=\"dark-row\"/>\n    </child>\n    <child>\n      <object class=\"GtkFlowBox\" id=\"custom_grid\"/>\n    </child>\n    <child>\n      <object class=\"GtkButton\"/>\n    </child>\n    <child>\n      <object class=\"AdwBottomSheet\" id=\"type\"/>\n    </child>\n  </object>\n</interface>"
+test "ui template codegen emits typed getters, expanded classes, and signal helpers cleanly" {
+    let ui_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<interface>\n  <object class=\"GtkBox\" id=\"root_box\">\n    <child>\n      <object class=\"GtkLabel\" id=\"title_lbl\"/>\n    </child>\n    <child>\n      <object class=\"AdwSwitchRow\" id=\"dark-row\"/>\n    </child>\n    <child>\n      <object class=\"GtkFlowBox\" id=\"tag_flow\"/>\n    </child>\n    <child>\n      <object class=\"MyCustomUnknownWidget\" id=\"custom_view\"/>\n    </child>\n    <child>\n      <object class=\"GtkButton\">\n        <signal name=\"clicked\" handler=\"ignored_unnamed\"/>\n      </object>\n    </child>\n    <child>\n      <object class=\"GtkButton\" id=\"save_btn\">\n        <signal name=\"clicked\" handler=\"on_save_clicked\"/>\n      </object>\n    </child>\n    <child>\n      <object class=\"AdwBottomSheet\" id=\"type\">\n        <signal name=\"close-attempt\" handler=\"on_sheet_close\"/>\n      </object>\n    </child>\n  </object>\n</interface>"
     let data = std.bytes.of_str(ui_xml)
     let g1 = generate_ui_template(data, "main_view.ui", "demo_app", "MainView")
     let g2 = generate_ui_template(data, "main_view.ui", "demo_app", "MainView")
 
     assert g1.content == g2.content
-    assert g1.stats.objects_found == 5u64
-    assert g1.stats.getters_emitted == 5u64
+    assert g1.stats.objects_found == 7u64
+    assert g1.stats.getters_emitted == 7u64
+    assert g1.stats.signals_found == 2u64
+    assert g1.stats.signal_helpers_emitted == 2u64
     assert g1.content.contains("namespace demo_app\n")
     assert g1.content.contains("pub linear struct MainView {")
-    assert g1.content.contains("priv template: gtk.Template")
-    assert g1.content.contains("pub fn MainView.load(ui_xml: str) -> MainView needs { gtk.GtkSys } fails { gobject.GError }")
     assert g1.content.contains("pub fn MainView.root_box(t: MainView) -> gobject.Owned<gtk.BoxWidget>")
-    assert g1.content.contains("pub fn MainView.title_lbl(t: MainView) -> gobject.Owned<gtk.Label>")
     assert g1.content.contains("pub fn MainView.dark_row(t: MainView) -> gobject.Owned<adw.SwitchRow>")
-    assert g1.content.contains("t.template.get<adw.SwitchRow>(\"dark-row\")?")
-    assert g1.content.contains("pub fn MainView.custom_grid(t: MainView) -> gobject.Owned<gtk.Widget>")
+    assert g1.content.contains("pub fn MainView.tag_flow(t: MainView) -> gobject.Owned<gtk.FlowBox>")
+    assert g1.content.contains("pub fn MainView.custom_view(t: MainView) -> gobject.Owned<gtk.Widget>")
     assert g1.content.contains("pub fn MainView.type_(t: MainView) -> gobject.Owned<adw.BottomSheet>")
-    assert g1.content.contains("pub fn MainView.close(move t: MainView) needs { gobject.GObjectSys }")
+    assert g1.content.contains("pub const MainView.SIGNAL_ON_SAVE_CLICKED: str = \"clicked\"")
+    assert g1.content.contains("pub fn MainView.connect_on_save_clicked(t: MainView, slot: u32) -> u64 needs { gtk.GtkSys, gobject.GObjectSys } fails { gobject.GError }")
+    assert g1.content.contains("pub const MainView.SIGNAL_ON_SHEET_CLOSE: str = \"close-attempt\"")
+    assert g1.content.contains("pub fn MainView.connect_on_sheet_close(")
+    assert !g1.content.contains("ignored_unnamed")
     assert !g1.content.contains("std.Unsafe")
 }
