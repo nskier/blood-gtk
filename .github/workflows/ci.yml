@@ -44,6 +44,7 @@ jobs:
           blood build counter.main --release -o target/counter
           blood build showcase.main --release -o target/showcase
           blood build plain_gtk.main --release -o target/plain-gtk
+          blood build gir_gallery.main --release -o target/gir-gallery
           ldd target/plain-gtk | grep -q libgtk-4
           ! ldd target/plain-gtk | grep -q libadwaita
 
@@ -80,7 +81,7 @@ jobs:
           fn draw(s: State, mut v: adw.app.View<Msg>) { v.page("Hi", "") { mut v => v.title1("${s.n}") } }
           fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) { match msg { .Inc => s.n += 1i64 } }
           pub fn main() -> u8 fails { gobject.GError } {
-              provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } { adw.app.launch("Hi", State {}, draw, on)? }
+              provide { gobject.Sys, gtk.Sys, adw.Sys } { adw.app.launch("Hi", State {}, draw, on)? }
           }
           EOF
           cat > /tmp/ext-ci/plain/package.blood << EOF
@@ -96,9 +97,9 @@ jobs:
           cat > /tmp/ext-ci/plain/main.blood << 'EOF'
           namespace plain
           pub fn main() -> u8 fails { gobject.GError } {
-              provide { gobject.GObjectSys, gtk.GtkSys } {
+              provide { gobject.Sys, gtk.Sys } {
                   let app = gtk.app_new("org.example.Plain", gtk.APP_NON_UNIQUE)?
-                  defer { gtk.GtkSys.app_release(gobject.as_handle(app).raw()); gobject.unref(move app) }
+                  defer { gtk.Sys.app_release(gobject.as_handle(app).raw()); gobject.unref(move app) }
                   0u8
               }
           }

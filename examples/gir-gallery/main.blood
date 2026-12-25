@@ -1,0 +1,552 @@
+/// Direct GIR-generated GTK4 + Libadwaita widget gallery (no `adw.app`).
+/// Exercises raw `gtk.GirSys` / `adw.GirSys` constructors, methods, enums, signals,
+/// and compile-time leak-checked `linear` `gobject.Owned<T>` ownership.
+namespace gir_gallery
+
+priv const SLOT_CLOSE: u32 = 1u32
+priv const SLOT_THEME: u32 = 2u32
+priv const SLOT_PREV_CARD: u32 = 10u32
+priv const SLOT_NEXT_CARD: u32 = 11u32
+priv const SLOT_BTN_ROW: u32 = 12u32
+priv const SLOT_CALENDAR: u32 = 20u32
+priv const SLOT_LEVEL_DEC: u32 = 21u32
+priv const SLOT_LEVEL_INC: u32 = 22u32
+priv const SLOT_SPIN_TOGGLE: u32 = 23u32
+
+priv const GALLERY_CSS: str = "
+.carousel-card {
+    background: alpha(@card_bg_color, 0.96);
+    border: 1px solid alpha(@borders, 0.7);
+    border-radius: 14px;
+    padding: 18px 24px;
+}
+.avatar-tile {
+    background: alpha(@card_bg_color, 0.85);
+    border: 1px solid alpha(@borders, 0.5);
+    border-radius: 12px;
+    padding: 10px 14px;
+}
+"
+
+priv fn set_margins(h: gobject.Handle, top: i32, bottom: i32, start: i32, end: i32) needs { gtk.GirSys } {
+    gtk.Widget.set_margin_top(h, top)
+    gtk.Widget.set_margin_bottom(h, bottom)
+    gtk.Widget.set_margin_start(h, start)
+    gtk.Widget.set_margin_end(h, end)
+}
+
+priv fn make_carousel_card(icon: str, title: str, desc: str) -> gobject.Owned<gtk.BoxWidget> needs {
+    gobject.Sys,
+    gtk.GirSys,
+} fails { gobject.GError } {
+    let img = gtk.Image.new_from_icon_name(.Some(icon.clone()))?
+    defer gobject.unref(move img)
+    gtk.Image.set_pixel_size(gobject.as_handle(img), 40i32)
+    gtk.Widget.set_halign(gobject.as_handle(img), .Center)
+
+    let title_lbl = gtk.Label.new(.Some(title.clone()))?
+    defer gobject.unref(move title_lbl)
+    gtk.Widget.add_css_class(gobject.as_handle(title_lbl), "title-2")
+    gtk.Widget.set_halign(gobject.as_handle(title_lbl), .Center)
+
+    let desc_lbl = gtk.Label.new(.Some(desc.clone()))?
+    defer gobject.unref(move desc_lbl)
+    gtk.Widget.add_css_class(gobject.as_handle(desc_lbl), "dim-label")
+    gtk.Label.set_wrap(gobject.as_handle(desc_lbl), true)
+    gtk.Widget.set_halign(gobject.as_handle(desc_lbl), .Center)
+
+    let card = gtk.BoxWidget.new(.Vertical, 8i32)?
+    let h = gobject.as_handle(card)
+    gtk.Widget.add_css_class(h, "carousel-card")
+    gtk.Widget.set_hexpand(h, true)
+    gtk.Widget.set_valign(h, .Center)
+    gtk.BoxWidget.append(h, gobject.as_handle(img))
+    gtk.BoxWidget.append(h, gobject.as_handle(title_lbl))
+    gtk.BoxWidget.append(h, gobject.as_handle(desc_lbl))
+    set_margins(h, 2i32, 2i32, 2i32, 2i32)
+    card
+}
+
+priv fn make_avatar_tile(name: str, role: str) -> gobject.Owned<gtk.BoxWidget> needs {
+    gobject.Sys,
+    gtk.GirSys,
+    adw.GirSys,
+} fails { gobject.GError } {
+    let av = adw.Avatar.new(48i32, .Some(name.clone()), true)?
+    defer gobject.unref(move av)
+    gtk.Widget.set_halign(gobject.as_handle(av), .Center)
+
+    let name_lbl = gtk.Label.new(.Some(name.clone()))?
+    defer gobject.unref(move name_lbl)
+    gtk.Widget.add_css_class(gobject.as_handle(name_lbl), "heading")
+
+    let role_lbl = gtk.Label.new(.Some(role.clone()))?
+    defer gobject.unref(move role_lbl)
+    gtk.Widget.add_css_class(gobject.as_handle(role_lbl), "caption")
+    gtk.Widget.add_css_class(gobject.as_handle(role_lbl), "dim-label")
+
+    let tile = gtk.BoxWidget.new(.Vertical, 6i32)?
+    let th = gobject.as_handle(tile)
+    gtk.Widget.add_css_class(th, "avatar-tile")
+    gtk.Widget.set_size_request(th, 138i32, -1i32)
+    gtk.BoxWidget.append(th, gobject.as_handle(av))
+    gtk.BoxWidget.append(th, gobject.as_handle(name_lbl))
+    gtk.BoxWidget.append(th, gobject.as_handle(role_lbl))
+
+    tile
+}
+
+priv fn format_calendar_date(cal: gobject.Handle) -> str needs { gtk.GirSys } {
+    let year = gtk.Calendar.get_year(cal)
+    let month = gtk.Calendar.get_month(cal) + 1i32
+    let day = gtk.Calendar.get_day(cal)
+    let m_pad = if month < 10i32 { "0${month}" } else { "${month}" }
+    let d_pad = if day < 10i32 { "0${day}" } else { "${day}" }
+    "Selected date: ${year}-${m_pad}-${d_pad}"
+}
+
+priv fn run_gallery(dark_init: bool, initial_tab: str, screenshot: Option<str>) -> u8 needs {
+    gobject.Sys,
+    gtk.Sys,
+    gtk.GirSys,
+    adw.Sys,
+    adw.GirSys,
+} fails { gobject.GError } {
+    let app = adw.app_new("org.bloodlang.GirGallery", gtk.APP_NON_UNIQUE)?
+    defer {
+        gtk.Sys.app_release(gobject.as_handle(app).raw())
+        gobject.unref(move app)
+    }
+
+    let dark = dark_init
+    adw.set_color_scheme(if dark { .ForceDark } else { .ForceLight })
+    gtk.apply_css(GALLERY_CSS)
+
+    let win = adw.app_window_new(gobject.as_handle(app))?
+    defer gobject.unref(move win)
+    let win_h = gobject.as_handle(win)
+    gtk.Sys.window_set_title(win_h.raw(), "blood-gtk · Direct GIR Gallery")
+    gtk.Sys.window_set_default_size(win_h.raw(), 780i32, 700i32)
+    if screenshot.is_some() {
+        gtk.Sys.window_set_resizable(win_h.raw(), 0i32)
+        gtk.Widget.set_size_request(win_h, 780i32, 700i32)
+    }
+    let _ = gtk.Sys.window_connect_close(win_h.raw(), SLOT_CLOSE)
+
+    // Root shell built directly from GIR-generated Libadwaita widgets
+    let toolbar = adw.ToolbarView.new()?
+    defer gobject.unref(move toolbar)
+    let toolbar_h = gobject.as_handle(toolbar)
+
+    let header = adw.HeaderBar.new()?
+    defer gobject.unref(move header)
+    let header_h = gobject.as_handle(header)
+
+    let stack = adw.ViewStack.new()?
+    defer gobject.unref(move stack)
+    let stack_h = gobject.as_handle(stack)
+
+    let switcher = adw.ViewSwitcher.new()?
+    defer gobject.unref(move switcher)
+    adw.ViewSwitcher.set_stack(gobject.as_handle(switcher), .Some(stack_h))
+    adw.ViewSwitcher.set_policy(gobject.as_handle(switcher), .Wide)
+    adw.HeaderBar.set_title_widget(header_h, .Some(gobject.as_handle(switcher)))
+
+    let theme_btn = gtk.Button.new_with_label(if dark { "Light" } else { "Dark" })?
+    defer gobject.unref(move theme_btn)
+    let theme_btn_h = gobject.as_handle(theme_btn)
+    gtk.Widget.add_css_class(theme_btn_h, "flat")
+    let _ = gtk.Button.connect_clicked(theme_btn_h, SLOT_THEME)
+    adw.HeaderBar.pack_end(header_h, theme_btn_h)
+
+    adw.ToolbarView.add_top_bar(toolbar_h, header_h)
+    adw.ToolbarView.set_content(toolbar_h, .Some(stack_h))
+
+    // =========================================================================
+    // Tab 1: Raw GIR Libadwaita widgets (Carousel, Avatar, WrapBox, ButtonRow...)
+    // =========================================================================
+    let adw_scroll = gtk.ScrolledWindow.new()?
+    defer gobject.unref(move adw_scroll)
+    let adw_clamp = adw.Clamp.new()?
+    defer gobject.unref(move adw_clamp)
+    adw.Clamp.set_maximum_size(gobject.as_handle(adw_clamp), 660i32)
+
+    let adw_col = gtk.BoxWidget.new(.Vertical, 14i32)?
+    defer gobject.unref(move adw_col)
+    let adw_col_h = gobject.as_handle(adw_col)
+    set_margins(adw_col_h, 16i32, 20i32, 20i32, 20i32)
+
+    // 1. AdwCarousel + AdwCarouselIndicatorDots
+    let carousel_hdr = gtk.BoxWidget.new(.Horizontal, 8i32)?
+    defer gobject.unref(move carousel_hdr)
+    let ch_h = gobject.as_handle(carousel_hdr)
+    let car_title = gtk.Label.new(.Some("AdwCarousel + AdwCarouselIndicatorDots"))?
+    defer gobject.unref(move car_title)
+    gtk.Widget.add_css_class(gobject.as_handle(car_title), "title-4")
+    gtk.Widget.set_hexpand(gobject.as_handle(car_title), true)
+    gtk.Label.set_xalign(gobject.as_handle(car_title), 0.0f32)
+    gtk.BoxWidget.append(ch_h, gobject.as_handle(car_title))
+
+    let prev_btn = gtk.Button.new_with_label("Prev")?
+    defer gobject.unref(move prev_btn)
+    let _ = gtk.Button.connect_clicked(gobject.as_handle(prev_btn), SLOT_PREV_CARD)
+    gtk.BoxWidget.append(ch_h, gobject.as_handle(prev_btn))
+
+    let next_btn = gtk.Button.new_with_label("Next")?
+    defer gobject.unref(move next_btn)
+    gtk.Widget.add_css_class(gobject.as_handle(next_btn), "suggested-action")
+    let _ = gtk.Button.connect_clicked(gobject.as_handle(next_btn), SLOT_NEXT_CARD)
+    gtk.BoxWidget.append(ch_h, gobject.as_handle(next_btn))
+    gtk.BoxWidget.append(adw_col_h, ch_h)
+
+    let carousel = adw.Carousel.new()?
+    defer gobject.unref(move carousel)
+    let carousel_h = gobject.as_handle(carousel)
+    adw.Carousel.set_spacing(carousel_h, 12u32)
+    adw.Carousel.set_interactive(carousel_h, true)
+
+    let card0 = make_carousel_card(
+        "applications-graphics-symbolic",
+        "Direct GIR Bindings",
+        "Built without adw.app using raw adw.Carousel, adw.WrapBox, and gtk.GirSys",
+    )?
+    defer gobject.unref(move card0)
+    adw.Carousel.append(carousel_h, gobject.as_handle(card0))
+
+    let card1 = make_carousel_card(
+        "security-high-symbolic",
+        "Compile-Time Linear Ownership",
+        "Every widget handle is a linear gobject.Owned released via defer gobject.unref",
+    )?
+    defer gobject.unref(move card1)
+    adw.Carousel.append(carousel_h, gobject.as_handle(card1))
+
+    let card2 = make_carousel_card(
+        "emblem-system-symbolic",
+        "Zero Callbacks & Zero C Headers",
+        "Signals flow through pull-mode gobject.Sys.connect_void with no GTK -devel headers",
+    )?
+    defer gobject.unref(move card2)
+    adw.Carousel.append(carousel_h, gobject.as_handle(card2))
+    gtk.BoxWidget.append(adw_col_h, carousel_h)
+
+    let dots = adw.CarouselIndicatorDots.new()?
+    defer gobject.unref(move dots)
+    adw.CarouselIndicatorDots.set_carousel(gobject.as_handle(dots), .Some(carousel_h))
+    gtk.BoxWidget.append(adw_col_h, gobject.as_handle(dots))
+
+    // 2. AdwWrapBox + AdwAvatar cards
+    let av_title = gtk.Label.new(.Some("AdwWrapBox + AdwAvatar"))?
+    defer gobject.unref(move av_title)
+    gtk.Widget.add_css_class(gobject.as_handle(av_title), "title-4")
+    gtk.Label.set_xalign(gobject.as_handle(av_title), 0.0f32)
+    gtk.BoxWidget.append(adw_col_h, gobject.as_handle(av_title))
+
+    let wrap = adw.WrapBox.new()?
+    defer gobject.unref(move wrap)
+    let wrap_h = gobject.as_handle(wrap)
+    adw.WrapBox.set_child_spacing(wrap_h, 12i32)
+    adw.WrapBox.set_line_spacing(wrap_h, 12i32)
+
+    let t0 = make_avatar_tile("Ada Lovelace", "Algorithms")?
+    defer gobject.unref(move t0)
+    adw.WrapBox.append(wrap_h, gobject.as_handle(t0))
+
+    let t1 = make_avatar_tile("Grace Hopper", "Compilers")?
+    defer gobject.unref(move t1)
+    adw.WrapBox.append(wrap_h, gobject.as_handle(t1))
+
+    let t2 = make_avatar_tile("Alan Turing", "Computability")?
+    defer gobject.unref(move t2)
+    adw.WrapBox.append(wrap_h, gobject.as_handle(t2))
+
+    let t3 = make_avatar_tile("Barbara Liskov", "Type Systems")?
+    defer gobject.unref(move t3)
+    adw.WrapBox.append(wrap_h, gobject.as_handle(t3))
+    gtk.BoxWidget.append(adw_col_h, wrap_h)
+
+    // 3. AdwPreferencesGroup with PasswordEntryRow, ActionRow + LinkButton, ButtonRow
+    let group = adw.PreferencesGroup.new()?
+    defer gobject.unref(move group)
+    let group_h = gobject.as_handle(group)
+    adw.PreferencesGroup.set_title(group_h, "AdwPreferencesGroup Rows")
+
+    let pw_row = adw.PasswordEntryRow.new()?
+    defer gobject.unref(move pw_row)
+    adw.PreferencesRow.set_title(gobject.as_handle(pw_row), "API Token (AdwPasswordEntryRow)")
+    adw.PreferencesGroup.add(group_h, gobject.as_handle(pw_row))
+
+    let link_row = adw.ActionRow.new()?
+    defer gobject.unref(move link_row)
+    let link_row_h = gobject.as_handle(link_row)
+    adw.PreferencesRow.set_title(link_row_h, "Blood Compiler Repository")
+    adw.ActionRow.set_subtitle(link_row_h, "AdwActionRow with prefix AdwAvatar and suffix GtkLinkButton")
+    let mini_av = adw.Avatar.new(32i32, .Some("Blood Lang"), true)?
+    defer gobject.unref(move mini_av)
+    adw.ActionRow.add_prefix(link_row_h, gobject.as_handle(mini_av))
+    let link_btn = gtk.LinkButton.new_with_label("https://github.com/anomalyco/blood", .Some("Open GitHub"))?
+    defer gobject.unref(move link_btn)
+    gtk.Widget.set_valign(gobject.as_handle(link_btn), .Center)
+    adw.ActionRow.add_suffix(link_row_h, gobject.as_handle(link_btn))
+    adw.PreferencesGroup.add(group_h, link_row_h)
+
+    let btn_row = adw.ButtonRow.new()?
+    defer gobject.unref(move btn_row)
+    let btn_row_h = gobject.as_handle(btn_row)
+    adw.PreferencesRow.set_title(btn_row_h, "Advance Carousel via AdwButtonRow")
+    adw.ButtonRow.set_start_icon_name(btn_row_h, .Some("go-next-symbolic"))
+    let _ = adw.ButtonRow.connect_activated(btn_row_h, SLOT_BTN_ROW)
+    adw.PreferencesGroup.add(group_h, btn_row_h)
+    gtk.BoxWidget.append(adw_col_h, group_h)
+
+    adw.Clamp.set_child(gobject.as_handle(adw_clamp), .Some(adw_col_h))
+    gtk.ScrolledWindow.set_child(gobject.as_handle(adw_scroll), .Some(gobject.as_handle(adw_clamp)))
+    let _ = adw.ViewStack.add_titled_with_icon(
+        stack_h,
+        gobject.as_handle(adw_scroll),
+        .Some("adw"),
+        "Adwaita GIR",
+        "applications-graphics-symbolic",
+    )
+
+    // =========================================================================
+    // Tab 2: Raw GIR GTK4 widgets (Calendar, Grid, LevelBar, Spinner, Frame...)
+    // =========================================================================
+    let gtk_scroll = gtk.ScrolledWindow.new()?
+    defer gobject.unref(move gtk_scroll)
+    let gtk_clamp = adw.Clamp.new()?
+    defer gobject.unref(move gtk_clamp)
+    adw.Clamp.set_maximum_size(gobject.as_handle(gtk_clamp), 660i32)
+
+    let gtk_col = gtk.BoxWidget.new(.Vertical, 14i32)?
+    defer gobject.unref(move gtk_col)
+    let gtk_col_h = gobject.as_handle(gtk_col)
+    set_margins(gtk_col_h, 16i32, 20i32, 20i32, 20i32)
+
+    // 1. GtkCalendar + live day-selected signal
+    let cal_frame = gtk.Frame.new(.Some("GtkCalendar"))?
+    defer gobject.unref(move cal_frame)
+    let cal_box = gtk.BoxWidget.new(.Vertical, 10i32)?
+    defer gobject.unref(move cal_box)
+    let cal_box_h = gobject.as_handle(cal_box)
+    set_margins(cal_box_h, 12i32, 12i32, 14i32, 14i32)
+
+    let calendar = gtk.Calendar.new()?
+    defer gobject.unref(move calendar)
+    let cal_h = gobject.as_handle(calendar)
+    gtk.Calendar.set_show_heading(cal_h, true)
+    gtk.Calendar.set_show_day_names(cal_h, true)
+    gtk.Calendar.set_show_week_numbers(cal_h, true)
+    let _ = gtk.Calendar.connect_day_selected(cal_h, SLOT_CALENDAR)
+    gtk.BoxWidget.append(cal_box_h, cal_h)
+
+    let date_lbl = gtk.Label.new(.Some(format_calendar_date(cal_h)))?
+    defer gobject.unref(move date_lbl)
+    let date_lbl_h = gobject.as_handle(date_lbl)
+    gtk.Widget.add_css_class(date_lbl_h, "heading")
+    gtk.Label.set_xalign(date_lbl_h, 0.0f32)
+    gtk.BoxWidget.append(cal_box_h, date_lbl_h)
+
+    gtk.Frame.set_child(gobject.as_handle(cal_frame), .Some(cal_box_h))
+    gtk.BoxWidget.append(gtk_col_h, gobject.as_handle(cal_frame))
+
+    // 2. GtkGrid with GtkLevelBar, GtkSpinner, GtkCheckButton, GtkSwitch
+    let grid_frame = gtk.Frame.new(.Some("GtkGrid · Indicators & Toggles"))?
+    defer gobject.unref(move grid_frame)
+    let grid = gtk.Grid.new()?
+    defer gobject.unref(move grid)
+    let grid_h = gobject.as_handle(grid)
+    gtk.Grid.set_row_spacing(grid_h, 14u32)
+    gtk.Grid.set_column_spacing(grid_h, 16u32)
+    set_margins(grid_h, 14i32, 14i32, 14i32, 14i32)
+
+    let lvl_lbl = gtk.Label.new(.Some("GtkLevelBar (Discrete 0..5)"))?
+    defer gobject.unref(move lvl_lbl)
+    gtk.Label.set_xalign(gobject.as_handle(lvl_lbl), 0.0f32)
+    gtk.Grid.attach(grid_h, gobject.as_handle(lvl_lbl), 0i32, 0i32, 1i32, 1i32)
+
+    let level_val: i32 = 3i32
+    let level_bar = gtk.LevelBar.new()?
+    defer gobject.unref(move level_bar)
+    let level_bar_h = gobject.as_handle(level_bar)
+    gtk.LevelBar.set_min_value(level_bar_h, 0.0)
+    gtk.LevelBar.set_max_value(level_bar_h, 5.0)
+    gtk.LevelBar.set_mode(level_bar_h, .Discrete)
+    gtk.LevelBar.set_value(level_bar_h, 3.0)
+    gtk.Widget.set_hexpand(level_bar_h, true)
+    gtk.Widget.set_valign(level_bar_h, .Center)
+    gtk.Grid.attach(grid_h, level_bar_h, 1i32, 0i32, 1i32, 1i32)
+
+    let lvl_btns = gtk.BoxWidget.new(.Horizontal, 6i32)?
+    defer gobject.unref(move lvl_btns)
+    let dec_btn = gtk.Button.new_with_label("-")?
+    defer gobject.unref(move dec_btn)
+    let _ = gtk.Button.connect_clicked(gobject.as_handle(dec_btn), SLOT_LEVEL_DEC)
+    let inc_btn = gtk.Button.new_with_label("+")?
+    defer gobject.unref(move inc_btn)
+    let _ = gtk.Button.connect_clicked(gobject.as_handle(inc_btn), SLOT_LEVEL_INC)
+    gtk.BoxWidget.append(gobject.as_handle(lvl_btns), gobject.as_handle(dec_btn))
+    gtk.BoxWidget.append(gobject.as_handle(lvl_btns), gobject.as_handle(inc_btn))
+    gtk.Grid.attach(grid_h, gobject.as_handle(lvl_btns), 2i32, 0i32, 1i32, 1i32)
+
+    let pbar_lbl = gtk.Label.new(.Some("GtkProgressBar + GtkCheckButton"))?
+    defer gobject.unref(move pbar_lbl)
+    gtk.Label.set_xalign(gobject.as_handle(pbar_lbl), 0.0f32)
+    gtk.Grid.attach(grid_h, gobject.as_handle(pbar_lbl), 0i32, 1i32, 1i32, 1i32)
+
+    let pbar = gtk.ProgressBar.new()?
+    defer gobject.unref(move pbar)
+    let pbar_h = gobject.as_handle(pbar)
+    gtk.ProgressBar.set_fraction(pbar_h, 0.65)
+    gtk.ProgressBar.set_show_text(pbar_h, true)
+    gtk.ProgressBar.set_text(pbar_h, .Some("65%"))
+    gtk.Widget.set_hexpand(pbar_h, true)
+    gtk.Widget.set_valign(pbar_h, .Center)
+    gtk.Grid.attach(grid_h, pbar_h, 1i32, 1i32, 1i32, 1i32)
+
+    let pbar_chk = gtk.CheckButton.new_with_label(.Some("Show text"))?
+    defer gobject.unref(move pbar_chk)
+    let pbar_chk_h = gobject.as_handle(pbar_chk)
+    gtk.CheckButton.set_active(pbar_chk_h, true)
+    let _ = gtk.CheckButton.connect_toggled(pbar_chk_h, SLOT_SPIN_TOGGLE)
+    gtk.Grid.attach(grid_h, pbar_chk_h, 2i32, 1i32, 1i32, 1i32)
+
+    let sw_lbl = gtk.Label.new(.Some("GtkSwitch"))?
+    defer gobject.unref(move sw_lbl)
+    gtk.Label.set_xalign(gobject.as_handle(sw_lbl), 0.0f32)
+    gtk.Grid.attach(grid_h, gobject.as_handle(sw_lbl), 0i32, 2i32, 1i32, 1i32)
+
+    let sw = gtk.Switch.new()?
+    defer gobject.unref(move sw)
+    let sw_h = gobject.as_handle(sw)
+    gtk.Switch.set_active(sw_h, true)
+    gtk.Widget.set_halign(sw_h, .Start)
+    gtk.Grid.attach(grid_h, sw_h, 1i32, 2i32, 1i32, 1i32)
+
+    gtk.Frame.set_child(gobject.as_handle(grid_frame), .Some(grid_h))
+    gtk.BoxWidget.append(gtk_col_h, gobject.as_handle(grid_frame))
+
+    // 3. GtkExpander + GtkInscription
+    let expander = gtk.Expander.new(.Some("GtkExpander + GtkInscription"))?
+    defer gobject.unref(move expander)
+    let exp_h = gobject.as_handle(expander)
+    gtk.Expander.set_expanded(exp_h, true)
+    let insc = gtk.Inscription.new(.Some(
+        "Generated directly from Gtk-4.0.gir and Adw-1.gir by blood_gir: 2,609 direct C-ABI symbols across 204 classes and 20 interfaces.",
+    ))?
+    defer gobject.unref(move insc)
+    let insc_h = gobject.as_handle(insc)
+    set_margins(insc_h, 8i32, 4i32, 12i32, 4i32)
+    gtk.Widget.set_size_request(insc_h, -1i32, 44i32)
+    gtk.Expander.set_child(exp_h, .Some(insc_h))
+    gtk.BoxWidget.append(gtk_col_h, exp_h)
+
+    adw.Clamp.set_child(gobject.as_handle(gtk_clamp), .Some(gtk_col_h))
+    gtk.ScrolledWindow.set_child(gobject.as_handle(gtk_scroll), .Some(gobject.as_handle(gtk_clamp)))
+    let _ = adw.ViewStack.add_titled_with_icon(
+        stack_h,
+        gobject.as_handle(gtk_scroll),
+        .Some("gtk"),
+        "GTK4 GIR",
+        "x-office-calendar-symbolic",
+    )
+
+    if initial_tab == "gtk" {
+        adw.ViewStack.set_visible_child_name(stack_h, "gtk")
+    } else {
+        adw.ViewStack.set_visible_child_name(stack_h, "adw")
+    }
+
+    adw.Sys.app_window_set_content(win_h.raw(), toolbar_h.raw())
+    gtk.Sys.window_present(win_h.raw())
+
+    if screenshot is .Some(path) {
+        gtk.screenshot_widget(win_h, path)?
+        gtk.Sys.window_close(win_h.raw())
+        return 0u8
+    }
+
+    let events: Vec<gobject.RawEvent> = []
+    for _ in 0..32u64 {
+        events.push(gobject.RawEvent {})
+    }
+    let text_buf: Vec<u8> = []
+    for _ in 0..1024u64 {
+        text_buf.push(0u8)
+    }
+
+    let card_idx: u32 = 0u32
+    let n_cards = adw.Carousel.get_n_pages(carousel_h)
+    let running = true
+    while running {
+        let written: u64 = 0u64
+        let n = gobject.Sys.poll_events(1i32, mut events, mut text_buf, mut written)
+        for i in 0..n {
+            let ev = events[i]
+            if ev.kind == gobject.EV_CLOSE_REQUEST {
+                running = false
+            } else if ev.kind == gobject.EV_SIGNAL {
+                if ev.slot == SLOT_THEME {
+                    dark = !dark
+                    adw.set_color_scheme(if dark { .ForceDark } else { .ForceLight })
+                    gtk.Button.set_label(theme_btn_h, if dark { "Light" } else { "Dark" })
+                } else if ev.slot == SLOT_PREV_CARD && n_cards > 0u32 {
+                    card_idx = if card_idx == 0u32 { n_cards - 1u32 } else { card_idx - 1u32 }
+                    adw.Carousel.scroll_to(carousel_h, adw.Carousel.get_nth_page(carousel_h, card_idx), true)
+                } else if (ev.slot == SLOT_NEXT_CARD || ev.slot == SLOT_BTN_ROW) && n_cards > 0u32 {
+                    card_idx = (card_idx + 1u32) % n_cards
+                    adw.Carousel.scroll_to(carousel_h, adw.Carousel.get_nth_page(carousel_h, card_idx), true)
+                } else if ev.slot == SLOT_CALENDAR {
+                    gtk.Label.set_text(date_lbl_h, format_calendar_date(cal_h))
+                } else if ev.slot == SLOT_LEVEL_DEC && level_val > 0i32 {
+                    level_val -= 1i32
+                    gtk.LevelBar.set_value(level_bar_h, level_val.to_f64())
+                } else if ev.slot == SLOT_LEVEL_INC && level_val < 5i32 {
+                    level_val += 1i32
+                    gtk.LevelBar.set_value(level_bar_h, level_val.to_f64())
+                } else if ev.slot == SLOT_SPIN_TOGGLE {
+                    gtk.ProgressBar.set_show_text(pbar_h, gtk.CheckButton.get_active(pbar_chk_h))
+                }
+            }
+        }
+    }
+
+    0u8
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
+    let args = std.os.args()
+    let dark = true
+    let tab = "adw"
+    let screenshot: Option<str> = .None
+    let i: u64 = 0u64
+    while i < args.len() {
+        let a = args[i]
+        if a == "--screenshot" && i + 1u64 < args.len() {
+            screenshot = .Some(args[i + 1u64].clone())
+            i += 2u64
+        } else if a == "--dark" {
+            dark = true
+            i += 1u64
+        } else if a == "--light" {
+            dark = false
+            i += 1u64
+        } else if a == "--tab" && i + 1u64 < args.len() {
+            tab = args[i + 1u64].clone()
+            i += 2u64
+        } else {
+            i += 1u64
+        }
+    }
+
+    provide { gobject.Sys, gtk.Sys, gtk.GirSys, adw.Sys, adw.GirSys } {
+        try {
+            run_gallery(dark, tab, screenshot)?
+        } catch {
+            e => {
+                std.sys.Stdio.eprintln("gir_gallery error: $e")
+                1u8
+            }
+        }
+    }
+}

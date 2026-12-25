@@ -50,7 +50,7 @@ fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
 }
 
 pub fn main() -> u8 fails { gobject.GError } {
-    provide { gobject.GObjectSys, gtk.GtkSys, adw.AdwSys } {
+    provide { gobject.Sys, gtk.Sys, adw.Sys } {
         adw.app.launch("Counter", State {}, draw, on)?
     }
 }
@@ -89,12 +89,13 @@ For plain GTK4 without Libadwaita, depend only on `gobject` and `gtk`. Run `bloo
 
 ## Examples
 
-Runnable apps live in [`examples/`](examples/) (`counter`, `showcase`, and `plain-gtk`):
+Runnable apps live in [`examples/`](examples/) (`counter`, `showcase`, `plain-gtk`, and `gir-gallery`):
 
 ```sh
 blood run --release counter.main
 blood run --release showcase.main
 blood run --release plain_gtk.main
+blood run --release gir_gallery.main
 blood test --release
 ```
 

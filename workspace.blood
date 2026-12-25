@@ -9,5 +9,6 @@ Workspace {
         "examples/counter",
         "examples/showcase",
         "examples/plain-gtk",
+        "examples/gir-gallery",
     ]
 }
