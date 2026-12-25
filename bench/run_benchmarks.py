@@ -262,7 +262,7 @@ def build_blood(name: str, subdir: str, entry: str, bin_name: str, include_adw_a
 
     members_lines = ",\n".join([f'        "pkg/{p}"' for p in pkgs] + [f'        "{subdir}"'])
     (ws_dir / "workspace.blood").write_text(
-        f'Workspace {{\n    toolchain: "0.0.22"\n    members: [\n{members_lines},\n    ]\n}}\n',
+        f'Workspace {{\n    toolchain: "0.0.23"\n    members: [\n{members_lines},\n    ]\n}}\n',
         encoding="utf-8",
     )
 
@@ -557,7 +557,7 @@ def collect_sys_info() -> dict[str, str]:
     return {
         "os": platform.platform(),
         "cpu": cpu,
-        "gpu": grab(["nvidia-smi", "--query-gpu=name,driver_version,memory.total", "--format=csv,noheader"]),
+        "gpu": grab(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"]),
         "gtk4": grab(["pkg-config", "--modversion", "gtk4"]),
         "libadwaita": grab(["pkg-config", "--modversion", "libadwaita-1"]),
         "clang": grab(["clang", "--version"]),

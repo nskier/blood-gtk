@@ -24,12 +24,12 @@ pub const EV_SIGNAL: u32 = 17u32
 /// Flat C-ABI event record drained from the GLib/GTK shim without per-event heap allocations.
 @repr(C) @derive(Copy, Eq, Show)
 pub struct RawEvent {
-    kind: u32 = 0u32
-    slot: u32 = 0u32
-    a: i64 = 0i64
-    b: i64 = 0i64
-    text_off: u32 = 0u32
-    text_len: u32 = 0u32
+    pub kind: u32 = 0u32
+    pub slot: u32 = 0u32
+    pub a: i64 = 0i64
+    pub b: i64 = 0i64
+    pub text_off: u32 = 0u32
+    pub text_len: u32 = 0u32
 }
 
 /// Typed GLib / GTK / Adwaita error surfaced via Blood `fails { gobject.GError }`.
@@ -170,7 +170,7 @@ priv fn end_ref<T>(move r: Ref<T>) {
 /// Scoped immutable borrow of an `Owned<T>` as a linear `Ref<T>`.
 /// Because `Ref<T>` is `linear` and lent by borrow, `f` cannot copy or escape it past `unref`.
 @inline
-pub fn with_ref<T, R: ?Discard>(obj: Owned<T>, f: |Ref<T>| -> R from { f }) -> R {
+pub fn with_ref<T, R: ?Discard>(obj: Owned<T>, f: Ref<T> -> R from { f }) -> R {
     let r = Ref<T> { raw: obj.raw }
     defer end_ref<T>(move r)
     f(r)
@@ -178,7 +178,7 @@ pub fn with_ref<T, R: ?Discard>(obj: Owned<T>, f: |Ref<T>| -> R from { f }) -> R
 
 /// Scoped upcast of a borrowed `Ref<Sub>` to `Ref<Super>`.
 @inline
-pub fn with_upcast<Sub, Super, R: ?Discard>(r: Ref<Sub>, f: |Ref<Super>| -> R from { f }) -> R {
+pub fn with_upcast<Sub, Super, R: ?Discard>(r: Ref<Sub>, f: Ref<Super> -> R from { f }) -> R {
     let sup = Ref<Super> { raw: r.raw }
     defer end_ref<Super>(move sup)
     f(sup)

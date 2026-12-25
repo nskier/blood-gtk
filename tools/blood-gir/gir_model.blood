@@ -8,104 +8,104 @@ namespace blood_gir
 /// A single `<member>` inside a GIR `<enumeration>`.
 @derive(Eq, Show)
 pub struct GirEnumMember {
-    name: str
-    value: i64
-    c_identifier: str
+    pub name: str
+    pub value: i64
+    pub c_identifier: str
 }
 
 /// A GIR `<enumeration>` definition.
 @derive(Eq, Show)
 pub struct GirEnum {
-    name: str
-    c_type: str
-    members: Vec<GirEnumMember>
+    pub name: str
+    pub c_type: str
+    pub members: Vec<GirEnumMember>
 }
 
 /// A single `<member>` inside a GIR `<bitfield>` with a `u32` bitmask value.
 @derive(Eq, Show)
 pub struct GirBitfieldMember {
-    name: str
-    value: u32
-    c_identifier: str
+    pub name: str
+    pub value: u32
+    pub c_identifier: str
 }
 
 /// A GIR `<bitfield>` definition (GFlags bitmask).
 @derive(Eq, Show)
 pub struct GirBitfield {
-    name: str
-    c_type: str
-    members: Vec<GirBitfieldMember>
+    pub name: str
+    pub c_type: str
+    pub members: Vec<GirBitfieldMember>
 }
 
 /// A parsed GIR `<type>` or `<array>` reference on a parameter, return value, or field.
 @derive(Eq, Show)
 pub struct GirTypeRef {
-    name: str = ""
-    c_type: str = ""
-    is_array: bool = false
+    pub name: str = ""
+    pub c_type: str = ""
+    pub is_array: bool = false
 }
 
 /// A single `<field>` inside a GIR `<record>`.
 @derive(Eq, Show)
 pub struct GirRecordField {
-    name: str = ""
-    type_ref: GirTypeRef = GirTypeRef {}
-    is_private: bool = false
-    has_type: bool = false
-    is_callback: bool = false
+    pub name: str = ""
+    pub type_ref: GirTypeRef = GirTypeRef {}
+    pub is_private: bool = false
+    pub has_type: bool = false
+    pub is_callback: bool = false
 }
 
 /// A GIR `<record>` definition (e.g. plain C value structs like `GtkBorder`, `GtkRequisition`).
 @derive(Eq, Show)
 pub struct GirRecord {
-    name: str
-    c_type: str
-    fields: Vec<GirRecordField> = []
+    pub name: str
+    pub c_type: str
+    pub fields: Vec<GirRecordField> = []
 }
 
 /// A single `<parameter>` inside a GIR `<method>` or `<constructor>`.
 @derive(Eq, Show)
 pub struct GirParam {
-    name: str = ""
-    direction: str = ""
-    nullable: bool = false
-    transfer_ownership: str = ""
-    type_ref: GirTypeRef = GirTypeRef {}
-    has_varargs: bool = false
-    has_type: bool = false
+    pub name: str = ""
+    pub direction: str = ""
+    pub nullable: bool = false
+    pub transfer_ownership: str = ""
+    pub type_ref: GirTypeRef = GirTypeRef {}
+    pub has_varargs: bool = false
+    pub has_type: bool = false
 }
 
 /// A parsed GIR `<method>` or `<constructor>` inside a `<class>` or `<interface>`
 /// (excluding deprecated, non-introspectable, throwing, or varargs callables).
 @derive(Eq, Show)
 pub struct GirMethod {
-    name: str = ""
-    c_identifier: str = ""
-    is_constructor: bool = false
-    has_instance_param: bool = false
-    has_varargs: bool = false
-    has_return_type: bool = false
-    return_nullable: bool = false
-    return_transfer: str = ""
-    return_type: GirTypeRef = GirTypeRef {}
-    params: Vec<GirParam> = []
+    pub name: str = ""
+    pub c_identifier: str = ""
+    pub is_constructor: bool = false
+    pub has_instance_param: bool = false
+    pub has_varargs: bool = false
+    pub has_return_type: bool = false
+    pub return_nullable: bool = false
+    pub return_transfer: str = ""
+    pub return_type: GirTypeRef = GirTypeRef {}
+    pub params: Vec<GirParam> = []
 }
 
 /// A GIR `<property>` inside a `<class>` or `<interface>`.
 @derive(Eq, Show)
 pub struct GirProperty {
-    name: str = ""
-    type_name: str = ""
-    writable: bool = false
-    readable: bool = true
+    pub name: str = ""
+    pub type_name: str = ""
+    pub writable: bool = false
+    pub readable: bool = true
 }
 
 /// A GIR `<glib:signal>` inside a `<class>` or `<interface>`.
 @derive(Eq, Show)
 pub struct GirSignal {
-    name: str = ""
-    param_count: u64 = 0u64
-    return_type_name: str = "none"
+    pub name: str = ""
+    pub param_count: u64 = 0u64
+    pub return_type_name: str = "none"
 }
 
 /// Returns true when the signal takes 0 user arguments and returns void (`none`/`void`).
@@ -119,65 +119,65 @@ pub fn GirSignal.is_void_zero_arg(s: GirSignal) -> bool {
 /// A GIR `<interface>` definition with prerequisites, methods, properties, and signals.
 @derive(Eq, Show)
 pub struct GirInterface {
-    name: str
-    c_type: str
-    c_symbol_prefix: str
-    prerequisites: Vec<str> = []
-    method_count: u64 = 0u64
-    methods: Vec<GirMethod> = []
-    properties: Vec<GirProperty> = []
-    signals: Vec<GirSignal> = []
+    pub name: str
+    pub c_type: str
+    pub c_symbol_prefix: str
+    pub prerequisites: Vec<str> = []
+    pub method_count: u64 = 0u64
+    pub methods: Vec<GirMethod> = []
+    pub properties: Vec<GirProperty> = []
+    pub signals: Vec<GirSignal> = []
 }
 
 /// A GIR `<class>` definition with inheritance, implemented interfaces, constructors,
 /// methods, properties, and signals.
 @derive(Eq, Show)
 pub struct GirClass {
-    name: str
-    parent: str
-    c_type: str
-    c_symbol_prefix: str
-    implements: Vec<str> = []
-    constructor_count: u64 = 0u64
-    method_count: u64 = 0u64
-    constructors: Vec<GirMethod> = []
-    methods: Vec<GirMethod> = []
-    properties: Vec<GirProperty> = []
-    signals: Vec<GirSignal> = []
+    pub name: str
+    pub parent: str
+    pub c_type: str
+    pub c_symbol_prefix: str
+    pub implements: Vec<str> = []
+    pub constructor_count: u64 = 0u64
+    pub method_count: u64 = 0u64
+    pub constructors: Vec<GirMethod> = []
+    pub methods: Vec<GirMethod> = []
+    pub properties: Vec<GirProperty> = []
+    pub signals: Vec<GirSignal> = []
 }
 
 /// Parsed top-level `<namespace>` from a `.gir` repository file.
 @derive(Eq, Show)
 pub struct GirNamespace {
-    name: str = ""
-    version: str = ""
-    shared_library: str = ""
-    c_identifier_prefix: str = ""
-    c_symbol_prefix: str = ""
-    enums: Vec<GirEnum> = []
-    bitfields: Vec<GirBitfield> = []
-    records: Vec<GirRecord> = []
-    interfaces: Vec<GirInterface> = []
-    classes: Vec<GirClass> = []
-    total_constructors: u64 = 0u64
-    total_methods: u64 = 0u64
-    total_properties: u64 = 0u64
-    total_signals: u64 = 0u64
+    pub name: str = ""
+    pub version: str = ""
+    pub shared_library: str = ""
+    pub c_identifier_prefix: str = ""
+    pub c_symbol_prefix: str = ""
+    pub enums: Vec<GirEnum> = []
+    pub bitfields: Vec<GirBitfield> = []
+    pub records: Vec<GirRecord> = []
+    pub interfaces: Vec<GirInterface> = []
+    pub classes: Vec<GirClass> = []
+    pub total_constructors: u64 = 0u64
+    pub total_methods: u64 = 0u64
+    pub total_properties: u64 = 0u64
+    pub total_signals: u64 = 0u64
 }
 
 /// Curated allowlist specifying which enums, bitfields, records, interfaces, and classes to emit.
 @derive(Eq, Show)
 pub struct GirAllowlist {
-    gtk_enums: Vec<str> = []
-    adw_enums: Vec<str> = []
-    gtk_bitfields: Vec<str> = []
-    adw_bitfields: Vec<str> = []
-    gtk_records: Vec<str> = []
-    adw_records: Vec<str> = []
-    gtk_interfaces: Vec<str> = []
-    adw_interfaces: Vec<str> = []
-    gtk_classes: Vec<str> = []
-    adw_classes: Vec<str> = []
+    pub gtk_enums: Vec<str> = []
+    pub adw_enums: Vec<str> = []
+    pub gtk_bitfields: Vec<str> = []
+    pub adw_bitfields: Vec<str> = []
+    pub gtk_records: Vec<str> = []
+    pub adw_records: Vec<str> = []
+    pub gtk_interfaces: Vec<str> = []
+    pub adw_interfaces: Vec<str> = []
+    pub gtk_classes: Vec<str> = []
+    pub adw_classes: Vec<str> = []
 }
 
 /// Look up an enum index by GIR name (e.g. `"Justification"`).

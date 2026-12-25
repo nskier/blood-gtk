@@ -5,8 +5,8 @@ namespace gtk
 /// Analytical harmonic spring parameters (unit mass `m = 1.0`).
 @derive(Copy, Eq, Show)
 pub struct Spring {
-    stiffness: f64 = 300.0
-    damping: f64 = 26.0
+    pub stiffness: f64 = 300.0
+    pub damping: f64 = 26.0
 }
 
 /// Crisp, responsive UI spring (slight lively feel, settles ~280 ms).
@@ -24,9 +24,9 @@ pub fn Spring.stiff() -> Spring { Spring { stiffness: 520.0, damping: 42.0 } }
 /// Live value + velocity + target state for one animated scalar property.
 @derive(Copy, Eq, Show)
 pub struct SpringState {
-    value: f64 = 0.0
-    velocity: f64 = 0.0
-    target: f64 = 0.0
+    pub value: f64 = 0.0
+    pub velocity: f64 = 0.0
+    pub target: f64 = 0.0
 }
 
 /// Construct a spring already at rest at `initial`.

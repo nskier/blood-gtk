@@ -41,31 +41,31 @@ pub enum Msg {
 }
 
 pub struct State {
-    page: Page = .Overview
-    dark: bool = false
-    scheme_preset: u32 = 1u32 // 0=System, 1=Light, 2=Dark
-    banner_revealed: bool = true
-    greeting: str = "Hello from Blood + Libadwaita"
-    progress: f64 = 72.0
-    gauge_spring: gtk.SpringState = gtk.SpringState.rest(72.0)
-    last_tick_us: i64 = 0i64
-    canvas_rev: u64 = 1u64
-    history: Vec<f64> = [34.0, 42.0, 38.0, 51.0, 47.0, 58.0, 63.0, 55.0, 68.0, 62.0, 74.0, 69.0, 78.0, 71.0, 66.0, 72.0]
-    advanced_expanded: bool = false
-    sheet_open: bool = false
-    last_file: str = "None selected"
-    wake_count: u64 = 0u64
+    pub page: Page = .Overview
+    pub dark: bool = false
+    pub scheme_preset: u32 = 1u32 // 0=System, 1=Light, 2=Dark
+    pub banner_revealed: bool = true
+    pub greeting: str = "Hello from Blood + Libadwaita"
+    pub progress: f64 = 72.0
+    pub gauge_spring: gtk.SpringState = gtk.SpringState.rest(72.0)
+    pub last_tick_us: i64 = 0i64
+    pub canvas_rev: u64 = 1u64
+    pub history: Vec<f64> = [34.0, 42.0, 38.0, 51.0, 47.0, 58.0, 63.0, 55.0, 68.0, 62.0, 74.0, 69.0, 78.0, 71.0, 66.0, 72.0]
+    pub advanced_expanded: bool = false
+    pub sheet_open: bool = false
+    pub last_file: str = "None selected"
+    pub wake_count: u64 = 0u64
     // 100,000-row virtualized log dataset
-    log_total: u64 = 100000u64
-    log_query: str = ""
-    log_level: str = "ALL"
-    log_rows_tsv: str = ""
-    log_matched: u64 = 0u64
-    log_filter_us: u64 = 0u64
-    log_rev: u64 = 1u64
+    pub log_total: u64 = 100000u64
+    pub log_query: str = ""
+    pub log_level: str = "ALL"
+    pub log_rows_tsv: str = ""
+    pub log_matched: u64 = 0u64
+    pub log_filter_us: u64 = 0u64
+    pub log_rev: u64 = 1u64
     // Memoization & live metrics demo
-    fast_clicks: u64 = 0u64
-    memo_rev: u64 = 1u64
+    pub fast_clicks: u64 = 0u64
+    pub memo_rev: u64 = 1u64
 }
 
 priv const SHOWCASE_CSS: str = "
@@ -197,7 +197,7 @@ pub fn rebuild_logs(mut s: State) {
     s.log_rev += 1u64
 }
 
-pub fn initial_state(page: Page, dark: bool, sheet_open: bool, log_total: u64, query: str) -> State {
+priv fn initial_state(page: Page, dark: bool, sheet_open: bool, log_total: u64, query: str) -> State {
     let s = State {
         page
         dark

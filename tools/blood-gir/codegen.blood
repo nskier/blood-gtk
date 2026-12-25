@@ -1,4 +1,4 @@
-/// Deterministic Blood 0.0.22 code generator for GTK4 and Libadwaita GIR metadata.
+/// Deterministic Blood 0.0.23 code generator for GTK4 and Libadwaita GIR metadata.
 /// Emits pure, zero-`std.Unsafe` enums, bitfields, C records, interface/class hierarchy
 /// upcasts (`<implements>` + ancestor chains), typed signal/property constants & void
 /// signal connectors, and direct C-symbol constructor/method bindings (`GtkGirSys`/`AdwGirSys`).
@@ -7,42 +7,42 @@ namespace blood_gir
 /// Summary statistics from generating one `.blood` file.
 @derive(Eq, Show)
 pub struct GenStats {
-    enums_emitted: u64 = 0u64
-    enum_variants: u64 = 0u64
-    bitfields_emitted: u64 = 0u64
-    bitfield_members: u64 = 0u64
-    records_emitted: u64 = 0u64
-    record_fields: u64 = 0u64
-    interfaces_emitted: u64 = 0u64
-    classes_processed: u64 = 0u64
-    structs_emitted: u64 = 0u64
-    upcasts_emitted: u64 = 0u64
-    constructors_emitted: u64 = 0u64
-    methods_emitted: u64 = 0u64
-    signals_emitted: u64 = 0u64
-    void_signal_connectors: u64 = 0u64
-    properties_emitted: u64 = 0u64
+    pub enums_emitted: u64 = 0u64
+    pub enum_variants: u64 = 0u64
+    pub bitfields_emitted: u64 = 0u64
+    pub bitfield_members: u64 = 0u64
+    pub records_emitted: u64 = 0u64
+    pub record_fields: u64 = 0u64
+    pub interfaces_emitted: u64 = 0u64
+    pub classes_processed: u64 = 0u64
+    pub structs_emitted: u64 = 0u64
+    pub upcasts_emitted: u64 = 0u64
+    pub constructors_emitted: u64 = 0u64
+    pub methods_emitted: u64 = 0u64
+    pub signals_emitted: u64 = 0u64
+    pub void_signal_connectors: u64 = 0u64
+    pub properties_emitted: u64 = 0u64
 }
 
 /// Generated file text plus summary statistics.
 @derive(Eq, Show)
 pub struct GenOutput {
-    content: str
-    stats: GenStats
+    pub content: str
+    pub stats: GenStats
 }
 
 /// A single emitted `.blood` file in a sharded generation output.
 @derive(Eq, Show)
 pub struct GenShard {
-    suffix: str
-    content: str
+    pub suffix: str
+    pub content: str
 }
 
 /// Sharded generation output: deterministically ordered `shards` plus aggregate `stats`.
 @derive(Eq, Show)
 pub struct ShardedGenOutput {
-    shards: Vec<GenShard>
-    stats: GenStats
+    pub shards: Vec<GenShard>
+    pub stats: GenStats
 }
 
 priv fn format_shard_suffix(index_one_based: u64) -> str {
@@ -53,7 +53,7 @@ priv fn format_shard_suffix(index_one_based: u64) -> str {
     }
 }
 
-/// Returns true if `ident` is a reserved Blood 0.0.22 keyword or contextual keyword
+/// Returns true if `ident` is a reserved Blood 0.0.23 keyword or contextual keyword
 /// that should be escaped when generating identifiers.
 pub fn is_blood_keyword(ident: str) -> bool {
     ident == "type"
@@ -749,10 +749,10 @@ pub fn generate_bitfields(
 }
 
 @derive(Eq, Show)
-struct RecordPrimField {
-    name: str
-    blood_ty: str
-    zero_lit: str
+pub struct RecordPrimField {
+    pub name: str
+    pub blood_ty: str
+    pub zero_lit: str
 }
 
 priv fn map_record_prim_field(t: GirTypeRef) -> Option<RecordPrimField> {
@@ -860,7 +860,7 @@ pub fn generate_records(
         out.push_str(" {\n")
         let k: u64 = 0u64
         while k < mapped.len() {
-            out.push_str("    ")
+            out.push_str("    pub ")
             out.push_str(mapped[k].name)
             out.push_str(": ")
             out.push_str(mapped[k].blood_ty)
@@ -941,7 +941,7 @@ priv fn emit_widget_helpers(
     out.push_str(blood_type)
     out.push_str(".with_widget<R: ?Discard>(obj: gobject.Owned<")
     out.push_str(blood_type)
-    out.push_str(">, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }\n")
+    out.push_str(">, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }\n")
 
     out.push_str("pub fn ")
     out.push_str(blood_type)
@@ -1015,7 +1015,7 @@ priv fn emit_parent_upcast(
     out.push_str(target_fn_suffix)
     out.push_str("<R: ?Discard>(obj: gobject.Owned<")
     out.push_str(blood_type)
-    out.push_str(">, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }\n")
+    out.push_str(">, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }\n")
 }
 
 priv fn pack_weighted_shards(
@@ -1287,9 +1287,9 @@ pub fn generate_gtk_hierarchy(
 
 /// Qualified ancestor entry along an Adw -> Gtk inheritance chain.
 @derive(Eq, Show)
-struct QualifiedAncestor {
-    ns: str
-    name: str
+pub struct QualifiedAncestor {
+    pub ns: str
+    pub name: str
 }
 
 /// Resolve the full GIR parent chain for an Adw class across `Adw` and `Gtk` namespaces.
@@ -1828,7 +1828,7 @@ pub fn generate_signals(
 
 /// Supported zero-`std.Unsafe` direct C-ABI type for GIR method & constructor binding generation.
 @derive(Eq, Show)
-enum DirectType {
+pub enum DirectType {
     Void
     Bool
     Prim { blood_ty: str }
@@ -1841,21 +1841,21 @@ enum DirectType {
 }
 
 @derive(Eq, Show)
-struct MappedParam {
-    name: str
-    ty: DirectType
+pub struct MappedParam {
+    pub name: str
+    pub ty: DirectType
 }
 
 @derive(Eq, Show)
-struct EmittedCallable {
-    class_blood: str
-    class_c_type: str
-    method_name: str
-    c_identifier: str
-    is_constructor: bool
-    adopt_floating: bool
-    params: Vec<MappedParam>
-    ret: DirectType
+pub struct EmittedCallable {
+    pub class_blood: str
+    pub class_c_type: str
+    pub method_name: str
+    pub c_identifier: str
+    pub is_constructor: bool
+    pub adopt_floating: bool
+    pub params: Vec<MappedParam>
+    pub ret: DirectType
 }
 
 priv fn direct_type_ffi_param(ty: DirectType) -> str {
@@ -1865,10 +1865,10 @@ priv fn direct_type_ffi_param(ty: DirectType) -> str {
         .Prim { blood_ty } => blood_ty.clone()
         .CSize => "std.ffi.CSize"
         .CSsize => "std.ffi.CSsize"
-        .Enum { .. } => "i32"
-        .Bitfield { .. } => "u32"
+        .Enum => "i32"
+        .Bitfield => "u32"
         .Utf8 { nullable, .. } => if nullable { "Option<std.ffi.CStr>" } else { "std.ffi.CStr" }
-        .Handle { .. } => "u64"
+        .Handle => "u64"
     }
 }
 
@@ -1879,10 +1879,10 @@ priv fn direct_type_ffi_return(ty: DirectType) -> str {
         .Prim { blood_ty } => blood_ty.clone()
         .CSize => "std.ffi.CSize"
         .CSsize => "std.ffi.CSsize"
-        .Enum { .. } => "i32"
-        .Bitfield { .. } => "u32"
-        .Utf8 { .. } => "Option<std.ffi.CStr>"
-        .Handle { .. } => "u64"
+        .Enum => "i32"
+        .Bitfield => "u32"
+        .Utf8 => "Option<std.ffi.CStr>"
+        .Handle => "u64"
     }
 }
 
@@ -1909,7 +1909,7 @@ priv fn direct_type_return_blood(ty: DirectType) -> str {
         .CSsize => "i64"
         .Enum { blood_ty } => "Option<${blood_ty}>"
         .Bitfield { blood_ty } => blood_ty.clone()
-        .Utf8 { .. } => "Option<str>"
+        .Utf8 => "Option<str>"
         .Handle { nullable } => if nullable { "Option<gobject.Handle>" } else { "gobject.Handle" }
     }
 }
@@ -2026,12 +2026,12 @@ priv fn map_handwritten_enum(gir_name: str, ns: GirNamespace, blood_ns: str, qua
 /// Allowlist configuration passed to `generate_methods`.
 @derive(Eq, Show)
 pub struct MethodGenContext {
-    classes: Vec<str> = []
-    interfaces: Vec<str> = []
-    own_enums: Vec<str> = []
-    gtk_enums: Vec<str> = []
-    own_bitfields: Vec<str> = []
-    gtk_bitfields: Vec<str> = []
+    pub classes: Vec<str> = []
+    pub interfaces: Vec<str> = []
+    pub own_enums: Vec<str> = []
+    pub gtk_enums: Vec<str> = []
+    pub own_bitfields: Vec<str> = []
+    pub gtk_bitfields: Vec<str> = []
 }
 
 /// Map a GIR `<type>` reference (with nullability & ownership transfer) to a safe direct-FFI `DirectType`.
@@ -2192,7 +2192,7 @@ priv fn is_hierarchy_reserved_method(name: str, is_widget_subclass: bool) -> boo
 priv fn callable_has_utf8_param(params: [MappedParam]) -> bool {
     let i: u64 = 0u64
     while i < params.len() {
-        if params[i].ty is .Utf8 { .. } {
+        if params[i].ty is .Utf8 {
             return true
         }
         i = i + 1u64
@@ -2203,10 +2203,10 @@ priv fn callable_has_utf8_param(params: [MappedParam]) -> bool {
 /// Target namespace and C-symbol configuration for `generate_methods`.
 @derive(Eq, Show)
 pub struct MethodGenTarget {
-    blood_ns: str
-    service_name: str
-    c_prefix: str
-    gir_filename: str
+    pub blood_ns: str
+    pub service_name: str
+    pub c_prefix: str
+    pub gir_filename: str
 }
 
 /// Emit one compact safe Blood wrapper for a collected GIR constructor or method.
@@ -2293,7 +2293,7 @@ priv fn emit_method_wrapper(mut out: std.bytes.Bytes, em: EmittedCallable, servi
                 call_buf.push_str(pname)
                 call_buf.push_str(")")
             }
-            .Enum { .. } | .Bitfield { .. } => {
+            .Enum | .Bitfield => {
                 call_buf.push_str(pname)
                 call_buf.push_str(".raw()")
             }
@@ -2312,7 +2312,7 @@ priv fn emit_method_wrapper(mut out: std.bytes.Bytes, em: EmittedCallable, servi
                     call_buf.push_str(".raw()")
                 }
             }
-            .Prim { .. } | .Void => {
+            .Prim | .Void => {
                 call_buf.push_str(pname)
             }
         }
@@ -2349,7 +2349,7 @@ priv fn emit_method_wrapper(mut out: std.bytes.Bytes, em: EmittedCallable, servi
     } else {
         let ret_expr_buf = std.bytes.Bytes.with_capacity(call_expr.len() + 64u64)
         match em.ret {
-            .Void | .Prim { .. } => {
+            .Void | .Prim => {
                 ret_expr_buf.push_str(call_expr)
             }
             .Bool => {

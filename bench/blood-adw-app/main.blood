@@ -48,11 +48,11 @@ pub enum Msg {
 }
 
 pub struct State {
-    include_vlist: bool = false
-    use_memo: bool = false
-    static_rev: u64 = 1u64
-    labels: Vec<std.bytes.Bytes> = []
-    keys: Vec<str> = []
+    pub include_vlist: bool = false
+    pub use_memo: bool = false
+    pub static_rev: u64 = 1u64
+    pub labels: Vec<std.bytes.Bytes> = []
+    pub keys: Vec<str> = []
 }
 
 @inline(never)

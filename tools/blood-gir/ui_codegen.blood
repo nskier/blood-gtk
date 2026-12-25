@@ -7,45 +7,45 @@ namespace blood_gir
 /// A single named widget entry parsed from a GtkBuilder `.ui` XML document.
 @derive(Eq, Show)
 pub struct UiObject {
-    class_name: str
-    id: str
-    blood_type: str
-    getter_name: str
+    pub class_name: str
+    pub id: str
+    pub blood_type: str
+    pub getter_name: str
 }
 
 /// A `<signal name="..." handler="..."/>` entry declared inside a named `<object>`.
 @derive(Eq, Show)
 pub struct UiSignal {
-    object_id: str
-    object_getter: str
-    object_blood_type: str
-    signal_name: str
-    handler_name: str
-    const_name: str
-    connect_fn_name: str
+    pub object_id: str
+    pub object_getter: str
+    pub object_blood_type: str
+    pub signal_name: str
+    pub handler_name: str
+    pub const_name: str
+    pub connect_fn_name: str
 }
 
 /// Combined parse result for a GtkBuilder `.ui` XML document.
 @derive(Eq, Show)
 pub struct UiTemplateAst {
-    objects: Vec<UiObject> = []
-    signals: Vec<UiSignal> = []
+    pub objects: Vec<UiObject> = []
+    pub signals: Vec<UiSignal> = []
 }
 
 /// Summary statistics from generating a `.ui` template binding file.
 @derive(Copy, Eq, Show)
 pub struct UiGenStats {
-    objects_found: u64 = 0u64
-    getters_emitted: u64 = 0u64
-    signals_found: u64 = 0u64
-    signal_helpers_emitted: u64 = 0u64
+    pub objects_found: u64 = 0u64
+    pub getters_emitted: u64 = 0u64
+    pub signals_found: u64 = 0u64
+    pub signal_helpers_emitted: u64 = 0u64
 }
 
 /// Generated `.ui` template `.blood` source plus summary stats.
 @derive(Eq, Show)
 pub struct UiGenOutput {
-    content: str
-    stats: UiGenStats
+    pub content: str
+    pub stats: UiGenStats
 }
 
 /// Map a GtkBuilder GType class name (e.g. `"GtkLabel"`, `"GtkBox"`, `"AdwSwitchRow"`)
@@ -283,11 +283,11 @@ priv fn escape_blood_str_literal(raw: str) -> str {
 }
 
 @derive(Eq, Show)
-struct UiObjFrame {
-    depth: u64
-    id: str
-    getter_name: str
-    blood_type: str
+pub struct UiObjFrame {
+    pub depth: u64
+    pub id: str
+    pub getter_name: str
+    pub blood_type: str
 }
 
 /// Parse all named `<object>` elements and their `<signal name="..." handler="..."/>` children.
@@ -306,7 +306,7 @@ pub fn parse_ui_template(data: [u8]) -> UiTemplateAst {
         let ev = scanner.next(data)
         match ev {
             .Eof => break
-            .End { .. } => {
+            .End => {
                 if depth > 0u64 {
                     depth = depth - 1u64
                 }
@@ -315,7 +315,7 @@ pub fn parse_ui_template(data: [u8]) -> UiTemplateAst {
                 }
             }
             .Start { name, attrs } | .Empty { name, attrs } => {
-                let is_start = ev is .Start { .. }
+                let is_start = ev is .Start
                 if span_eq(data, name, "object") {
                     let parsed = parse_attrs(data, attrs)
                     let class_name = ""

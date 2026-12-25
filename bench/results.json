@@ -2,7 +2,7 @@
   "system": {
     "os": "Linux-7.3.9-300.fc45.x86_64-x86_64-with-glibc2.44",
     "cpu": "AMD Ryzen 7 5700X 8-Core Processor",
-    "gpu": "NVIDIA GeForce RTX 3060, 620.85.02, 12288 MiB",
+    "gpu": "NVIDIA GeForce RTX 3060, 620.85.02",
     "gtk4": "4.24.2",
     "libadwaita": "1.10.0",
     "clang": "clang version 23.1.8 (Fedora 23.1.8-2.fc45)",

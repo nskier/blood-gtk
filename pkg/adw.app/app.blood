@@ -3,14 +3,14 @@ namespace adw.app
 
 /// Window and runtime configuration for `adw.app.run` and `adw.app.TestRunner.open`.
 pub struct RunConfig {
-    app_id: str = "org.bloodlang.App"
-    title: str = "Blood App"
-    width: i32 = 800i32
-    height: i32 = 600i32
-    resizable: bool = true
-    color_scheme: adw.ColorScheme = .Default
-    css: str = ""
-    screenshot_path: Option<str> = .None
+    pub app_id: str = "org.bloodlang.App"
+    pub title: str = "Blood App"
+    pub width: i32 = 800i32
+    pub height: i32 = 600i32
+    pub resizable: bool = true
+    pub color_scheme: adw.ColorScheme = .Default
+    pub css: str = ""
+    pub screenshot_path: Option<str> = .None
 }
 
 /// Thread-safe wakeup bridge: call from any background Blood task to wake the GTK/GLib
@@ -28,8 +28,8 @@ priv struct PendingTimer<Msg> {
 /// Interactive or headless TEA session driving `Reconciler`, `Decl<Msg>`, `Cmds<Msg>`, timers, and alerts.
 /// Shared by both `adw.app.run` (live GTK4/Libadwaita) and headless `blood test` suites.
 pub struct TestRunner<S, Msg: Discard> {
-    state: S
-    running: bool = true
+    pub state: S
+    pub running: bool = true
     priv closed: bool = false
     priv app_handle: u64 = 0u64
     priv win_handle: u64 = 0u64

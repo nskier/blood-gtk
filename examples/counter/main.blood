@@ -13,9 +13,9 @@ pub enum Msg {
 
 @derive(Copy)
 pub struct State {
-    count: i64 = 0i64
-    step_ten: bool = false
-    dark: bool = false
+    pub count: i64 = 0i64
+    pub step_ten: bool = false
+    pub dark: bool = false
 }
 
 priv const COUNTER_CSS: str = "

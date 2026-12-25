@@ -18,9 +18,9 @@ pub const CONTAINER_CLEAR: u8 = 2u8
 /// Declarative item inside a `v.menu_button` (`GMenu` + `GSimpleAction` + optional accelerator).
 @derive(Eq, Show)
 pub struct MenuItem {
-    label: str
-    action: str
-    accel: str = ""
+    pub label: str
+    pub action: str
+    pub accel: str = ""
 }
 
 /// Native `GtkFileDialog` mode for `Cmds.open_file`, `save_file`, and `select_folder`.
@@ -181,23 +181,23 @@ pub enum PropOp {
 /// here so updates and clean teardown require zero side tables.
 @derive(Copy, Eq, Show)
 pub struct WidgetHandles {
-    main: u64 = 0u64
-    aux1: u64 = 0u64
-    aux2: u64 = 0u64
-    aux3: u64 = 0u64
-    aux4: u64 = 0u64
-    handler_id: u64 = 0u64
-    handler_id2: u64 = 0u64
+    pub main: u64 = 0u64
+    pub aux1: u64 = 0u64
+    pub aux2: u64 = 0u64
+    pub aux3: u64 = 0u64
+    pub aux4: u64 = 0u64
+    pub handler_id: u64 = 0u64
+    pub handler_id2: u64 = 0u64
 }
 
 /// Statistics returned by each reconciliation pass.
 @derive(Copy, Eq, Show)
 pub struct ReconcileStats {
-    nodes_declared: u64 = 0u64
-    nodes_memo_skipped: u64 = 0u64
-    widgets_created: u64 = 0u64
-    widgets_removed: u64 = 0u64
-    prop_mutations: u64 = 0u64
+    pub nodes_declared: u64 = 0u64
+    pub nodes_memo_skipped: u64 = 0u64
+    pub widgets_created: u64 = 0u64
+    pub widgets_removed: u64 = 0u64
+    pub prop_mutations: u64 = 0u64
 }
 
 /// Abstract UI backend implemented by `LiveBackend` (GTK4/Libadwaita) and `TestBackend` (in-memory).

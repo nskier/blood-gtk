@@ -4,249 +4,249 @@ namespace gtk
 
 pub fn Image.into_widget(move obj: gobject.Owned<Image>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Image.as_widget(obj: gobject.Owned<Image>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Image.with_widget<R: ?Discard>(obj: gobject.Owned<Image>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Image.with_widget<R: ?Discard>(obj: gobject.Owned<Image>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Image.set_visible(obj: gobject.Owned<Image>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn Image.set_sensitive(obj: gobject.Owned<Image>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn Image.add_css_class(obj: gobject.Owned<Image>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Image.remove_css_class(obj: gobject.Owned<Image>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Image.into_accessible(move obj: gobject.Owned<Image>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn Image.as_accessible(obj: gobject.Owned<Image>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Image.with_accessible<R: ?Discard>(obj: gobject.Owned<Image>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Image.with_accessible<R: ?Discard>(obj: gobject.Owned<Image>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Image.into_buildable(move obj: gobject.Owned<Image>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn Image.as_buildable(obj: gobject.Owned<Image>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Image.with_buildable<R: ?Discard>(obj: gobject.Owned<Image>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Image.with_buildable<R: ?Discard>(obj: gobject.Owned<Image>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Image.into_constraint_target(move obj: gobject.Owned<Image>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn Image.as_constraint_target(obj: gobject.Owned<Image>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Image.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Image>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Image.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Image>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Picture.into_widget(move obj: gobject.Owned<Picture>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Picture.as_widget(obj: gobject.Owned<Picture>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Picture.with_widget<R: ?Discard>(obj: gobject.Owned<Picture>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Picture.with_widget<R: ?Discard>(obj: gobject.Owned<Picture>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Picture.set_visible(obj: gobject.Owned<Picture>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn Picture.set_sensitive(obj: gobject.Owned<Picture>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn Picture.add_css_class(obj: gobject.Owned<Picture>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Picture.remove_css_class(obj: gobject.Owned<Picture>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Picture.into_accessible(move obj: gobject.Owned<Picture>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn Picture.as_accessible(obj: gobject.Owned<Picture>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Picture.with_accessible<R: ?Discard>(obj: gobject.Owned<Picture>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Picture.with_accessible<R: ?Discard>(obj: gobject.Owned<Picture>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Picture.into_buildable(move obj: gobject.Owned<Picture>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn Picture.as_buildable(obj: gobject.Owned<Picture>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Picture.with_buildable<R: ?Discard>(obj: gobject.Owned<Picture>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Picture.with_buildable<R: ?Discard>(obj: gobject.Owned<Picture>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Picture.into_constraint_target(move obj: gobject.Owned<Picture>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn Picture.as_constraint_target(obj: gobject.Owned<Picture>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Picture.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Picture>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Picture.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Picture>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Separator.into_widget(move obj: gobject.Owned<Separator>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Separator.as_widget(obj: gobject.Owned<Separator>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Separator.with_widget<R: ?Discard>(obj: gobject.Owned<Separator>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Separator.with_widget<R: ?Discard>(obj: gobject.Owned<Separator>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Separator.set_visible(obj: gobject.Owned<Separator>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn Separator.set_sensitive(obj: gobject.Owned<Separator>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn Separator.add_css_class(obj: gobject.Owned<Separator>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Separator.remove_css_class(obj: gobject.Owned<Separator>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Separator.into_accessible(move obj: gobject.Owned<Separator>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn Separator.as_accessible(obj: gobject.Owned<Separator>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Separator.with_accessible<R: ?Discard>(obj: gobject.Owned<Separator>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Separator.with_accessible<R: ?Discard>(obj: gobject.Owned<Separator>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Separator.into_buildable(move obj: gobject.Owned<Separator>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn Separator.as_buildable(obj: gobject.Owned<Separator>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Separator.with_buildable<R: ?Discard>(obj: gobject.Owned<Separator>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Separator.with_buildable<R: ?Discard>(obj: gobject.Owned<Separator>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Separator.into_constraint_target(move obj: gobject.Owned<Separator>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn Separator.as_constraint_target(obj: gobject.Owned<Separator>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Separator.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Separator>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Separator.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Separator>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Separator.into_orientable(move obj: gobject.Owned<Separator>) -> gobject.Owned<Orientable> { gobject.upcast(move obj) }
 pub fn Separator.as_orientable(obj: gobject.Owned<Separator>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Separator.with_orientable<R: ?Discard>(obj: gobject.Owned<Separator>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Separator.with_orientable<R: ?Discard>(obj: gobject.Owned<Separator>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ProgressBar.into_widget(move obj: gobject.Owned<ProgressBar>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn ProgressBar.as_widget(obj: gobject.Owned<ProgressBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ProgressBar.with_widget<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ProgressBar.with_widget<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ProgressBar.set_visible(obj: gobject.Owned<ProgressBar>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn ProgressBar.set_sensitive(obj: gobject.Owned<ProgressBar>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn ProgressBar.add_css_class(obj: gobject.Owned<ProgressBar>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ProgressBar.remove_css_class(obj: gobject.Owned<ProgressBar>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ProgressBar.into_accessible(move obj: gobject.Owned<ProgressBar>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn ProgressBar.as_accessible(obj: gobject.Owned<ProgressBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ProgressBar.with_accessible<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ProgressBar.with_accessible<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ProgressBar.into_accessible_range(move obj: gobject.Owned<ProgressBar>) -> gobject.Owned<AccessibleRange> { gobject.upcast(move obj) }
 pub fn ProgressBar.as_accessible_range(obj: gobject.Owned<ProgressBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ProgressBar.with_accessible_range<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ProgressBar.with_accessible_range<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ProgressBar.into_buildable(move obj: gobject.Owned<ProgressBar>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn ProgressBar.as_buildable(obj: gobject.Owned<ProgressBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ProgressBar.with_buildable<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ProgressBar.with_buildable<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ProgressBar.into_constraint_target(move obj: gobject.Owned<ProgressBar>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn ProgressBar.as_constraint_target(obj: gobject.Owned<ProgressBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ProgressBar.with_constraint_target<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ProgressBar.with_constraint_target<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ProgressBar.into_orientable(move obj: gobject.Owned<ProgressBar>) -> gobject.Owned<Orientable> { gobject.upcast(move obj) }
 pub fn ProgressBar.as_orientable(obj: gobject.Owned<ProgressBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ProgressBar.with_orientable<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ProgressBar.with_orientable<R: ?Discard>(obj: gobject.Owned<ProgressBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn LevelBar.into_widget(move obj: gobject.Owned<LevelBar>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn LevelBar.as_widget(obj: gobject.Owned<LevelBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn LevelBar.with_widget<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn LevelBar.with_widget<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn LevelBar.set_visible(obj: gobject.Owned<LevelBar>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn LevelBar.set_sensitive(obj: gobject.Owned<LevelBar>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn LevelBar.add_css_class(obj: gobject.Owned<LevelBar>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn LevelBar.remove_css_class(obj: gobject.Owned<LevelBar>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn LevelBar.into_accessible(move obj: gobject.Owned<LevelBar>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn LevelBar.as_accessible(obj: gobject.Owned<LevelBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn LevelBar.with_accessible<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn LevelBar.with_accessible<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn LevelBar.into_accessible_range(move obj: gobject.Owned<LevelBar>) -> gobject.Owned<AccessibleRange> { gobject.upcast(move obj) }
 pub fn LevelBar.as_accessible_range(obj: gobject.Owned<LevelBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn LevelBar.with_accessible_range<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn LevelBar.with_accessible_range<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn LevelBar.into_buildable(move obj: gobject.Owned<LevelBar>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn LevelBar.as_buildable(obj: gobject.Owned<LevelBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn LevelBar.with_buildable<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn LevelBar.with_buildable<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn LevelBar.into_constraint_target(move obj: gobject.Owned<LevelBar>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn LevelBar.as_constraint_target(obj: gobject.Owned<LevelBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn LevelBar.with_constraint_target<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn LevelBar.with_constraint_target<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn LevelBar.into_orientable(move obj: gobject.Owned<LevelBar>) -> gobject.Owned<Orientable> { gobject.upcast(move obj) }
 pub fn LevelBar.as_orientable(obj: gobject.Owned<LevelBar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn LevelBar.with_orientable<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn LevelBar.with_orientable<R: ?Discard>(obj: gobject.Owned<LevelBar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Spinner.into_widget(move obj: gobject.Owned<Spinner>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Spinner.as_widget(obj: gobject.Owned<Spinner>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Spinner.with_widget<R: ?Discard>(obj: gobject.Owned<Spinner>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Spinner.with_widget<R: ?Discard>(obj: gobject.Owned<Spinner>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Spinner.set_visible(obj: gobject.Owned<Spinner>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn Spinner.set_sensitive(obj: gobject.Owned<Spinner>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn Spinner.add_css_class(obj: gobject.Owned<Spinner>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Spinner.remove_css_class(obj: gobject.Owned<Spinner>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Spinner.into_accessible(move obj: gobject.Owned<Spinner>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn Spinner.as_accessible(obj: gobject.Owned<Spinner>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Spinner.with_accessible<R: ?Discard>(obj: gobject.Owned<Spinner>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Spinner.with_accessible<R: ?Discard>(obj: gobject.Owned<Spinner>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Spinner.into_buildable(move obj: gobject.Owned<Spinner>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn Spinner.as_buildable(obj: gobject.Owned<Spinner>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Spinner.with_buildable<R: ?Discard>(obj: gobject.Owned<Spinner>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Spinner.with_buildable<R: ?Discard>(obj: gobject.Owned<Spinner>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Spinner.into_constraint_target(move obj: gobject.Owned<Spinner>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn Spinner.as_constraint_target(obj: gobject.Owned<Spinner>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Spinner.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Spinner>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Spinner.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Spinner>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn DrawingArea.into_widget(move obj: gobject.Owned<DrawingArea>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn DrawingArea.as_widget(obj: gobject.Owned<DrawingArea>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn DrawingArea.with_widget<R: ?Discard>(obj: gobject.Owned<DrawingArea>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn DrawingArea.with_widget<R: ?Discard>(obj: gobject.Owned<DrawingArea>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn DrawingArea.set_visible(obj: gobject.Owned<DrawingArea>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn DrawingArea.set_sensitive(obj: gobject.Owned<DrawingArea>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn DrawingArea.add_css_class(obj: gobject.Owned<DrawingArea>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn DrawingArea.remove_css_class(obj: gobject.Owned<DrawingArea>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn DrawingArea.into_accessible(move obj: gobject.Owned<DrawingArea>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn DrawingArea.as_accessible(obj: gobject.Owned<DrawingArea>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn DrawingArea.with_accessible<R: ?Discard>(obj: gobject.Owned<DrawingArea>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn DrawingArea.with_accessible<R: ?Discard>(obj: gobject.Owned<DrawingArea>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn DrawingArea.into_buildable(move obj: gobject.Owned<DrawingArea>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn DrawingArea.as_buildable(obj: gobject.Owned<DrawingArea>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn DrawingArea.with_buildable<R: ?Discard>(obj: gobject.Owned<DrawingArea>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn DrawingArea.with_buildable<R: ?Discard>(obj: gobject.Owned<DrawingArea>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn DrawingArea.into_constraint_target(move obj: gobject.Owned<DrawingArea>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn DrawingArea.as_constraint_target(obj: gobject.Owned<DrawingArea>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn DrawingArea.with_constraint_target<R: ?Discard>(obj: gobject.Owned<DrawingArea>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn DrawingArea.with_constraint_target<R: ?Discard>(obj: gobject.Owned<DrawingArea>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn GLArea.into_widget(move obj: gobject.Owned<GLArea>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn GLArea.as_widget(obj: gobject.Owned<GLArea>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn GLArea.with_widget<R: ?Discard>(obj: gobject.Owned<GLArea>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn GLArea.with_widget<R: ?Discard>(obj: gobject.Owned<GLArea>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn GLArea.set_visible(obj: gobject.Owned<GLArea>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn GLArea.set_sensitive(obj: gobject.Owned<GLArea>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn GLArea.add_css_class(obj: gobject.Owned<GLArea>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn GLArea.remove_css_class(obj: gobject.Owned<GLArea>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn GLArea.into_accessible(move obj: gobject.Owned<GLArea>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn GLArea.as_accessible(obj: gobject.Owned<GLArea>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn GLArea.with_accessible<R: ?Discard>(obj: gobject.Owned<GLArea>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn GLArea.with_accessible<R: ?Discard>(obj: gobject.Owned<GLArea>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn GLArea.into_buildable(move obj: gobject.Owned<GLArea>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn GLArea.as_buildable(obj: gobject.Owned<GLArea>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn GLArea.with_buildable<R: ?Discard>(obj: gobject.Owned<GLArea>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn GLArea.with_buildable<R: ?Discard>(obj: gobject.Owned<GLArea>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn GLArea.into_constraint_target(move obj: gobject.Owned<GLArea>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn GLArea.as_constraint_target(obj: gobject.Owned<GLArea>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn GLArea.with_constraint_target<R: ?Discard>(obj: gobject.Owned<GLArea>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn GLArea.with_constraint_target<R: ?Discard>(obj: gobject.Owned<GLArea>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Video.into_widget(move obj: gobject.Owned<Video>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Video.as_widget(obj: gobject.Owned<Video>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Video.with_widget<R: ?Discard>(obj: gobject.Owned<Video>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Video.with_widget<R: ?Discard>(obj: gobject.Owned<Video>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Video.set_visible(obj: gobject.Owned<Video>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn Video.set_sensitive(obj: gobject.Owned<Video>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn Video.add_css_class(obj: gobject.Owned<Video>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Video.remove_css_class(obj: gobject.Owned<Video>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Video.into_accessible(move obj: gobject.Owned<Video>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn Video.as_accessible(obj: gobject.Owned<Video>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Video.with_accessible<R: ?Discard>(obj: gobject.Owned<Video>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Video.with_accessible<R: ?Discard>(obj: gobject.Owned<Video>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Video.into_buildable(move obj: gobject.Owned<Video>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn Video.as_buildable(obj: gobject.Owned<Video>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Video.with_buildable<R: ?Discard>(obj: gobject.Owned<Video>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Video.with_buildable<R: ?Discard>(obj: gobject.Owned<Video>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Video.into_constraint_target(move obj: gobject.Owned<Video>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn Video.as_constraint_target(obj: gobject.Owned<Video>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Video.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Video>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Video.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Video>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn MediaControls.into_widget(move obj: gobject.Owned<MediaControls>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn MediaControls.as_widget(obj: gobject.Owned<MediaControls>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn MediaControls.with_widget<R: ?Discard>(obj: gobject.Owned<MediaControls>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn MediaControls.with_widget<R: ?Discard>(obj: gobject.Owned<MediaControls>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn MediaControls.set_visible(obj: gobject.Owned<MediaControls>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn MediaControls.set_sensitive(obj: gobject.Owned<MediaControls>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn MediaControls.add_css_class(obj: gobject.Owned<MediaControls>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn MediaControls.remove_css_class(obj: gobject.Owned<MediaControls>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn MediaControls.into_accessible(move obj: gobject.Owned<MediaControls>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn MediaControls.as_accessible(obj: gobject.Owned<MediaControls>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn MediaControls.with_accessible<R: ?Discard>(obj: gobject.Owned<MediaControls>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn MediaControls.with_accessible<R: ?Discard>(obj: gobject.Owned<MediaControls>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn MediaControls.into_buildable(move obj: gobject.Owned<MediaControls>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn MediaControls.as_buildable(obj: gobject.Owned<MediaControls>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn MediaControls.with_buildable<R: ?Discard>(obj: gobject.Owned<MediaControls>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn MediaControls.with_buildable<R: ?Discard>(obj: gobject.Owned<MediaControls>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn MediaControls.into_constraint_target(move obj: gobject.Owned<MediaControls>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn MediaControls.as_constraint_target(obj: gobject.Owned<MediaControls>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn MediaControls.with_constraint_target<R: ?Discard>(obj: gobject.Owned<MediaControls>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn MediaControls.with_constraint_target<R: ?Discard>(obj: gobject.Owned<MediaControls>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn GraphicsOffload.into_widget(move obj: gobject.Owned<GraphicsOffload>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn GraphicsOffload.as_widget(obj: gobject.Owned<GraphicsOffload>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn GraphicsOffload.with_widget<R: ?Discard>(obj: gobject.Owned<GraphicsOffload>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn GraphicsOffload.with_widget<R: ?Discard>(obj: gobject.Owned<GraphicsOffload>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn GraphicsOffload.set_visible(obj: gobject.Owned<GraphicsOffload>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn GraphicsOffload.set_sensitive(obj: gobject.Owned<GraphicsOffload>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn GraphicsOffload.add_css_class(obj: gobject.Owned<GraphicsOffload>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn GraphicsOffload.remove_css_class(obj: gobject.Owned<GraphicsOffload>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn GraphicsOffload.into_accessible(move obj: gobject.Owned<GraphicsOffload>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn GraphicsOffload.as_accessible(obj: gobject.Owned<GraphicsOffload>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn GraphicsOffload.with_accessible<R: ?Discard>(obj: gobject.Owned<GraphicsOffload>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn GraphicsOffload.with_accessible<R: ?Discard>(obj: gobject.Owned<GraphicsOffload>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn GraphicsOffload.into_buildable(move obj: gobject.Owned<GraphicsOffload>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn GraphicsOffload.as_buildable(obj: gobject.Owned<GraphicsOffload>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn GraphicsOffload.with_buildable<R: ?Discard>(obj: gobject.Owned<GraphicsOffload>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn GraphicsOffload.with_buildable<R: ?Discard>(obj: gobject.Owned<GraphicsOffload>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn GraphicsOffload.into_constraint_target(move obj: gobject.Owned<GraphicsOffload>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn GraphicsOffload.as_constraint_target(obj: gobject.Owned<GraphicsOffload>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn GraphicsOffload.with_constraint_target<R: ?Discard>(obj: gobject.Owned<GraphicsOffload>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn GraphicsOffload.with_constraint_target<R: ?Discard>(obj: gobject.Owned<GraphicsOffload>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Calendar.into_widget(move obj: gobject.Owned<Calendar>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Calendar.as_widget(obj: gobject.Owned<Calendar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Calendar.with_widget<R: ?Discard>(obj: gobject.Owned<Calendar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Calendar.with_widget<R: ?Discard>(obj: gobject.Owned<Calendar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Calendar.set_visible(obj: gobject.Owned<Calendar>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn Calendar.set_sensitive(obj: gobject.Owned<Calendar>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn Calendar.add_css_class(obj: gobject.Owned<Calendar>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Calendar.remove_css_class(obj: gobject.Owned<Calendar>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Calendar.into_accessible(move obj: gobject.Owned<Calendar>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn Calendar.as_accessible(obj: gobject.Owned<Calendar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Calendar.with_accessible<R: ?Discard>(obj: gobject.Owned<Calendar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Calendar.with_accessible<R: ?Discard>(obj: gobject.Owned<Calendar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Calendar.into_buildable(move obj: gobject.Owned<Calendar>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn Calendar.as_buildable(obj: gobject.Owned<Calendar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Calendar.with_buildable<R: ?Discard>(obj: gobject.Owned<Calendar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Calendar.with_buildable<R: ?Discard>(obj: gobject.Owned<Calendar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Calendar.into_constraint_target(move obj: gobject.Owned<Calendar>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn Calendar.as_constraint_target(obj: gobject.Owned<Calendar>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Calendar.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Calendar>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Calendar.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Calendar>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Button.into_widget(move obj: gobject.Owned<Button>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Button.as_widget(obj: gobject.Owned<Button>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Button.with_widget<R: ?Discard>(obj: gobject.Owned<Button>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Button.with_widget<R: ?Discard>(obj: gobject.Owned<Button>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Button.set_visible(obj: gobject.Owned<Button>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn Button.set_sensitive(obj: gobject.Owned<Button>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn Button.add_css_class(obj: gobject.Owned<Button>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Button.remove_css_class(obj: gobject.Owned<Button>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn Button.into_accessible(move obj: gobject.Owned<Button>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn Button.as_accessible(obj: gobject.Owned<Button>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Button.with_accessible<R: ?Discard>(obj: gobject.Owned<Button>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Button.with_accessible<R: ?Discard>(obj: gobject.Owned<Button>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Button.into_actionable(move obj: gobject.Owned<Button>) -> gobject.Owned<Actionable> { gobject.upcast(move obj) }
 pub fn Button.as_actionable(obj: gobject.Owned<Button>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Button.with_actionable<R: ?Discard>(obj: gobject.Owned<Button>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Button.with_actionable<R: ?Discard>(obj: gobject.Owned<Button>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Button.into_buildable(move obj: gobject.Owned<Button>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn Button.as_buildable(obj: gobject.Owned<Button>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Button.with_buildable<R: ?Discard>(obj: gobject.Owned<Button>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Button.with_buildable<R: ?Discard>(obj: gobject.Owned<Button>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Button.into_constraint_target(move obj: gobject.Owned<Button>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn Button.as_constraint_target(obj: gobject.Owned<Button>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Button.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Button>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Button.with_constraint_target<R: ?Discard>(obj: gobject.Owned<Button>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ToggleButton.into_widget(move obj: gobject.Owned<ToggleButton>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn ToggleButton.as_widget(obj: gobject.Owned<ToggleButton>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ToggleButton.with_widget<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ToggleButton.with_widget<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ToggleButton.set_visible(obj: gobject.Owned<ToggleButton>, visible: bool) needs { GtkSys } { GtkSys.widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }
 pub fn ToggleButton.set_sensitive(obj: gobject.Owned<ToggleButton>, sensitive: bool) needs { GtkSys } { GtkSys.widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }
 pub fn ToggleButton.add_css_class(obj: gobject.Owned<ToggleButton>, css_class: str) needs { GtkSys } { GtkSys.widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ToggleButton.remove_css_class(obj: gobject.Owned<ToggleButton>, css_class: str) needs { GtkSys } { GtkSys.widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }
 pub fn ToggleButton.into_button(move obj: gobject.Owned<ToggleButton>) -> gobject.Owned<Button> { gobject.upcast(move obj) }
 pub fn ToggleButton.as_button(obj: gobject.Owned<ToggleButton>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ToggleButton.with_button<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ToggleButton.with_button<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ToggleButton.into_accessible(move obj: gobject.Owned<ToggleButton>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn ToggleButton.as_accessible(obj: gobject.Owned<ToggleButton>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ToggleButton.with_accessible<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ToggleButton.with_accessible<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ToggleButton.into_actionable(move obj: gobject.Owned<ToggleButton>) -> gobject.Owned<Actionable> { gobject.upcast(move obj) }
 pub fn ToggleButton.as_actionable(obj: gobject.Owned<ToggleButton>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ToggleButton.with_actionable<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ToggleButton.with_actionable<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ToggleButton.into_buildable(move obj: gobject.Owned<ToggleButton>) -> gobject.Owned<Buildable> { gobject.upcast(move obj) }
 pub fn ToggleButton.as_buildable(obj: gobject.Owned<ToggleButton>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ToggleButton.with_buildable<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ToggleButton.with_buildable<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn ToggleButton.into_constraint_target(move obj: gobject.Owned<ToggleButton>) -> gobject.Owned<ConstraintTarget> { gobject.upcast(move obj) }
 pub fn ToggleButton.as_constraint_target(obj: gobject.Owned<ToggleButton>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn ToggleButton.with_constraint_target<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn ToggleButton.with_constraint_target<R: ?Discard>(obj: gobject.Owned<ToggleButton>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }

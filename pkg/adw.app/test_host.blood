@@ -7,194 +7,194 @@ namespace adw.app
 /// Snapshot of a single simulated widget inside `TestBackend`.
 @derive(Eq, Show)
 pub struct TestWidget {
-    handle: u64 = 0u64
-    kind: NodeKind = .Label
-    key: str = ""
-    slot: u32 = 0u32
-    alive: bool = true
+    pub handle: u64 = 0u64
+    pub kind: NodeKind = .Label
+    pub key: str = ""
+    pub slot: u32 = 0u32
+    pub alive: bool = true
 
     // Auxiliary handles for composite widgets (ToolbarView, SplitView, ActionRow, InfoRow)
-    aux1: u64 = 0u64
-    aux2: u64 = 0u64
-    aux3: u64 = 0u64
-    aux4: u64 = 0u64
+    pub aux1: u64 = 0u64
+    pub aux2: u64 = 0u64
+    pub aux3: u64 = 0u64
+    pub aux4: u64 = 0u64
 
     // Child lists
-    children: Vec<u64> = []
-    header_start: Vec<u64> = []
-    header_end: Vec<u64> = []
-    sidebar_children: Vec<u64> = []
-    content_children: Vec<u64> = []
-    sheet_children: Vec<u64> = []
+    pub children: Vec<u64> = []
+    pub header_start: Vec<u64> = []
+    pub header_end: Vec<u64> = []
+    pub sidebar_children: Vec<u64> = []
+    pub content_children: Vec<u64> = []
+    pub sheet_children: Vec<u64> = []
 
     // Properties
-    text: str = ""
-    title: str = ""
-    subtitle: str = ""
-    desc: str = ""
-    icon: str = ""
-    placeholder: str = ""
-    button_label: str = ""
-    sidebar_title: str = ""
-    content_title: str = ""
-    value_badge: str = ""
-    active: bool = false
-    revealed: bool = false
-    value: f64 = 0.0
-    fraction: f64 = 0.0
-    min_val: f64 = 0.0
-    max_val: f64 = 100.0
-    step: f64 = 1.0
-    spacing: i32 = 0i32
-    max_size: i32 = 600i32
-    pixel_size: i32 = 16i32
-    selected_idx: i32 = -1i32
-    selection_mode: gtk.SelectionMode = .None
-    xalign: f32 = 0.5f32
-    wrap: bool = false
-    selectable: bool = false
-    visible: bool = true
-    sensitive: bool = true
-    hexpand: bool = false
-    vexpand: bool = false
-    halign: gtk.Align = .Fill
-    valign: gtk.Align = .Fill
-    margin_top: i32 = 0i32
-    margin_bottom: i32 = 0i32
-    margin_start: i32 = 0i32
-    margin_end: i32 = 0i32
-    req_w: i32 = -1i32
-    req_h: i32 = -1i32
-    tooltip: str = ""
-    css_classes: Vec<str> = []
-    vlist_rows: str = ""
-    menu_items: Vec<MenuItem> = []
-    items_nl: str = ""
-    selected_u32: u32 = 0u32
-    expanded: bool = false
-    sheet_open: bool = false
-    visible_page: str = ""
-    with_switcher: bool = false
-    page_names: Vec<str> = []
-    page_titles: Vec<str> = []
-    page_icons: Vec<str> = []
-    canvas_w: i32 = 0i32
-    canvas_h: i32 = 0i32
-    canvas_cmd_count: u64 = 0u64
+    pub text: str = ""
+    pub title: str = ""
+    pub subtitle: str = ""
+    pub desc: str = ""
+    pub icon: str = ""
+    pub placeholder: str = ""
+    pub button_label: str = ""
+    pub sidebar_title: str = ""
+    pub content_title: str = ""
+    pub value_badge: str = ""
+    pub active: bool = false
+    pub revealed: bool = false
+    pub value: f64 = 0.0
+    pub fraction: f64 = 0.0
+    pub min_val: f64 = 0.0
+    pub max_val: f64 = 100.0
+    pub step: f64 = 1.0
+    pub spacing: i32 = 0i32
+    pub max_size: i32 = 600i32
+    pub pixel_size: i32 = 16i32
+    pub selected_idx: i32 = -1i32
+    pub selection_mode: gtk.SelectionMode = .None
+    pub xalign: f32 = 0.5f32
+    pub wrap: bool = false
+    pub selectable: bool = false
+    pub visible: bool = true
+    pub sensitive: bool = true
+    pub hexpand: bool = false
+    pub vexpand: bool = false
+    pub halign: gtk.Align = .Fill
+    pub valign: gtk.Align = .Fill
+    pub margin_top: i32 = 0i32
+    pub margin_bottom: i32 = 0i32
+    pub margin_start: i32 = 0i32
+    pub margin_end: i32 = 0i32
+    pub req_w: i32 = -1i32
+    pub req_h: i32 = -1i32
+    pub tooltip: str = ""
+    pub css_classes: Vec<str> = []
+    pub vlist_rows: str = ""
+    pub menu_items: Vec<MenuItem> = []
+    pub items_nl: str = ""
+    pub selected_u32: u32 = 0u32
+    pub expanded: bool = false
+    pub sheet_open: bool = false
+    pub visible_page: str = ""
+    pub with_switcher: bool = false
+    pub page_names: Vec<str> = []
+    pub page_titles: Vec<str> = []
+    pub page_icons: Vec<str> = []
+    pub canvas_w: i32 = 0i32
+    pub canvas_h: i32 = 0i32
+    pub canvas_cmd_count: u64 = 0u64
 }
 
 /// Recorded toast shown via `Cmds.toast`.
 @derive(Eq, Show)
 pub struct TestToast {
-    title: str = ""
-    timeout_sec: u32 = 0u32
+    pub title: str = ""
+    pub timeout_sec: u32 = 0u32
 }
 
 /// Recorded alert dialog presented via `Cmds.alert`.
 @derive(Eq, Show)
 pub struct TestAlert {
-    heading: str = ""
-    body: str = ""
-    cancel_label: str = ""
-    confirm_label: str = ""
-    appearance: adw.ResponseAppearance = .Default
-    slot: u32 = 0u32
+    pub heading: str = ""
+    pub body: str = ""
+    pub cancel_label: str = ""
+    pub confirm_label: str = ""
+    pub appearance: adw.ResponseAppearance = .Default
+    pub slot: u32 = 0u32
 }
 
 /// Recorded async `GtkFileDialog` opened via `Cmds.open_file`, `save_file`, or `select_folder`.
 @derive(Eq, Show)
 pub struct TestFileDialog {
-    tag: str = ""
-    mode: FileDialogMode = .Open
-    title: str = ""
-    initial_name: str = ""
-    slot: u32 = 0u32
-    resolved: bool = false
+    pub tag: str = ""
+    pub mode: FileDialogMode = .Open
+    pub title: str = ""
+    pub initial_name: str = ""
+    pub slot: u32 = 0u32
+    pub resolved: bool = false
 }
 
 /// Recorded keyboard shortcut registered via `v.shortcut` or `v.menu_button`.
 @derive(Eq, Show)
 pub struct TestShortcut {
-    action: str = ""
-    accel: str = ""
-    slot: u32 = 0u32
+    pub action: str = ""
+    pub accel: str = ""
+    pub slot: u32 = 0u32
 }
 
 /// Recorded one-shot timer scheduled via `Cmds.after`.
 @derive(Copy, Eq, Show)
 pub struct TestTimer {
-    delay_ms: u32 = 0u32
-    slot: u32 = 0u32
-    payload: i64 = 0i64
-    source_id: u32 = 0u32
-    cancelled: bool = false
-    fired: bool = false
+    pub delay_ms: u32 = 0u32
+    pub slot: u32 = 0u32
+    pub payload: i64 = 0i64
+    pub source_id: u32 = 0u32
+    pub cancelled: bool = false
+    pub fired: bool = false
 }
 
 /// Recorded adaptive breakpoint attached to the window.
 @derive(Eq, Show)
 pub struct TestBreakpoint {
-    win: u64 = 0u64
-    cond: str = ""
-    target: u64 = 0u64
-    prop: str = ""
-    val: bool = false
+    pub win: u64 = 0u64
+    pub cond: str = ""
+    pub target: u64 = 0u64
+    pub prop: str = ""
+    pub val: bool = false
 }
 
 /// Exact counters tracked by `TestBackend`.
 @derive(Copy, Eq, Show)
 pub struct TestCounters {
-    widgets_created: u64 = 0u64
-    widgets_destroyed: u64 = 0u64
-    live_widgets: u64 = 0u64
-    prop_mutations: u64 = 0u64
-    vlist_uploads: u64 = 0u64
-    canvas_uploads: u64 = 0u64
-    batch_count: u64 = 0u64
-    batch_depth: i32 = 0i32
+    pub widgets_created: u64 = 0u64
+    pub widgets_destroyed: u64 = 0u64
+    pub live_widgets: u64 = 0u64
+    pub prop_mutations: u64 = 0u64
+    pub vlist_uploads: u64 = 0u64
+    pub canvas_uploads: u64 = 0u64
+    pub batch_count: u64 = 0u64
+    pub batch_depth: i32 = 0i32
 }
 
 /// Queued synthetic event with optional text payload.
 pub struct QueuedEvent {
-    ev: gobject.RawEvent
-    text: str
+    pub ev: gobject.RawEvent
+    pub text: str
 }
 
 /// Internal mutable state held inside `TestBackend`.
 pub struct TestState {
-    next_handle: u64 = 100u64
-    next_timer_id: u32 = 1u32
-    next_tick_id: u32 = 1u32
-    tick_id: u32 = 0u32
-    tick_slot: u32 = 0u32
-    app_handle: u64 = 0u64
-    app_id: str = ""
-    win_handle: u64 = 0u64
-    toast_overlay: u64 = 0u64
-    root_handle: u64 = 0u64
-    win_title: str = ""
-    win_width: i32 = 0i32
-    win_height: i32 = 0i32
-    win_presented: bool = false
-    win_closed: bool = false
-    close_slot: u32 = WINDOW_CLOSE_SLOT
-    color_scheme: adw.ColorScheme = .Default
+    pub next_handle: u64 = 100u64
+    pub next_timer_id: u32 = 1u32
+    pub next_tick_id: u32 = 1u32
+    pub tick_id: u32 = 0u32
+    pub tick_slot: u32 = 0u32
+    pub app_handle: u64 = 0u64
+    pub app_id: str = ""
+    pub win_handle: u64 = 0u64
+    pub toast_overlay: u64 = 0u64
+    pub root_handle: u64 = 0u64
+    pub win_title: str = ""
+    pub win_width: i32 = 0i32
+    pub win_height: i32 = 0i32
+    pub win_presented: bool = false
+    pub win_closed: bool = false
+    pub close_slot: u32 = WINDOW_CLOSE_SLOT
+    pub color_scheme: adw.ColorScheme = .Default
 
-    widgets: Vec<TestWidget> = []
-    handle_to_idx: Map<u64, u64> = Map.new<u64, u64>()
-    aux_to_main: Map<u64, u64> = Map.new<u64, u64>()
+    pub widgets: Vec<TestWidget> = []
+    pub handle_to_idx: Map<u64, u64> = Map.new<u64, u64>()
+    pub aux_to_main: Map<u64, u64> = Map.new<u64, u64>()
 
-    toasts: Vec<TestToast> = []
-    alerts: Vec<TestAlert> = []
-    file_dialogs: Vec<TestFileDialog> = []
-    shortcuts: Vec<TestShortcut> = []
-    actions: Vec<TestShortcut> = []
-    timers: Vec<TestTimer> = []
-    breakpoints: Vec<TestBreakpoint> = []
-    applied_css: Vec<str> = []
-    screenshots: Vec<str> = []
-    events: Vec<QueuedEvent> = []
-    counters: TestCounters = TestCounters {}
+    pub toasts: Vec<TestToast> = []
+    pub alerts: Vec<TestAlert> = []
+    pub file_dialogs: Vec<TestFileDialog> = []
+    pub shortcuts: Vec<TestShortcut> = []
+    pub actions: Vec<TestShortcut> = []
+    pub timers: Vec<TestTimer> = []
+    pub breakpoints: Vec<TestBreakpoint> = []
+    pub applied_css: Vec<str> = []
+    pub screenshots: Vec<str> = []
+    pub events: Vec<QueuedEvent> = []
+    pub counters: TestCounters = TestCounters {}
 }
 
 pub fn TestState.new() -> TestState {

@@ -19,7 +19,7 @@ Raw machine-readable data: [`results.json`](./results.json) · Automated harness
 | --- | --- |
 | **OS / Kernel** | Fedora 45 (`Linux 7.3.9-300.fc45.x86_64`, `glibc 2.44`) |
 | **CPU** | AMD Ryzen 7 5700X (8C / 16T, Zen 3 — AVX2, FMA, BMI2) |
-| **GPU / Driver** | NVIDIA GeForce RTX 3060 12 GiB (Driver `620.85.02`) |
+| **GPU / Driver** | NVIDIA GeForce RTX 3060 (Driver `620.85.02`) |
 | **Display** | Live Wayland (`WAYLAND_DISPLAY=wayland-1`, clean `XDG_CONFIG_HOME=/tmp/clean-adw-cfg`) |
 | **GTK / Libadwaita** | `gtk4 4.24.2`, `libadwaita-1 1.10.0` |
 | **C23 Toolchain** | `clang 23.1.8` (`-std=c23 -O3 -march=native -flto=full -ffunction-sections -fdata-sections -Wl,--gc-sections -s`) |
@@ -97,10 +97,10 @@ Sampled live via `/proc/<pid>/smaps_rollup` and `/proc/<pid>/status` (`VmHWM`) a
 | **Blood `blood-gtk` (direct)** | **160.86 MB** *(42.36)* | **170.39 MB** *(**51.88**)* | **+9.53 MB** | **+9.52 MB** | **185.21 MB** |
 | **Blood `adw.app` (declarative)** | **161.06 MB** *(42.43)* | **170.61 MB** *(**51.93**)* | **+9.55 MB** | **+9.50 MB** | **185.44 MB** |
 
-**Why Blood uses 3.4× LESS Net 100K Workload RAM (>21 MB less total RSS, >2× less total Private Dirty) than C23 and Rust**:
-1. **Even on an idle 0-row window (`rss-base`), Blood beats C23 and Rust** (`60.6–60.9 MB` vs `62.0–62.9 MB` Cairo; `161.0 MB` vs `162.3–162.7 MB` Vulkan) because Blood's `std.mem.trim_heap()` + lazy event buffers (`80 B` `.bss`) keep private heap lean while GTK4/Libadwaita/fonts/NVIDIA Vulkan/LLVM account for the fixed `~61 MB` (Cairo) / `~161 MB` (Vulkan) floor.
-2. **On the 100K virtualized list (`rss-hold`), `BloodVListModel` eliminates BOTH** GTK's 100,000 `GtkStringObject` GObjects (~10 MB) **AND** the uncompressed 11.89 MiB raw text arena + 400 KB offset table via **transparent headerless LZ4 block compression** (256-row blocks, 8.58× ratio → `1.39 MiB` + 6 KB headers, raw fallback for incompressible blocks, 4-slot `8.77 µs` viewport decode cache, thresholded at `> 2.5 MB` so `vlist-100k` has **0.00 ms penalty**).
-3. **Result**: Net 100K workload `Private_Dirty` is just **`+8.28–8.30 MB` (Cairo) / `+9.42–9.57 MB` (Vulkan)** — **3.1–3.4× smaller** than C23, C23 + `.ui`, `gtk4-rs`, and `Relm4` (`+27.8–29.8 MB`)!
+**Why Blood uses 3.0–3.1× less Net 100K Workload RAM (~19–21 MB less total RSS, ~20 MB less Private Dirty) than C23 and Rust**:
+1. **Idle baseline (`rss-base`)**: GTK4, Libadwaita, fonts, and the Vulkan/LLVM stack account for the fixed `~62 MB` (Cairo) / `~161–162 MB` (Vulkan) floor across all six stacks. Blood's `std.mem.trim_heap()` + lazy event buffers (`80 B` `.bss`) keep private heap lean (`11.7–11.8 MB` Cairo Dirty vs `13.2–13.4 MB`; `160.9–161.1 MB` Vulkan RSS vs `162.3–162.7 MB`).
+2. **100K virtualized list (`rss-hold`)**: `BloodVListModel` eliminates both GTK's 100,000 `GtkStringObject` GObjects (~10 MB) and the uncompressed 11.89 MiB raw text arena + 400 KB offset table via **transparent headerless LZ4 block compression** (256-row blocks, 8.58× ratio → `1.39 MiB` + 6 KB headers, raw fallback for incompressible blocks, 4-slot `8.77 µs` viewport decode cache, thresholded at `> 2.5 MB` so `vlist-100k` has **0.00 ms penalty**).
+3. **Result**: Net 100K workload `Private_Dirty` is **`+9.32–9.35 MB` (Cairo) / `+9.50–9.52 MB` (Vulkan)** — **3.0–3.1× smaller** than C23, C23 + `.ui`, `gtk4-rs`, and `Relm4` (`+27.8–29.8 MB`).
 
 ---
 
@@ -119,11 +119,11 @@ Live mapped 50-label window, 50 warmup iterations followed by 1,000 timed iterat
 | **Rust `Relm4` (`#[tracker::track]`)** | 7.254 µs/iter | 30.94 µs/iter | `controller.emit` + `GMainContext` poll + `update`/`update_view` |
 
 **Takeaway**:
-- **Direct tier**: **Blood `direct` sweeps both `update-single` (`0.445 µs`) and `update-batch50` (`22.23 µs`)**, beating Rust `gtk4-rs` by **9–15%** and C23 / C23 + `.ui` by **16–23%**.
+- **Direct tier**: **Blood `direct` leads both `update-single` (`0.435 µs`) and `update-batch50` (`22.51 µs`)**, ahead of Rust `gtk4-rs` by **11–14%** and C23 / C23 + `.ui` by **18–22%**.
 - **Declarative Elm/TEA tier**:
-  - **`adw.app` with `v.memo` (`0.740 µs`) is 9.8× faster than Rust `Relm4` (`7.254 µs`)** — just **294 ns** above raw `gtk_label_set_text`!
-  - **Even WITHOUT `v.memo` (`1.426 µs`, diffing all 50 nodes every frame!)**, `adw.app` is **5.1× faster than `Relm4` WITH `#[tracker::track]`**.
-  - **On `update-batch50` (`23.32 µs`), declarative `adw.app` beats EVERY non-Blood stack including direct `Rust gtk4-rs` (`26.28 µs`), imperative `C23` (`27.68 µs`), `C23 + .ui` (`28.69 µs`), and `Rust Relm4` (`30.94 µs`)** — only **22 ns/widget** total declarative framework overhead over `blood-direct` (`22.23 µs`)!
+  - **`adw.app` with `v.memo` (`0.743 µs`) is 9.8× faster than Rust `Relm4` (`7.254 µs`)** — **308 ns** above raw `gtk_label_set_text`.
+  - **Without `v.memo` (`1.511 µs`, diffing all 50 nodes every frame)**, `adw.app` is **4.8× faster than `Relm4` with `#[tracker::track]`**.
+  - **On `update-batch50` (`24.22 µs`)**, declarative `adw.app` is faster than direct `Rust gtk4-rs` (`26.28 µs`), `C23` (`27.68 µs`), `C23 + .ui` (`28.69 µs`), and `Rust Relm4` (`30.94 µs`) — **34 ns/widget** total declarative framework overhead over `blood-direct` (`22.51 µs`).
 
 ---
 
@@ -141,8 +141,8 @@ Exact deterministic 100,000-row corpus (`ERR` → **5,000 rows / 618,403 bytes**
 | **C23 + `.ui` (`GtkBuilder`)** | 5.089 ms | 3.160 ms | 29.058 ms | 27.753 ms |
 
 **Takeaway**:
-- **Sub-millisecond single-threaded 100K compute (`0.860 / 0.962 ms`)**: **2.3–3.0× faster than Rust `memchr` AVX2** and **3.3–5.9× faster than C23**.
-- **1.27–1.72 ms end-to-end live `GtkListView` refresh**: **14–23× faster** than C23, C23 + `.ui`, `gtk4-rs`, and `Relm4` — fitting **3.5–4.7× inside a single 165 Hz (`6.0 ms`) display frame** with zero dropped frames (whereas C23 and Rust drop 1–5 frames per keystroke at 60–165 Hz).
+- **Sub-millisecond single-threaded 100K compute (`0.861 / 0.958 ms`)**: **2.3–3.0× faster than Rust `memchr` AVX2** and **3.3–5.9× faster than C23**.
+- **1.25–1.66 ms end-to-end live `GtkListView` refresh**: **15–23× faster** than C23, C23 + `.ui`, `gtk4-rs`, and `Relm4`, fitting comfortably inside a single 165 Hz (`6.0 ms`) display frame.
 
 ---
 

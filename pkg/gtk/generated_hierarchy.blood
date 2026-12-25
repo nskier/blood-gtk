@@ -134,25 +134,25 @@ namespace gtk
 
 pub fn AccessibleHypertext.into_accessible(move obj: gobject.Owned<AccessibleHypertext>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn AccessibleHypertext.as_accessible(obj: gobject.Owned<AccessibleHypertext>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn AccessibleHypertext.with_accessible<R: ?Discard>(obj: gobject.Owned<AccessibleHypertext>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn AccessibleHypertext.with_accessible<R: ?Discard>(obj: gobject.Owned<AccessibleHypertext>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn AccessibleRange.into_accessible(move obj: gobject.Owned<AccessibleRange>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn AccessibleRange.as_accessible(obj: gobject.Owned<AccessibleRange>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn AccessibleRange.with_accessible<R: ?Discard>(obj: gobject.Owned<AccessibleRange>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn AccessibleRange.with_accessible<R: ?Discard>(obj: gobject.Owned<AccessibleRange>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn AccessibleText.into_accessible(move obj: gobject.Owned<AccessibleText>) -> gobject.Owned<Accessible> { gobject.upcast(move obj) }
 pub fn AccessibleText.as_accessible(obj: gobject.Owned<AccessibleText>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn AccessibleText.with_accessible<R: ?Discard>(obj: gobject.Owned<AccessibleText>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn AccessibleText.with_accessible<R: ?Discard>(obj: gobject.Owned<AccessibleText>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Actionable.into_widget(move obj: gobject.Owned<Actionable>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Actionable.as_widget(obj: gobject.Owned<Actionable>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Actionable.with_widget<R: ?Discard>(obj: gobject.Owned<Actionable>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Actionable.with_widget<R: ?Discard>(obj: gobject.Owned<Actionable>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Editable.into_widget(move obj: gobject.Owned<Editable>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Editable.as_widget(obj: gobject.Owned<Editable>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Editable.with_widget<R: ?Discard>(obj: gobject.Owned<Editable>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Editable.with_widget<R: ?Discard>(obj: gobject.Owned<Editable>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Native.into_widget(move obj: gobject.Owned<Native>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Native.as_widget(obj: gobject.Owned<Native>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Native.with_widget<R: ?Discard>(obj: gobject.Owned<Native>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Native.with_widget<R: ?Discard>(obj: gobject.Owned<Native>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Root.into_native(move obj: gobject.Owned<Root>) -> gobject.Owned<Native> { gobject.upcast(move obj) }
 pub fn Root.as_native(obj: gobject.Owned<Root>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Root.with_native<R: ?Discard>(obj: gobject.Owned<Root>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Root.with_native<R: ?Discard>(obj: gobject.Owned<Root>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }
 pub fn Root.into_widget(move obj: gobject.Owned<Root>) -> gobject.Owned<Widget> { gobject.upcast(move obj) }
 pub fn Root.as_widget(obj: gobject.Owned<Root>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Root.with_widget<R: ?Discard>(obj: gobject.Owned<Root>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Root.with_widget<R: ?Discard>(obj: gobject.Owned<Root>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }

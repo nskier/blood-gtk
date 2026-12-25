@@ -14,18 +14,18 @@ priv fn must_widget(key: str) -> TestWidget needs { TestControl } fails { std.No
 // ============================================================================
 
 @derive(Copy, Eq, Show)
-enum CounterMsg {
+pub enum CounterMsg {
     Inc
     Dec
     Reset
 }
 
 @derive(Copy)
-struct CounterState {
-    count: i64 = 0i64
+pub struct CounterState {
+    pub count: i64 = 0i64
 }
 
-fn draw_counter(s: CounterState, mut v: View<CounterMsg>) {
+pub fn draw_counter(s: CounterState, mut v: View<CounterMsg>) {
     v.toolbar_view("win_root", "Counter", "Blood + Libadwaita") { mut v =>
         v.header_button_end("reset_hdr", "view-refresh-symbolic", "Reset counter", .Reset)
         v.clamp("clamp", 480i32) { mut v =>
@@ -49,7 +49,7 @@ fn draw_counter(s: CounterState, mut v: View<CounterMsg>) {
     }
 }
 
-fn on_counter(mut s: CounterState, move msg: CounterMsg, mut cmds: Cmds<CounterMsg>) {
+pub fn on_counter(mut s: CounterState, move msg: CounterMsg, mut cmds: Cmds<CounterMsg>) {
     match msg {
         .Inc => s.count += 1i64
         .Dec => s.count -= 1i64
@@ -126,13 +126,13 @@ test "counter_app_end_to_end_and_zero_leaks" {
 // ============================================================================
 
 @derive(Copy, Eq)
-enum GridMsg { Noop }
+pub enum GridMsg { Noop }
 
-struct GridState {
-    items: Vec<str>
+pub struct GridState {
+    pub items: Vec<str>
 }
 
-fn draw_30_labels(s: GridState, mut v: View<GridMsg>) {
+pub fn draw_30_labels(s: GridState, mut v: View<GridMsg>) {
     v.vbox("grid_root", 4i32) { mut v =>
         let i: u64 = 0u64
         while i < s.items.len() {
@@ -181,22 +181,22 @@ test "minimal_prop_diff_30_labels" {
 // ============================================================================
 
 @derive(Copy, Eq, Show)
-enum MemoMsg {
+pub enum MemoMsg {
     PingFromMemo
     BumpMemo
     ToggleFromMemo { on: bool }
 }
 
-struct MemoState {
-    header_tick: u64 = 0u64
-    memo_rev: u64 = 1u64
-    memo_label: str = "v1"
-    pings: u64 = 0u64
-    flag: bool = false
-    body_calls: std.sync.Atomic<u64>
+pub struct MemoState {
+    pub header_tick: u64 = 0u64
+    pub memo_rev: u64 = 1u64
+    pub memo_label: str = "v1"
+    pub pings: u64 = 0u64
+    pub flag: bool = false
+    pub body_calls: std.sync.Atomic<u64>
 }
 
-fn draw_memo(s: MemoState, mut v: View<MemoMsg>) {
+pub fn draw_memo(s: MemoState, mut v: View<MemoMsg>) {
     v.vbox("memo_root", 8i32) { mut v =>
         v.label("hdr", "Tick ${s.header_tick}")
         v.memo("heavy_section", s.memo_rev) { mut v =>
@@ -208,7 +208,7 @@ fn draw_memo(s: MemoState, mut v: View<MemoMsg>) {
     }
 }
 
-fn on_memo(mut s: MemoState, move msg: MemoMsg, mut _cmds: Cmds<MemoMsg>) {
+pub fn on_memo(mut s: MemoState, move msg: MemoMsg, mut _cmds: Cmds<MemoMsg>) {
     match msg {
         .PingFromMemo => s.pings += 1u64
         .BumpMemo => {
@@ -274,7 +274,7 @@ test "memo_skips_closure_and_preserves_handlers" {
 // ============================================================================
 
 @derive(Eq, Show)
-enum RichMsg {
+pub enum RichMsg {
     ToggleDark { on: bool }
     SetHostname { text: str }
     SetQuery { text: str }
@@ -292,30 +292,30 @@ enum RichMsg {
     QuitNow
 }
 
-struct RichState {
-    dark: bool = false
-    hostname: str = "fedora"
-    query: str = ""
-    volume: f64 = 50.0
-    nav_idx: i32 = 0i32
-    last_row: u32 = 999u32
-    banner_shown: bool = true
-    vlist_rev: u64 = 1u64
-    vlist_data: str = "01\tAlpha\tFirst\n02\tBeta\tSecond"
-    confirmed_count: u64 = 0u64
-    timer_count: u64 = 0u64
-    chained_count: u64 = 0u64
-    action_clicks: u64 = 0u64
+pub struct RichState {
+    pub dark: bool = false
+    pub hostname: str = "fedora"
+    pub query: str = ""
+    pub volume: f64 = 50.0
+    pub nav_idx: i32 = 0i32
+    pub last_row: u32 = 999u32
+    pub banner_shown: bool = true
+    pub vlist_rev: u64 = 1u64
+    pub vlist_data: str = "01\tAlpha\tFirst\n02\tBeta\tSecond"
+    pub confirmed_count: u64 = 0u64
+    pub timer_count: u64 = 0u64
+    pub chained_count: u64 = 0u64
+    pub action_clicks: u64 = 0u64
 }
 
-fn on_dark_toggle(b: bool) -> RichMsg { .ToggleDark { on: b } }
-fn on_hostname_change(s: str) -> RichMsg { .SetHostname { text: s.clone() } }
-fn on_query_change(s: str) -> RichMsg { .SetQuery { text: s.clone() } }
-fn on_vol_change(val: f64) -> RichMsg { .SetVolume { val } }
-fn on_nav_select(idx: i32) -> RichMsg { .SelectNav { idx } }
-fn on_vlist_row(row: u32) -> RichMsg { .ActivateRow { row } }
+pub fn on_dark_toggle(b: bool) -> RichMsg { .ToggleDark { on: b } }
+pub fn on_hostname_change(s: str) -> RichMsg { .SetHostname { text: s.clone() } }
+pub fn on_query_change(s: str) -> RichMsg { .SetQuery { text: s.clone() } }
+pub fn on_vol_change(val: f64) -> RichMsg { .SetVolume { val } }
+pub fn on_nav_select(idx: i32) -> RichMsg { .SelectNav { idx } }
+pub fn on_vlist_row(row: u32) -> RichMsg { .ActivateRow { row } }
 
-fn draw_rich(s: RichState, mut v: View<RichMsg>) {
+pub fn draw_rich(s: RichState, mut v: View<RichMsg>) {
     v.split_view("split", "Navigation", "Workspace", 600i32) { mut v =>
         v.sidebar { mut v =>
             v.listbox("nav_list", .Single, s.nav_idx, on_nav_select) { mut v =>
@@ -362,7 +362,7 @@ fn draw_rich(s: RichState, mut v: View<RichMsg>) {
     }
 }
 
-fn on_rich(mut s: RichState, move msg: RichMsg, mut cmds: Cmds<RichMsg>) {
+pub fn on_rich(mut s: RichState, move msg: RichMsg, mut cmds: Cmds<RichMsg>) {
     match msg {
         .ToggleDark { on } => {
             s.dark = on
@@ -507,15 +507,15 @@ test "rich_widgets_vlist_alerts_timers_and_breakpoints" {
 // ============================================================================
 
 @derive(Copy, Eq)
-enum DynMsg { Click }
+pub enum DynMsg { Click }
 
-struct DynState {
-    order: Vec<str>
-    as_button: bool = false
-    show_second_group: bool = true
+pub struct DynState {
+    pub order: Vec<str>
+    pub as_button: bool = false
+    pub show_second_group: bool = true
 }
 
-fn draw_dyn(s: DynState, mut v: View<DynMsg>) {
+pub fn draw_dyn(s: DynState, mut v: View<DynMsg>) {
     v.vbox("dyn_root", 8i32) { mut v =>
         v.hbox("items", 4i32) { mut v =>
             for k in s.order {
@@ -540,7 +540,7 @@ fn draw_dyn(s: DynState, mut v: View<DynMsg>) {
     }
 }
 
-fn on_dyn(mut _s: DynState, move _msg: DynMsg, mut _cmds: Cmds<DynMsg>) {}
+pub fn on_dyn(mut _s: DynState, move _msg: DynMsg, mut _cmds: Cmds<DynMsg>) {}
 
 test "structural_reorder_kind_swap_and_screenshot_run" {
     provide { TestBackend } {
@@ -592,14 +592,14 @@ test "structural_reorder_kind_swap_and_screenshot_run" {
 // ============================================================================
 
 @derive(Copy, Eq)
-enum PerfMsg { Tick }
+pub enum PerfMsg { Tick }
 
-struct PerfState {
-    rev: u64 = 1u64
-    active_text: str = "Frame 0"
+pub struct PerfState {
+    pub rev: u64 = 1u64
+    pub active_text: str = "Frame 0"
 }
 
-fn draw_perf(s: PerfState, mut v: View<PerfMsg>) {
+pub fn draw_perf(s: PerfState, mut v: View<PerfMsg>) {
     v.vbox("perf_root", 4i32) { mut v =>
         v.label("live_lbl", s.active_text)
         v.memo("static_30", s.rev) { mut v =>
@@ -668,7 +668,7 @@ test "warm_reconcile_zero_alloc_memo_and_fast_single_prop_diff" {
 // ============================================================================
 
 @derive(Eq, Show)
-enum FileMsg {
+pub enum FileMsg {
     AskOpen
     AskSave
     AskFolder
@@ -677,15 +677,15 @@ enum FileMsg {
     FolderPicked { path: Option<str> }
 }
 
-struct FileState {
-    opened_path: str = ""
-    saved_path: str = ""
-    folder_path: str = ""
-    cancelled: u64 = 0u64
-    memo_rev: u64 = 1u64
+pub struct FileState {
+    pub opened_path: str = ""
+    pub saved_path: str = ""
+    pub folder_path: str = ""
+    pub cancelled: u64 = 0u64
+    pub memo_rev: u64 = 1u64
 }
 
-fn draw_file_app(s: FileState, mut v: View<FileMsg>) {
+pub fn draw_file_app(s: FileState, mut v: View<FileMsg>) {
     v.on_file("open_doc", { opt => .Opened { path: opt.clone() } })
     v.on_file("save_doc", { opt => .Saved { path: opt.clone() } })
     v.vbox("file_root", 8i32) { mut v =>
@@ -699,7 +699,7 @@ fn draw_file_app(s: FileState, mut v: View<FileMsg>) {
     }
 }
 
-fn on_file_app(mut s: FileState, move msg: FileMsg, mut cmds: Cmds<FileMsg>) {
+pub fn on_file_app(mut s: FileState, move msg: FileMsg, mut cmds: Cmds<FileMsg>) {
     match msg {
         .AskOpen => cmds.open_file("open_doc", "Open Document")
         .AskSave => cmds.save_file("save_doc", "Save Document", "notes.md")
@@ -784,21 +784,21 @@ test "async_file_dialogs_open_save_folder_chosen_and_cancelled" {
 // ============================================================================
 
 @derive(Eq, Show)
-enum MenuMsg {
+pub enum MenuMsg {
     MenuAct { name: str }
     FocusSearch
     ToggleDark
 }
 
-struct MenuState {
-    last_menu: str = ""
-    search_hits: u64 = 0u64
-    dark: bool = false
-    alt_menu: bool = false
-    enable_search_shortcut: bool = true
+pub struct MenuState {
+    pub last_menu: str = ""
+    pub search_hits: u64 = 0u64
+    pub dark: bool = false
+    pub alt_menu: bool = false
+    pub enable_search_shortcut: bool = true
 }
 
-fn draw_menu_app(s: MenuState, mut v: View<MenuMsg>) {
+pub fn draw_menu_app(s: MenuState, mut v: View<MenuMsg>) {
     if s.enable_search_shortcut {
         v.shortcut("find", "<Control>f", .FocusSearch)
     }
@@ -826,7 +826,7 @@ fn draw_menu_app(s: MenuState, mut v: View<MenuMsg>) {
     }
 }
 
-fn on_menu_app(mut s: MenuState, move msg: MenuMsg, mut _cmds: Cmds<MenuMsg>) {
+pub fn on_menu_app(mut s: MenuState, move msg: MenuMsg, mut _cmds: Cmds<MenuMsg>) {
     match msg {
         .MenuAct { name } => s.last_menu = name.clone()
         .FocusSearch => s.search_hits += 1u64
@@ -891,19 +891,19 @@ test "menu_button_and_global_shortcuts" {
 // ============================================================================
 
 @derive(Copy, Eq, Show)
-enum WakeMsg {
+pub enum WakeMsg {
     ZeroTag { val: i64 }
     Progress { pct: i64 }
 }
 
 @derive(Copy)
-struct WakeState {
-    zero_val: i64 = 0i64
-    progress: i64 = 0i64
-    memo_rev: u64 = 1u64
+pub struct WakeState {
+    pub zero_val: i64 = 0i64
+    pub progress: i64 = 0i64
+    pub memo_rev: u64 = 1u64
 }
 
-fn draw_wake_app(s: WakeState, mut v: View<WakeMsg>) {
+pub fn draw_wake_app(s: WakeState, mut v: View<WakeMsg>) {
     v.on_wake(0u32, { p => .ZeroTag { val: p } })
     v.vbox("wake_root", 8i32) { mut v =>
         v.label("wake_lbl", "${s.zero_val}:${s.progress}")
@@ -914,7 +914,7 @@ fn draw_wake_app(s: WakeState, mut v: View<WakeMsg>) {
     }
 }
 
-fn on_wake_app(mut s: WakeState, move msg: WakeMsg, mut _cmds: Cmds<WakeMsg>) {
+pub fn on_wake_app(mut s: WakeState, move msg: WakeMsg, mut _cmds: Cmds<WakeMsg>) {
     match msg {
         .ZeroTag { val } => s.zero_val = val
         .Progress { pct } => {
@@ -947,7 +947,7 @@ test "background_wake_bridge_routes_tags_including_zero_and_memo" {
 // ============================================================================
 
 @derive(Eq, Show)
-enum V2Msg {
+pub enum V2Msg {
     ComboPicked { pos: u32 }
     SpinChanged { val: f64 }
     ExpanderToggled { open: bool }
@@ -957,21 +957,21 @@ enum V2Msg {
     TabChanged { name: str }
 }
 
-struct V2State {
-    combo_items: str = "System\nLight\nDark"
-    combo_sel: u32 = 1u32
-    spin_val: f64 = 16.0
-    expanded: bool = false
-    show_extra_nested: bool = true
-    nested_clicks: u64 = 0u64
-    sheet_open: bool = false
-    sheet_clicks: u64 = 0u64
-    active_tab: str = "overview"
-    with_switcher: bool = true
-    show_logs_tab: bool = true
+pub struct V2State {
+    pub combo_items: str = "System\nLight\nDark"
+    pub combo_sel: u32 = 1u32
+    pub spin_val: f64 = 16.0
+    pub expanded: bool = false
+    pub show_extra_nested: bool = true
+    pub nested_clicks: u64 = 0u64
+    pub sheet_open: bool = false
+    pub sheet_clicks: u64 = 0u64
+    pub active_tab: str = "overview"
+    pub with_switcher: bool = true
+    pub show_logs_tab: bool = true
 }
 
-fn draw_v2_widgets(s: V2State, mut v: View<V2Msg>) {
+pub fn draw_v2_widgets(s: V2State, mut v: View<V2Msg>) {
     v.bottom_sheet("main_sheet", s.sheet_open, { b => .SheetToggled { open: b } }) { mut v =>
         v.content { mut v =>
             v.view_stack("main_tabs", s.active_tab, s.with_switcher, { name => .TabChanged { name: name.clone() } }) { mut v =>
@@ -1014,7 +1014,7 @@ fn draw_v2_widgets(s: V2State, mut v: View<V2Msg>) {
     }
 }
 
-fn on_v2_widgets(mut s: V2State, move msg: V2Msg, mut _cmds: Cmds<V2Msg>) {
+pub fn on_v2_widgets(mut s: V2State, move msg: V2Msg, mut _cmds: Cmds<V2Msg>) {
     match msg {
         .ComboPicked { pos } => s.combo_sel = pos
         .SpinChanged { val } => s.spin_val = val
@@ -1134,25 +1134,25 @@ test "v2_widgets_combo_spin_expander_bottom_sheet_and_view_stack" {
 // ============================================================================
 
 @derive(Eq, Show)
-enum VListMemMsg {
+pub enum VListMemMsg {
     UploadSlot { rows: str }
     Activated { pos: u32 }
 }
 
-struct VListMemState {
-    prop_rows: str = ""
-    prop_rev: u64 = 1u64
-    activated_pos: u32 = 999u32
+pub struct VListMemState {
+    pub prop_rows: str = ""
+    pub prop_rev: u64 = 1u64
+    pub activated_pos: u32 = 999u32
 }
 
-fn draw_vlist_mem(s: VListMemState, mut v: View<VListMemMsg>) {
+pub fn draw_vlist_mem(s: VListMemState, mut v: View<VListMemMsg>) {
     v.vbox("vl_root", 0i32) { mut v =>
         v.vlist("vl_prop", s.prop_rows, s.prop_rev, { pos => .Activated { pos } })
         v.vlist_slot("vl_slot", { pos => .Activated { pos } })
     }
 }
 
-fn on_vlist_mem(mut s: VListMemState, move msg: VListMemMsg, mut cmds: Cmds<VListMemMsg>) {
+pub fn on_vlist_mem(mut s: VListMemState, move msg: VListMemMsg, mut cmds: Cmds<VListMemMsg>) {
     match move msg {
         .UploadSlot { rows } => cmds.set_vlist_rows("vl_slot", move rows)
         .Activated { pos } => s.activated_pos = pos
@@ -1205,20 +1205,20 @@ test "vlist_zero_text_pool_bloat_and_slot_cmd" {
 // ============================================================================
 
 @derive(Copy, Eq, Show)
-enum AnimMsg {
+pub enum AnimMsg {
     SetTarget { val: f64 }
     FrameTick { frame_us: i64 }
 }
 
 @derive(Copy)
-struct AnimState {
-    spring: gtk.SpringState = gtk.SpringState.rest(0.0)
-    last_us: i64 = 0i64
-    canvas_rev: u64 = 1u64
-    ticks_seen: u64 = 0u64
+pub struct AnimState {
+    pub spring: gtk.SpringState = gtk.SpringState.rest(0.0)
+    pub last_us: i64 = 0i64
+    pub canvas_rev: u64 = 1u64
+    pub ticks_seen: u64 = 0u64
 }
 
-fn draw_anim(s: AnimState, mut v: View<AnimMsg>) {
+pub fn draw_anim(s: AnimState, mut v: View<AnimMsg>) {
     v.on_tick(s.spring.is_moving(), { us => .FrameTick { frame_us: us } })
     let cd = gtk.CanvasDraw.new(8u64)
     cd.fill_bg(gtk.Rgba.rgb_u8(24u8, 24u8, 28u8))
@@ -1230,7 +1230,7 @@ fn draw_anim(s: AnimState, mut v: View<AnimMsg>) {
     }
 }
 
-fn on_anim(mut s: AnimState, move msg: AnimMsg, mut _cmds: Cmds<AnimMsg>) {
+pub fn on_anim(mut s: AnimState, move msg: AnimMsg, mut _cmds: Cmds<AnimMsg>) {
     match msg {
         .SetTarget { val } => {
             s.spring.retarget(val)

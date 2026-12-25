@@ -8,23 +8,21 @@ on:
 jobs:
   check-test-lint:
     name: Blood Check, Test, Lint & GIR Determinism
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:42
     steps:
+      - name: Install system toolchain, GTK4, Libadwaita, and GIR metadata
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            git clang lld curl tar gzip diffutils grep \
+            gtk4-devel libadwaita-devel
+
       - uses: actions/checkout@v4
 
-      - name: Install system GTK4 + Libadwaita runtime libs and GIR files
+      - name: Install Blood 0.0.23 toolchain
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang \
-            libgtk-4-1 libgtk-4-dev \
-            libadwaita-1-0 libadwaita-1-dev \
-            gir1.2-gtk-4.0 gir1.2-adw-1 \
-            libglib2.0-dev
-
-      - name: Install Blood 0.0.22 toolchain
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/dev/tools/install/install.sh | sh -s -- --version 0.0.22
+          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh | sh -s -- --version 0.0.23
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
 
       - name: Verify zero std.Unsafe in Blood packages
@@ -45,11 +43,9 @@ jobs:
           mkdir -p target
           blood build counter.main --release -o target/counter
           blood build showcase.main --release -o target/showcase
-          if [ -d examples/plain-gtk ]; then
-            blood build plain_gtk.main --release -o target/plain-gtk
-            ldd target/plain-gtk | grep -q libgtk-4
-            ! ldd target/plain-gtk | grep -q libadwaita
-          fi
+          blood build plain_gtk.main --release -o target/plain-gtk
+          ldd target/plain-gtk | grep -q libgtk-4
+          ! ldd target/plain-gtk | grep -q libadwaita
 
       - name: Verify blood_gir determinism
         run: |

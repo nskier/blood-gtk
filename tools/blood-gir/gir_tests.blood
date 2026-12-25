@@ -10,14 +10,14 @@ test "xml scanner tokenizes start, empty, end tags, comments, PIs, CDATA, and qu
     let sc = XmlScanner.new(data)
 
     let e1 = sc.next(data)
-    assert e1 is .Start { .. }
+    assert e1 is .Start
     if e1 is .Start { name, attrs } {
         assert span_eq(data, name, "repository")
         assert find_attr_str(data, attrs, "version") == "1.2"
     }
 
     let e2 = sc.next(data)
-    assert e2 is .Start { .. }
+    assert e2 is .Start
     if e2 is .Start { name, attrs } {
         assert span_eq(data, name, "namespace")
         assert find_attr_str(data, attrs, "name") == "Gtk"
@@ -28,7 +28,7 @@ test "xml scanner tokenizes start, empty, end tags, comments, PIs, CDATA, and qu
     }
 
     let e3 = sc.next(data)
-    assert e3 is .Empty { .. }
+    assert e3 is .Empty
     if e3 is .Empty { name, attrs } {
         assert span_eq(data, name, "member")
         assert find_attr_str(data, attrs, "name") == "left"
@@ -36,13 +36,13 @@ test "xml scanner tokenizes start, empty, end tags, comments, PIs, CDATA, and qu
     }
 
     let e4 = sc.next(data)
-    assert e4 is .End { .. }
+    assert e4 is .End
     if e4 is .End { name } {
         assert span_eq(data, name, "namespace")
     }
 
     let e5 = sc.next(data)
-    assert e5 is .End { .. }
+    assert e5 is .End
     if e5 is .End { name } {
         assert span_eq(data, name, "repository")
     }
@@ -55,7 +55,7 @@ test "xml scanner handles > inside quoted attributes and numeric entities" {
     let data = std.bytes.of_str(sample)
     let sc = XmlScanner.new(data)
     let ev = sc.next(data)
-    assert ev is .Empty { .. }
+    assert ev is .Empty
     if ev is .Empty { name, attrs } {
         assert span_eq(data, name, "tag")
         assert find_attr_str(data, attrs, "expr") == "x > 1"
@@ -228,9 +228,9 @@ test "record codegen emits repr(C) primitive structs and skips non-primitive rec
     assert g1.stats.records_emitted == 2u64
     assert g1.stats.record_fields == 6u64
     assert g1.content.contains("@repr(C) @derive(Copy, Eq, Show)\npub struct Border {")
-    assert g1.content.contains("    left: i16 = 0i16")
+    assert g1.content.contains("    pub left: i16 = 0i16")
     assert g1.content.contains("pub struct Requisition {")
-    assert g1.content.contains("    width: i32 = 0i32")
+    assert g1.content.contains("    pub width: i32 = 0i32")
     assert !g1.content.contains("Opaqueish")
     assert !g1.content.contains("std.Unsafe")
 }
@@ -304,16 +304,16 @@ test "signals and properties codegen emits SIGNAL_*, PROP_*, and 0-arg void conn
     assert !g1.content.contains("std.Unsafe")
 }
 
-// Compile-time smoke check mirroring the exact Blood 0.0.22 patterns emitted by codegen.blood.
-@derive(Copy, Eq) struct MockWidget {}
-@derive(Copy, Eq) struct MockButton {}
+// Compile-time smoke check mirroring the exact Blood 0.0.23 patterns emitted by codegen.blood.
+@derive(Copy, Eq) pub struct MockWidget {}
+@derive(Copy, Eq) pub struct MockButton {}
 
-@derive(Copy, Eq) struct MockHandle {
-    raw: u64
+@derive(Copy, Eq) pub struct MockHandle {
+    pub raw: u64
 }
 
-linear struct MockOwned<T> {
-    raw: u64
+pub linear struct MockOwned<T> {
+    pub raw: u64
 }
 
 priv fn mock_drop<T>(move o: MockOwned<T>) {
@@ -328,7 +328,7 @@ priv fn mock_as_handle<T>(obj: MockOwned<T>) -> MockHandle {
 @inline
 priv fn MockButton.with_widget<R: ?Discard>(
     obj: MockOwned<MockButton>,
-    f: |MockHandle| -> R from { f },
+    f: MockHandle -> R from { f },
 ) -> R {
     f(mock_as_handle<MockButton>(obj))
 }

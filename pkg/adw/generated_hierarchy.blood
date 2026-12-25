@@ -69,4 +69,4 @@ namespace adw
 
 pub fn Swipeable.into_widget(move obj: gobject.Owned<Swipeable>) -> gobject.Owned<gtk.Widget> { gobject.upcast(move obj) }
 pub fn Swipeable.as_widget(obj: gobject.Owned<Swipeable>) -> gobject.Handle { gobject.as_handle(obj) }
-@inline pub fn Swipeable.with_widget<R: ?Discard>(obj: gobject.Owned<Swipeable>, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }
+@inline pub fn Swipeable.with_widget<R: ?Discard>(obj: gobject.Owned<Swipeable>, f: gobject.Handle -> R from { f }) -> R { f(gobject.as_handle(obj)) }

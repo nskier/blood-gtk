@@ -4,25 +4,25 @@
 /// and GtkBuilder / compiled Blueprint `.ui` templates (`blood_gir ui`).
 namespace blood_gir
 
-struct CliConfig {
-    gtk_gir: str = "/usr/share/gir-1.0/Gtk-4.0.gir"
-    adw_gir: str = "/usr/share/gir-1.0/Adw-1.gir"
-    allowlist: str = "tools/blood-gir/allowlist.txt"
-    out_dir: str = "tools/blood-gir/out"
-    single_file: bool = false
-    show_help: bool = false
+pub struct CliConfig {
+    pub gtk_gir: str = "/usr/share/gir-1.0/Gtk-4.0.gir"
+    pub adw_gir: str = "/usr/share/gir-1.0/Adw-1.gir"
+    pub allowlist: str = "tools/blood-gir/allowlist.txt"
+    pub out_dir: str = "tools/blood-gir/out"
+    pub single_file: bool = false
+    pub show_help: bool = false
 }
 
-struct UiCliConfig {
-    in_path: str = ""
-    out_path: str = ""
-    target_ns: str = ""
-    struct_name: str = ""
-    show_help: bool = false
+pub struct UiCliConfig {
+    pub in_path: str = ""
+    pub out_path: str = ""
+    pub target_ns: str = ""
+    pub struct_name: str = ""
+    pub show_help: bool = false
 }
 
 @derive(Eq, Show)
-enum CliError {
+pub enum CliError {
     BadArgs { detail: str }
 }
 

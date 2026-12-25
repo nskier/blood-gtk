@@ -6,8 +6,8 @@ namespace blood_gir
 /// Half-open byte range `[start, end)` into an XML `[u8]` buffer.
 @derive(Copy, Eq, Hash, Show)
 pub struct Span {
-    start: u64
-    end: u64
+    pub start: u64
+    pub end: u64
 }
 
 pub fn Span.empty() -> Span {
@@ -25,8 +25,8 @@ pub fn Span.is_empty(s: Span) -> bool {
 /// Parsed XML attribute referencing byte ranges inside the source `[u8]` buffer.
 @derive(Copy, Eq, Show)
 pub struct XmlAttr {
-    name: Span
-    value: Span
+    pub name: Span
+    pub value: Span
 }
 
 /// Streaming XML token event emitted by `XmlScanner.next`.
@@ -41,8 +41,8 @@ pub enum XmlEvent {
 /// Byte-offset streaming XML scanner over a borrowed `[u8]` buffer.
 @derive(Copy, Eq, Show)
 pub struct XmlScanner {
-    pos: u64
-    len: u64
+    pub pos: u64
+    pub len: u64
 }
 
 pub fn XmlScanner.new(data: [u8]) -> XmlScanner {

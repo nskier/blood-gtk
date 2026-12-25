@@ -23,46 +23,46 @@ pub const FLAG_INLINE_TEXT: u32 = 512u32
 /// Positional memo-order entry cached across frames for zero-Map `View.memo` hits.
 @derive(Copy, Eq)
 pub struct MemoOrderEntry {
-    kh: u64 = 0u64
-    rev: u64 = 0u64
+    pub kh: u64 = 0u64
+    pub rev: u64 = 0u64
 }
 
 /// Byte span into `Decl.text_pool` (zero heap allocations on warm frames).
 @derive(Copy, Eq, Show)
 pub struct StrSpan {
-    off: u32 = 0u32
-    len: u32 = 0u32
+    pub off: u32 = 0u32
+    pub len: u32 = 0u32
 }
 
 /// Intrusive linked-list entry for CSS classes attached to a declared node.
 @derive(Copy, Eq, Show)
 pub struct CssLink {
-    span: StrSpan
-    next: u32 = NO_NODE
+    pub span: StrSpan
+    pub next: u32 = NO_NODE
 }
 
 /// Zero-allocation span entry for `MenuItem` inside `Decl.menu_items`.
 @derive(Copy, Eq, Show)
 pub struct MenuItemSpan {
-    label: StrSpan
-    action: StrSpan
-    accel: StrSpan
+    pub label: StrSpan
+    pub action: StrSpan
+    pub accel: StrSpan
 }
 
 /// Widget margins packed into a single Copy struct.
 @derive(Copy, Eq, Show)
 pub struct Margins {
-    top: i32 = 0i32
-    bottom: i32 = 0i32
-    start: i32 = 0i32
-    end: i32 = 0i32
+    pub top: i32 = 0i32
+    pub bottom: i32 = 0i32
+    pub start: i32 = 0i32
+    pub end: i32 = 0i32
 }
 
 /// Explicit widget size request (`-1` means natural size).
 @derive(Copy, Eq, Show)
 pub struct SizeReq {
-    w: i32 = -1i32
-    h: i32 = -1i32
+    pub w: i32 = -1i32
+    pub h: i32 = -1i32
 }
 
 @inline(never)
@@ -242,37 +242,37 @@ pub fn unpack_sel_mode(packed: u32) -> gtk.SelectionMode {
 /// Hot compact per-node declaration record (64 bytes = 1 L1 cache line, single Vec push per widget!).
 @derive(Copy, Eq)
 pub struct DeclNode {
-    kind: NodeKind = .Label
-    child_slot: ChildSlot = .Main
-    flags: u32 = FLAG_DEFAULT
-    parent: u32 = NO_NODE
-    first_child: u32 = NO_NODE
-    next_sibling: u32 = NO_NODE
-    int1: i32 = 0i32
-    key_hash: u64 = 0u64
-    key_span: StrSpan = StrSpan {}
-    str1: StrSpan = StrSpan {}
-    rev: u64 = 0u64
-    xalign: f32 = -1.0f32
-    extra_idx: u32 = NO_NODE
+    pub kind: NodeKind = .Label
+    pub child_slot: ChildSlot = .Main
+    pub flags: u32 = FLAG_DEFAULT
+    pub parent: u32 = NO_NODE
+    pub first_child: u32 = NO_NODE
+    pub next_sibling: u32 = NO_NODE
+    pub int1: i32 = 0i32
+    pub key_hash: u64 = 0u64
+    pub key_span: StrSpan = StrSpan {}
+    pub str1: StrSpan = StrSpan {}
+    pub rev: u64 = 0u64
+    pub xalign: f32 = -1.0f32
+    pub extra_idx: u32 = NO_NODE
 }
 
 /// Cold per-node extension record (borrowed by reference; allocated lazily ONLY for widgets with extra props).
 @derive(Eq)
 pub struct DeclExtra {
-    str2: StrSpan = StrSpan {}
-    str3: StrSpan = StrSpan {}
-    tooltip_span: StrSpan = StrSpan {}
-    layout_packed: u32 = 0u32
-    node_slot: u32 = 0u32
-    f64_1: f64 = 0.0
-    f64_2: f64 = 0.0
-    f64_3: f64 = 0.0
-    f64_4: f64 = 0.0
-    margins: Margins = Margins {}
-    size_req: SizeReq = SizeReq {}
-    css_head: u32 = NO_NODE
-    css_tail: u32 = NO_NODE
+    pub str2: StrSpan = StrSpan {}
+    pub str3: StrSpan = StrSpan {}
+    pub tooltip_span: StrSpan = StrSpan {}
+    pub layout_packed: u32 = 0u32
+    pub node_slot: u32 = 0u32
+    pub f64_1: f64 = 0.0
+    pub f64_2: f64 = 0.0
+    pub f64_3: f64 = 0.0
+    pub f64_4: f64 = 0.0
+    pub margins: Margins = Margins {}
+    pub size_req: SizeReq = SizeReq {}
+    pub css_head: u32 = NO_NODE
+    pub css_tail: u32 = NO_NODE
 }
 
 /// Lazily allocated cold declaration storage (extras, CSS, menus, VList, Canvas, inline event probes).
@@ -296,29 +296,29 @@ priv struct DeclCold<Msg: Discard> {
 /// Flat declaration buffer reused across frames to avoid heap churn.
 /// Contains zero closures so `Decl<Msg>` and `View<Msg>` are 100% `std.Storable`.
 pub struct Decl<Msg: Discard> {
-    text_pool: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4096u64)
-    nodes: Vec<DeclNode> = []
+    pub text_pool: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4096u64)
+    pub nodes: Vec<DeclNode> = []
 
     // Retained slot -> click Msg table (shares Vec<u64> & Map<u64, u64> monomorphizations)
-    key_to_slot: Map<u64, u64> = Map.new<u64, u64>()
-    slot_msgs: Vec<Option<Msg>> = []
-    slot_free: Vec<u64> = []
+    pub key_to_slot: Map<u64, u64> = Map.new<u64, u64>()
+    pub slot_msgs: Vec<Option<Msg>> = []
+    pub slot_free: Vec<u64> = []
 
     // Maintained in-place by Reconciler so `View.memo` can check hits with zero Map lookups & zero clones.
-    memo_prev: Map<u64, u64> = Map.new<u64, u64>()
-    memo_order: Vec<MemoOrderEntry> = []
-    memo_cursor: u64 = 0u64
-    memo_skipped: u64 = 0u64
+    pub memo_prev: Map<u64, u64> = Map.new<u64, u64>()
+    pub memo_order: Vec<MemoOrderEntry> = []
+    pub memo_cursor: u64 = 0u64
+    pub memo_skipped: u64 = 0u64
 
     // Positional warm-key cache allowing steady-frame nodes to skip copying `key` into `text_pool`.
-    prev_warm_keys: Vec<u64> = []
+    pub prev_warm_keys: Vec<u64> = []
 
-    first_root: u32 = NO_NODE
-    memo_order_valid: bool = true
-    warm_keys_dirty: bool = false
-    wants_tick: bool = false
-    probing: bool = false
-    probe_done: bool = false
+    pub first_root: u32 = NO_NODE
+    pub memo_order_valid: bool = true
+    pub warm_keys_dirty: bool = false
+    pub wants_tick: bool = false
+    pub probing: bool = false
+    pub probe_done: bool = false
 
     // Cold storage (0 heap allocations on label/box/memo frames)
     priv cold: Vec<DeclCold<Msg>> = []
@@ -1096,7 +1096,7 @@ pub fn View.expander_row<Msg>(
     title: str,
     subtitle: str,
     expanded: bool,
-    on_toggle: (bool) -> Msg,
+    on_toggle: bool -> Msg,
     body: (mut View<Msg>) -> (),
 ) {
     if v.match_probe(key, gobject.EV_EXPANDED) {
@@ -1116,7 +1116,7 @@ pub fn View.bottom_sheet<Msg>(
     mut v: View<Msg>,
     key: str,
     open: bool,
-    on_toggle: (bool) -> Msg,
+    on_toggle: bool -> Msg,
     body: (mut View<Msg>) -> (),
 ) {
     if v.match_probe(key, gobject.EV_EXPANDED) {
@@ -1137,7 +1137,7 @@ pub fn View.view_stack<Msg: std.Storable>(
     key: str,
     visible: str,
     with_switcher: bool,
-    on_change: (str) -> Msg,
+    on_change: str -> Msg,
     body: (mut View<Msg>) -> (),
 ) {
     if v.match_probe(key, gobject.EV_VIEW_CHANGED) {
@@ -1177,7 +1177,7 @@ pub fn View.listbox<Msg>(
     key: str,
     mode: gtk.SelectionMode,
     selected_idx: i32,
-    on_select: (i32) -> Msg,
+    on_select: i32 -> Msg,
     body: (mut View<Msg>) -> (),
 ) {
     if v.match_probe(key, gobject.EV_SELECTED) {
@@ -1278,7 +1278,7 @@ pub fn View.memo<Msg>(mut v: View<Msg>, key: str, rev: u64, body: (mut View<Msg>
 pub fn View.on_file<Msg: std.Storable>(
     mut v: View<Msg>,
     tag: str,
-    on_chosen: (Option<str>) -> Msg,
+    on_chosen: Option<str> -> Msg,
 ) {
     if v.decl.probing
         && !v.decl.probe_done
@@ -1299,7 +1299,7 @@ pub fn View.on_file<Msg: std.Storable>(
 
 /// Declarative handler for cross-thread `adw.app.wake(tag, payload)` background wakeups.
 /// Zero stored closures; invoked inline when `EV_WAKE` arrives with matching `tag`.
-pub fn View.on_wake<Msg>(mut v: View<Msg>, tag: u32, on_wake: (i64) -> Msg) {
+pub fn View.on_wake<Msg>(mut v: View<Msg>, tag: u32, on_wake: i64 -> Msg) {
     if v.decl.probing
         && !v.decl.probe_done
         && !v.decl.cold.is_empty()
@@ -1313,7 +1313,7 @@ pub fn View.on_wake<Msg>(mut v: View<Msg>, tag: u32, on_wake: (i64) -> Msg) {
 
 /// Declarative `GdkFrameClock` animation tick hook synced to monitor vsync (60/120/144Hz).
 /// Automatically disarms the native GTK tick callback whenever `active == false` (0% idle CPU).
-pub fn View.on_tick<Msg>(mut v: View<Msg>, active: bool, on_tick: (i64) -> Msg) {
+pub fn View.on_tick<Msg>(mut v: View<Msg>, active: bool, on_tick: i64 -> Msg) {
     if v.decl.probing {
         if active
             && !v.decl.probe_done
@@ -1433,7 +1433,7 @@ pub fn View.menu_button<Msg: std.Storable>(
     icon: str,
     tooltip: str,
     items: [MenuItem],
-    on_action: (str) -> Msg,
+    on_action: str -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_MENU_ACTION) {
         let act = v.decl.cold[0u64].probe_text.clone()
@@ -1463,7 +1463,7 @@ pub fn View.menu_button<Msg: std.Storable>(
 }
 
 /// `GtkToggleButton` calling `on_toggle(active)` when toggled (plain `fn` or inline closure).
-pub fn View.toggle_button<Msg>(mut v: View<Msg>, key: str, label: str, active: bool, on_toggle: (bool) -> Msg) {
+pub fn View.toggle_button<Msg>(mut v: View<Msg>, key: str, label: str, active: bool, on_toggle: bool -> Msg) {
     if v.match_probe(key, gobject.EV_TOGGLED) {
         v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
         return
@@ -1475,7 +1475,7 @@ pub fn View.toggle_button<Msg>(mut v: View<Msg>, key: str, label: str, active: b
 }
 
 /// `GtkSwitch` calling `on_toggle(active)` when flipped (plain `fn` or inline closure).
-pub fn View.switch<Msg>(mut v: View<Msg>, key: str, active: bool, on_toggle: (bool) -> Msg) {
+pub fn View.switch<Msg>(mut v: View<Msg>, key: str, active: bool, on_toggle: bool -> Msg) {
     if v.match_probe(key, gobject.EV_TOGGLED) {
         v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
         return
@@ -1487,7 +1487,7 @@ pub fn View.switch<Msg>(mut v: View<Msg>, key: str, active: bool, on_toggle: (bo
 }
 
 /// `GtkCheckButton` calling `on_toggle(active)` when checked/unchecked (plain `fn` or inline closure).
-pub fn View.check_button<Msg>(mut v: View<Msg>, key: str, label: str, active: bool, on_toggle: (bool) -> Msg) {
+pub fn View.check_button<Msg>(mut v: View<Msg>, key: str, label: str, active: bool, on_toggle: bool -> Msg) {
     if v.match_probe(key, gobject.EV_TOGGLED) {
         v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
         return
@@ -1504,7 +1504,7 @@ pub fn View.entry<Msg: std.Storable>(
     key: str,
     placeholder: str,
     value: str,
-    on_change: (str) -> Msg,
+    on_change: str -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_TEXT_CHANGED) {
         let txt = v.decl.cold[0u64].probe_text.clone()
@@ -1524,7 +1524,7 @@ pub fn View.search_entry<Msg: std.Storable>(
     key: str,
     placeholder: str,
     value: str,
-    on_change: (str) -> Msg,
+    on_change: str -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_TEXT_CHANGED) {
         let txt = v.decl.cold[0u64].probe_text.clone()
@@ -1546,7 +1546,7 @@ pub fn View.scale<Msg>(
     max: f64,
     step: f64,
     value: f64,
-    on_change: (f64) -> Msg,
+    on_change: f64 -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_VALUE_CHANGED) {
         let val = std.f64.from_bits(v.decl.cold[0u64].probe_a.to_u64())
@@ -1606,7 +1606,7 @@ pub fn View.switch_row<Msg>(
     title: str,
     subtitle: str,
     active: bool,
-    on_toggle: (bool) -> Msg,
+    on_toggle: bool -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_TOGGLED) {
         v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
@@ -1624,7 +1624,7 @@ pub fn View.entry_row<Msg: std.Storable>(
     key: str,
     title: str,
     value: str,
-    on_change: (str) -> Msg,
+    on_change: str -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_TEXT_CHANGED) {
         let txt = v.decl.cold[0u64].probe_text.clone()
@@ -1646,7 +1646,7 @@ pub fn View.combo_row<Msg>(
     subtitle: str,
     items_nl: str,
     selected: u32,
-    on_select: (u32) -> Msg,
+    on_select: u32 -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_SELECTED) {
         v.decl.cold[0u64].probe_resolved = .Some(on_select(v.decl.cold[0u64].probe_a.to_u32()))
@@ -1669,7 +1669,7 @@ pub fn View.spin_row<Msg>(
     max_val: f64,
     step: f64,
     value: f64,
-    on_change: (f64) -> Msg,
+    on_change: f64 -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_VALUE_CHANGED) {
         let val = std.f64.from_bits(v.decl.cold[0u64].probe_a.to_u64())
@@ -1707,7 +1707,7 @@ pub fn View.vlist<Msg>(
     key: str,
     rows_tsv: str,
     rev: u64,
-    on_activate: (u32) -> Msg,
+    on_activate: u32 -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_ROW_ACTIVATED) {
         v.decl.cold[0u64].probe_resolved = .Some(on_activate(v.decl.cold[0u64].probe_a.to_u32()))
@@ -1738,7 +1738,7 @@ pub fn View.vlist<Msg>(
 pub fn View.vlist_slot<Msg>(
     mut v: View<Msg>,
     key: str,
-    on_activate: (u32) -> Msg,
+    on_activate: u32 -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_ROW_ACTIVATED) {
         v.decl.cold[0u64].probe_resolved = .Some(on_activate(v.decl.cold[0u64].probe_a.to_u32()))

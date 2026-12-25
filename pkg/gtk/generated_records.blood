@@ -5,22 +5,22 @@ namespace gtk
 /// `GtkBorder` plain C value struct (4 fields, from `Gtk-4.0.gir`).
 @repr(C) @derive(Copy, Eq, Show)
 pub struct Border {
-    left: i16 = 0i16
-    right: i16 = 0i16
-    top: i16 = 0i16
-    bottom: i16 = 0i16
+    pub left: i16 = 0i16
+    pub right: i16 = 0i16
+    pub top: i16 = 0i16
+    pub bottom: i16 = 0i16
 }
 
 /// `GtkPageRange` plain C value struct (2 fields, from `Gtk-4.0.gir`).
 @repr(C) @derive(Copy, Eq, Show)
 pub struct PageRange {
-    start: i32 = 0i32
-    end: i32 = 0i32
+    pub start: i32 = 0i32
+    pub end: i32 = 0i32
 }
 
 /// `GtkRequisition` plain C value struct (2 fields, from `Gtk-4.0.gir`).
 @repr(C) @derive(Copy, Eq, Show)
 pub struct Requisition {
-    width: i32 = 0i32
-    height: i32 = 0i32
+    pub width: i32 = 0i32
+    pub height: i32 = 0i32
 }

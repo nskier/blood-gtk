@@ -204,7 +204,7 @@ pub fn View.toggle_row<Msg: std.Storable>(
     title: str,
     subtitle: str,
     active: bool,
-    on_toggle: (bool) -> Msg,
+    on_toggle: bool -> Msg,
 ) {
     let k = v.next_tagged_key("sw")
     v.switch_row(k, title, subtitle, active, on_toggle)
@@ -215,7 +215,7 @@ pub fn View.text_row<Msg: std.Storable>(
     mut v: View<Msg>,
     title: str,
     text: str,
-    on_change: (str) -> Msg,
+    on_change: str -> Msg,
 ) {
     let k = v.next_tagged_key("en")
     v.entry_row(k, title, text, on_change)
