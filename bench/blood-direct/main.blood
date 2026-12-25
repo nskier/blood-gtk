@@ -829,15 +829,18 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
             return 0u8
         }
 
-        if mode == "rss-hold" {
-            let bw = create_bench_window(true)
+        if mode == "rss-hold" || mode == "rss-base" {
+            let is_hold = mode == "rss-hold"
+            let bw = create_bench_window(is_hold)
             let matched: u64 = 0u64
-            {
-                let buf = std.bytes.Bytes.with_capacity(13631488u64)
-                matched = filter_corpus(q_empty, mut buf)
-                gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
+            if is_hold {
+                {
+                    let buf = std.bytes.Bytes.with_capacity(13631488u64)
+                    matched = filter_corpus(q_empty, mut buf)
+                    gtk.GtkSys.vlist_set_rows(bw.vlist, buf.view_of())
+                }
+                let _ = std.mem.trim_heap()
             }
-            let _ = std.mem.trim_heap()
 
             let frames = wait_for_frames(bw.win, 5u64)
             let _ = std.mem.trim_heap()
@@ -871,7 +874,9 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 let _ = gobject.GObjectSys.source_remove(sid)
             }
             out.clear()
-            put_b(mut out, b"BENCH_JSON:{\"impl\":\"blood-direct\",\"mode\":\"rss-hold\",\"pid\":")
+            put_b(mut out, b"BENCH_JSON:{\"impl\":\"blood-direct\",\"mode\":\"")
+            put_b(mut out, mode)
+            put_b(mut out, b"\",\"pid\":")
             push_u64_cold(mut out, pid.to_u64())
             put_b(mut out, b",\"rows\":")
             push_u64_cold(mut out, matched)

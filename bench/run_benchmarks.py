@@ -420,7 +420,20 @@ def read_proc_mem(pid: int) -> dict[str, float]:
 
 
 
-def bench_rss(binary: Path, renderer: str) -> dict[str, Any]:
+def compute_rss_delta(full: dict[str, Any], base: dict[str, Any]) -> dict[str, float]:
+    delta: dict[str, float] = {}
+    for k in ("rss_mb", "pss_mb", "private_dirty_mb", "vmhwm_mb"):
+        if k in full and k in base:
+            delta[k] = round(full[k] - base[k], 2)
+    return delta
+
+
+def bench_rss(
+    binary: Path,
+    renderer: str,
+    mode: str = "rss-hold",
+    expected_rows: int = 100000,
+) -> dict[str, Any]:
     env = BASE_ENV.copy()
     if renderer == "cairo":
         env["GSK_RENDERER"] = "cairo"
@@ -428,7 +441,7 @@ def bench_rss(binary: Path, renderer: str) -> dict[str, Any]:
         env.pop("GSK_RENDERER", None)
 
     proc = subprocess.Popen(
-        [str(binary), "--mode", "rss-hold"],
+        [str(binary), "--mode", mode],
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -449,16 +462,16 @@ def bench_rss(binary: Path, renderer: str) -> dict[str, Any]:
             break
     if pid is None:
         _, err = proc.communicate(timeout=5)
-        raise RuntimeError(f"rss-hold ({renderer}) never printed READY for {binary}:\n{''.join(lines)}\n{err}")
+        raise RuntimeError(f"{mode} ({renderer}) never printed READY for {binary}:\n{''.join(lines)}\n{err}")
 
     time.sleep(0.5)
     mem = read_proc_mem(pid)
 
     rest_out, err = proc.communicate(timeout=15)
     if proc.returncode != 0:
-        raise RuntimeError(f"rss-hold ({renderer}) failed for {binary}:\n{err}")
+        raise RuntimeError(f"{mode} ({renderer}) failed for {binary}:\n{err}")
     data = parse_bench_json("".join(lines) + rest_out)
-    assert data["rows"] == 100000 and data["frames"] >= 5, f"Bad rss-hold: {data}"
+    assert data["mode"] == mode and data["rows"] == expected_rows and data["frames"] >= 5, f"Bad {mode}: {data}"
 
     mem["rows"] = data["rows"]
     return mem
@@ -663,14 +676,23 @@ def main() -> None:
             binary = binaries_by_key[key]
             entry = results["implementations"][key]
 
-            print("  -> rss-hold (cairo, 100K vlist + 50 labels)...", flush=True)
-            entry["rss_cairo"] = bench_rss(binary, "cairo")
-            print(f"     RSS={entry['rss_cairo'].get('rss_mb')} MB, PSS={entry['rss_cairo'].get('pss_mb')} MB", flush=True)
-
-            print("  -> rss-hold (vulkan, 100K vlist + 50 labels)...", flush=True)
-            entry["rss_vulkan"] = bench_rss(binary, "vulkan")
+            print("  -> rss-base / rss-hold (cairo & vulkan)...", flush=True)
+            entry["rss_base_cairo"] = bench_rss(binary, "cairo", "rss-base", 0)
+            entry["rss_base_vulkan"] = bench_rss(binary, "vulkan", "rss-base", 0)
+            entry["rss_cairo"] = bench_rss(binary, "cairo", "rss-hold", 100000)
+            entry["rss_vulkan"] = bench_rss(binary, "vulkan", "rss-hold", 100000)
+            entry["rss_delta_cairo"] = compute_rss_delta(entry["rss_cairo"], entry["rss_base_cairo"])
+            entry["rss_delta_vulkan"] = compute_rss_delta(entry["rss_vulkan"], entry["rss_base_vulkan"])
             print(
-                f"     RSS={entry['rss_vulkan'].get('rss_mb')} MB, PSS={entry['rss_vulkan'].get('pss_mb')} MB",
+                f"     Cairo  | base: RSS={entry['rss_base_cairo'].get('rss_mb')} MB (PSS={entry['rss_base_cairo'].get('pss_mb')} MB, Dirty={entry['rss_base_cairo'].get('private_dirty_mb')} MB) | "
+                f"100K: RSS={entry['rss_cairo'].get('rss_mb')} MB (PSS={entry['rss_cairo'].get('pss_mb')} MB, Dirty={entry['rss_cairo'].get('private_dirty_mb')} MB) | "
+                f"delta: {entry['rss_delta_cairo'].get('rss_mb', 0.0):+.2f} MB RSS / {entry['rss_delta_cairo'].get('pss_mb', 0.0):+.2f} MB PSS / {entry['rss_delta_cairo'].get('private_dirty_mb', 0.0):+.2f} MB Dirty",
+                flush=True,
+            )
+            print(
+                f"     Vulkan | base: RSS={entry['rss_base_vulkan'].get('rss_mb')} MB (PSS={entry['rss_base_vulkan'].get('pss_mb')} MB, Dirty={entry['rss_base_vulkan'].get('private_dirty_mb')} MB) | "
+                f"100K: RSS={entry['rss_vulkan'].get('rss_mb')} MB (PSS={entry['rss_vulkan'].get('pss_mb')} MB, Dirty={entry['rss_vulkan'].get('private_dirty_mb')} MB) | "
+                f"delta: {entry['rss_delta_vulkan'].get('rss_mb', 0.0):+.2f} MB RSS / {entry['rss_delta_vulkan'].get('pss_mb', 0.0):+.2f} MB PSS / {entry['rss_delta_vulkan'].get('private_dirty_mb', 0.0):+.2f} MB Dirty",
                 flush=True,
             )
 

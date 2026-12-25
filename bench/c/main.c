@@ -435,12 +435,16 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    if (strcmp(mode, "rss-hold") == 0) {
-        BenchWin bw = create_bench_window(true);
-        ByteBuf buf = {0};
-        uint64_t matched = filter_corpus(opaque_str(""), &buf);
-        vlist_set_rows(bw.vlist, buf.data, buf.len);
-        free(buf.data);
+    if (strcmp(mode, "rss-hold") == 0 || strcmp(mode, "rss-base") == 0) {
+        bool is_hold = strcmp(mode, "rss-hold") == 0;
+        BenchWin bw = create_bench_window(is_hold);
+        uint64_t matched = 0;
+        if (is_hold) {
+            ByteBuf buf = {0};
+            matched = filter_corpus(opaque_str(""), &buf);
+            vlist_set_rows(bw.vlist, buf.data, buf.len);
+            free(buf.data);
+        }
 
         int frames = wait_for_frames(bw.win, 5);
         pid_t pid = getpid();
@@ -452,8 +456,8 @@ int main(int argc, char **argv) {
             drain_main_context();
             usleep(20000);
         }
-        printf("BENCH_JSON:{\"impl\":\"c23\",\"mode\":\"rss-hold\",\"pid\":%d,\"rows\":%llu,\"frames\":%d}\n",
-               (int)pid, (unsigned long long)matched, frames);
+        printf("BENCH_JSON:{\"impl\":\"c23\",\"mode\":\"%s\",\"pid\":%d,\"rows\":%llu,\"frames\":%d}\n",
+               mode, (int)pid, (unsigned long long)matched, frames);
         fflush(stdout);
         destroy_bench_window(&bw);
         return 0;

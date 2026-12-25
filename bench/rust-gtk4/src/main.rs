@@ -409,12 +409,18 @@ fn main() {
             destroy_bench_window(bw);
         }
 
-        "rss-hold" => {
-            let bw = create_bench_window(true);
-            let mut buf = Vec::new();
-            let matched = filter_corpus(opaque_str(""), &mut buf);
-            bw.vlist.as_ref().unwrap().set_rows(&buf);
-            drop(buf);
+        "rss-hold" | "rss-base" => {
+            let is_hold = mode == "rss-hold";
+            let bw = create_bench_window(is_hold);
+            let matched = if is_hold {
+                let mut buf = Vec::new();
+                let m = filter_corpus(opaque_str(""), &mut buf);
+                bw.vlist.as_ref().unwrap().set_rows(&buf);
+                drop(buf);
+                m
+            } else {
+                0
+            };
 
             let frames = wait_for_frames(&bw.win, 5);
             let pid = std::process::id();
@@ -427,8 +433,8 @@ fn main() {
                 std::thread::sleep(Duration::from_millis(20));
             }
             println!(
-                "BENCH_JSON:{{\"impl\":\"rust-gtk4\",\"mode\":\"rss-hold\",\"pid\":{},\"rows\":{},\"frames\":{}}}",
-                pid, matched, frames
+                "BENCH_JSON:{{\"impl\":\"rust-gtk4\",\"mode\":\"{}\",\"pid\":{},\"rows\":{},\"frames\":{}}}",
+                mode, pid, matched, frames
             );
             let _ = io::stdout().flush();
             destroy_bench_window(bw);

@@ -978,11 +978,18 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 return 0u8
             }
 
-            if mode == "rss-hold" {
-                let sess = open_session(true, false)?
+            if mode == "rss-hold" || mode == "rss-base" {
+                let is_hold = mode == "rss-hold"
+                let sess = open_session(is_hold, false)?
                 defer close_session(mut sess)
-                let matched = load_corpus_into_session(mut sess, q_empty)?
-                let _ = std.mem.trim_heap()
+                let matched: u64 = if is_hold {
+                    let m = load_corpus_into_session(mut sess, q_empty)?
+                    let _ = std.mem.trim_heap()
+                    m
+                } else {
+                    let _ = render_session(mut sess)?
+                    0u64
+                }
 
                 let frames = wait_for_frames(sess.win, 5u64)
                 let _ = std.mem.trim_heap()
@@ -1016,7 +1023,9 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                     let _ = gobject.GObjectSys.source_remove(sid)
                 }
                 out.clear()
-                put_b(mut out, b"BENCH_JSON:{\"impl\":\"blood-adw-app\",\"mode\":\"rss-hold\",\"pid\":")
+                put_b(mut out, b"BENCH_JSON:{\"impl\":\"blood-adw-app\",\"mode\":\"")
+                put_b(mut out, mode)
+                put_b(mut out, b"\",\"pid\":")
                 push_u64_cold(mut out, pid.to_u64())
                 put_b(mut out, b",\"rows\":")
                 push_u64_cold(mut out, matched)

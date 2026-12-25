@@ -557,16 +557,22 @@ fn main() {
             destroy_window(controller.widget(), hold);
         }
 
-        "rss-hold" => {
+        "rss-hold" | "rss-base" => {
+            let is_hold = mode == "rss-hold";
             let (app, hold) = create_app();
             let controller = BenchApp::builder().launch(BenchInit {
                 app,
-                include_vlist: true,
+                include_vlist: is_hold,
             });
-            let mut buf = Vec::with_capacity(16 * 1024 * 1024);
-            let matched = filter_corpus(black_box(""), &mut buf);
-            controller.emit(AppMsg::SetVListRows(buf));
-            drain_main_context();
+            let matched = if is_hold {
+                let mut buf = Vec::with_capacity(16 * 1024 * 1024);
+                let m = filter_corpus(black_box(""), &mut buf);
+                controller.emit(AppMsg::SetVListRows(buf));
+                drain_main_context();
+                m
+            } else {
+                0
+            };
 
             let frames = wait_for_frames(controller.widget(), 5);
             let pid = std::process::id();
@@ -579,7 +585,7 @@ fn main() {
                 std::thread::sleep(Duration::from_millis(20));
             }
             println!(
-                "BENCH_JSON:{{\"impl\":\"rust-relm4\",\"mode\":\"rss-hold\",\"pid\":{pid},\"rows\":{matched},\"frames\":{frames}}}"
+                "BENCH_JSON:{{\"impl\":\"rust-relm4\",\"mode\":\"{mode}\",\"pid\":{pid},\"rows\":{matched},\"frames\":{frames}}}"
             );
             let _ = io::stdout().flush();
             destroy_window(controller.widget(), hold);
