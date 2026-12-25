@@ -4,39 +4,25 @@ namespace gtk
 
 // ---- GtkWidget (`Widget`) ----
 pub const Widget.SIGNAL_DESTROY: str = "destroy"
-pub fn Widget.connect_destroy(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "destroy", slot)
-}
+pub fn Widget.connect_destroy(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "destroy", slot) }
 pub const Widget.SIGNAL_DIRECTION_CHANGED: str = "direction-changed"
 pub const Widget.SIGNAL_HIDE: str = "hide"
-pub fn Widget.connect_hide(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "hide", slot)
-}
+pub fn Widget.connect_hide(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "hide", slot) }
 pub const Widget.SIGNAL_KEYNAV_FAILED: str = "keynav-failed"
 pub const Widget.SIGNAL_MAP: str = "map"
-pub fn Widget.connect_map(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "map", slot)
-}
+pub fn Widget.connect_map(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "map", slot) }
 pub const Widget.SIGNAL_MNEMONIC_ACTIVATE: str = "mnemonic-activate"
 pub const Widget.SIGNAL_MOVE_FOCUS: str = "move-focus"
 pub const Widget.SIGNAL_QUERY_TOOLTIP: str = "query-tooltip"
 pub const Widget.SIGNAL_REALIZE: str = "realize"
-pub fn Widget.connect_realize(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "realize", slot)
-}
+pub fn Widget.connect_realize(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "realize", slot) }
 pub const Widget.SIGNAL_SHOW: str = "show"
-pub fn Widget.connect_show(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "show", slot)
-}
+pub fn Widget.connect_show(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "show", slot) }
 pub const Widget.SIGNAL_STATE_FLAGS_CHANGED: str = "state-flags-changed"
 pub const Widget.SIGNAL_UNMAP: str = "unmap"
-pub fn Widget.connect_unmap(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "unmap", slot)
-}
+pub fn Widget.connect_unmap(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "unmap", slot) }
 pub const Widget.SIGNAL_UNREALIZE: str = "unrealize"
-pub fn Widget.connect_unrealize(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "unrealize", slot)
-}
+pub fn Widget.connect_unrealize(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "unrealize", slot) }
 pub const Widget.PROP_CAN_FOCUS: str = "can-focus"
 pub const Widget.PROP_CAN_TARGET: str = "can-target"
 pub const Widget.PROP_CSS_CLASSES: str = "css-classes"
@@ -75,9 +61,7 @@ pub const Widget.PROP_WIDTH_REQUEST: str = "width-request"
 
 // ---- GtkApplication (`Application`) ----
 pub const Application.SIGNAL_QUERY_END: str = "query-end"
-pub fn Application.connect_query_end(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "query-end", slot)
-}
+pub fn Application.connect_query_end(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "query-end", slot) }
 pub const Application.SIGNAL_WINDOW_ADDED: str = "window-added"
 pub const Application.SIGNAL_WINDOW_REMOVED: str = "window-removed"
 pub const Application.PROP_ACTIVE_WINDOW: str = "active-window"
@@ -86,19 +70,13 @@ pub const Application.PROP_SCREENSAVER_ACTIVE: str = "screensaver-active"
 
 // ---- GtkWindow (`Window`) ----
 pub const Window.SIGNAL_ACTIVATE_DEFAULT: str = "activate-default"
-pub fn Window.connect_activate_default(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate-default", slot)
-}
+pub fn Window.connect_activate_default(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate-default", slot) }
 pub const Window.SIGNAL_ACTIVATE_FOCUS: str = "activate-focus"
-pub fn Window.connect_activate_focus(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate-focus", slot)
-}
+pub fn Window.connect_activate_focus(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate-focus", slot) }
 pub const Window.SIGNAL_CLOSE_REQUEST: str = "close-request"
 pub const Window.SIGNAL_ENABLE_DEBUGGING: str = "enable-debugging"
 pub const Window.SIGNAL_FORCE_CLOSE: str = "force-close"
-pub fn Window.connect_force_close(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "force-close", slot)
-}
+pub fn Window.connect_force_close(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "force-close", slot) }
 pub const Window.PROP_APPLICATION: str = "application"
 pub const Window.PROP_CHILD: str = "child"
 pub const Window.PROP_DECORATED: str = "decorated"
@@ -231,9 +209,7 @@ pub const Revealer.PROP_TRANSITION_TYPE: str = "transition-type"
 
 // ---- GtkExpander (`Expander`) ----
 pub const Expander.SIGNAL_ACTIVATE: str = "activate"
-pub fn Expander.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn Expander.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const Expander.PROP_CHILD: str = "child"
 pub const Expander.PROP_EXPANDED: str = "expanded"
 pub const Expander.PROP_LABEL: str = "label"
@@ -336,14 +312,10 @@ pub const SearchBar.PROP_SHOW_CLOSE_BUTTON: str = "show-close-button"
 
 // ---- GtkLabel (`Label`) ----
 pub const Label.SIGNAL_ACTIVATE_CURRENT_LINK: str = "activate-current-link"
-pub fn Label.connect_activate_current_link(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate-current-link", slot)
-}
+pub fn Label.connect_activate_current_link(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate-current-link", slot) }
 pub const Label.SIGNAL_ACTIVATE_LINK: str = "activate-link"
 pub const Label.SIGNAL_COPY_CLIPBOARD: str = "copy-clipboard"
-pub fn Label.connect_copy_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "copy-clipboard", slot)
-}
+pub fn Label.connect_copy_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "copy-clipboard", slot) }
 pub const Label.SIGNAL_MOVE_CURSOR: str = "move-cursor"
 pub const Label.PROP_ATTRIBUTES: str = "attributes"
 pub const Label.PROP_ELLIPSIZE: str = "ellipsize"
@@ -450,25 +422,15 @@ pub const GraphicsOffload.PROP_ENABLED: str = "enabled"
 
 // ---- GtkCalendar (`Calendar`) ----
 pub const Calendar.SIGNAL_DAY_SELECTED: str = "day-selected"
-pub fn Calendar.connect_day_selected(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "day-selected", slot)
-}
+pub fn Calendar.connect_day_selected(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "day-selected", slot) }
 pub const Calendar.SIGNAL_NEXT_MONTH: str = "next-month"
-pub fn Calendar.connect_next_month(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "next-month", slot)
-}
+pub fn Calendar.connect_next_month(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "next-month", slot) }
 pub const Calendar.SIGNAL_NEXT_YEAR: str = "next-year"
-pub fn Calendar.connect_next_year(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "next-year", slot)
-}
+pub fn Calendar.connect_next_year(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "next-year", slot) }
 pub const Calendar.SIGNAL_PREV_MONTH: str = "prev-month"
-pub fn Calendar.connect_prev_month(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "prev-month", slot)
-}
+pub fn Calendar.connect_prev_month(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "prev-month", slot) }
 pub const Calendar.SIGNAL_PREV_YEAR: str = "prev-year"
-pub fn Calendar.connect_prev_year(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "prev-year", slot)
-}
+pub fn Calendar.connect_prev_year(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "prev-year", slot) }
 pub const Calendar.PROP_DATE: str = "date"
 pub const Calendar.PROP_SHOW_DAY_NAMES: str = "show-day-names"
 pub const Calendar.PROP_SHOW_HEADING: str = "show-heading"
@@ -476,13 +438,9 @@ pub const Calendar.PROP_SHOW_WEEK_NUMBERS: str = "show-week-numbers"
 
 // ---- GtkButton (`Button`) ----
 pub const Button.SIGNAL_ACTIVATE: str = "activate"
-pub fn Button.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn Button.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const Button.SIGNAL_CLICKED: str = "clicked"
-pub fn Button.connect_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "clicked", slot)
-}
+pub fn Button.connect_clicked(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "clicked", slot) }
 pub const Button.PROP_CAN_SHRINK: str = "can-shrink"
 pub const Button.PROP_CHILD: str = "child"
 pub const Button.PROP_HAS_FRAME: str = "has-frame"
@@ -492,21 +450,15 @@ pub const Button.PROP_USE_UNDERLINE: str = "use-underline"
 
 // ---- GtkToggleButton (`ToggleButton`) ----
 pub const ToggleButton.SIGNAL_TOGGLED: str = "toggled"
-pub fn ToggleButton.connect_toggled(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "toggled", slot)
-}
+pub fn ToggleButton.connect_toggled(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "toggled", slot) }
 pub const ToggleButton.PROP_ACTIVE: str = "active"
 pub const ToggleButton.PROP_GROUP: str = "group"
 
 // ---- GtkCheckButton (`CheckButton`) ----
 pub const CheckButton.SIGNAL_ACTIVATE: str = "activate"
-pub fn CheckButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn CheckButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const CheckButton.SIGNAL_TOGGLED: str = "toggled"
-pub fn CheckButton.connect_toggled(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "toggled", slot)
-}
+pub fn CheckButton.connect_toggled(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "toggled", slot) }
 pub const CheckButton.PROP_ACTIVE: str = "active"
 pub const CheckButton.PROP_CHILD: str = "child"
 pub const CheckButton.PROP_GROUP: str = "group"
@@ -521,9 +473,7 @@ pub const LinkButton.PROP_VISITED: str = "visited"
 
 // ---- GtkMenuButton (`MenuButton`) ----
 pub const MenuButton.SIGNAL_ACTIVATE: str = "activate"
-pub fn MenuButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn MenuButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const MenuButton.PROP_ACTIVE: str = "active"
 pub const MenuButton.PROP_ALWAYS_SHOW_ARROW: str = "always-show-arrow"
 pub const MenuButton.PROP_CAN_SHRINK: str = "can-shrink"
@@ -539,22 +489,16 @@ pub const MenuButton.PROP_USE_UNDERLINE: str = "use-underline"
 
 // ---- GtkSwitch (`Switch`) ----
 pub const Switch.SIGNAL_ACTIVATE: str = "activate"
-pub fn Switch.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn Switch.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const Switch.SIGNAL_STATE_SET: str = "state-set"
 pub const Switch.PROP_ACTIVE: str = "active"
 pub const Switch.PROP_STATE: str = "state"
 
 // ---- GtkScaleButton (`ScaleButton`) ----
 pub const ScaleButton.SIGNAL_POPDOWN: str = "popdown"
-pub fn ScaleButton.connect_popdown(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "popdown", slot)
-}
+pub fn ScaleButton.connect_popdown(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "popdown", slot) }
 pub const ScaleButton.SIGNAL_POPUP: str = "popup"
-pub fn ScaleButton.connect_popup(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "popup", slot)
-}
+pub fn ScaleButton.connect_popup(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "popup", slot) }
 pub const ScaleButton.SIGNAL_VALUE_CHANGED: str = "value-changed"
 pub const ScaleButton.PROP_ACTIVE: str = "active"
 pub const ScaleButton.PROP_ADJUSTMENT: str = "adjustment"
@@ -564,17 +508,13 @@ pub const ScaleButton.PROP_VALUE: str = "value"
 
 // ---- GtkColorDialogButton (`ColorDialogButton`) ----
 pub const ColorDialogButton.SIGNAL_ACTIVATE: str = "activate"
-pub fn ColorDialogButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn ColorDialogButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const ColorDialogButton.PROP_DIALOG: str = "dialog"
 pub const ColorDialogButton.PROP_RGBA: str = "rgba"
 
 // ---- GtkFontDialogButton (`FontDialogButton`) ----
 pub const FontDialogButton.SIGNAL_ACTIVATE: str = "activate"
-pub fn FontDialogButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn FontDialogButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const FontDialogButton.PROP_DIALOG: str = "dialog"
 pub const FontDialogButton.PROP_FONT_DESC: str = "font-desc"
 pub const FontDialogButton.PROP_FONT_FEATURES: str = "font-features"
@@ -585,9 +525,7 @@ pub const FontDialogButton.PROP_USE_SIZE: str = "use-size"
 
 // ---- GtkEntry (`Entry`) ----
 pub const Entry.SIGNAL_ACTIVATE: str = "activate"
-pub fn Entry.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn Entry.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const Entry.SIGNAL_ICON_PRESS: str = "icon-press"
 pub const Entry.SIGNAL_ICON_RELEASE: str = "icon-release"
 pub const Entry.PROP_ACTIVATES_DEFAULT: str = "activates-default"
@@ -633,29 +571,17 @@ pub const Entry.PROP_VISIBILITY: str = "visibility"
 
 // ---- GtkSearchEntry (`SearchEntry`) ----
 pub const SearchEntry.SIGNAL_ACTIVATE: str = "activate"
-pub fn SearchEntry.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn SearchEntry.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const SearchEntry.SIGNAL_NEXT_MATCH: str = "next-match"
-pub fn SearchEntry.connect_next_match(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "next-match", slot)
-}
+pub fn SearchEntry.connect_next_match(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "next-match", slot) }
 pub const SearchEntry.SIGNAL_PREVIOUS_MATCH: str = "previous-match"
-pub fn SearchEntry.connect_previous_match(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "previous-match", slot)
-}
+pub fn SearchEntry.connect_previous_match(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "previous-match", slot) }
 pub const SearchEntry.SIGNAL_SEARCH_CHANGED: str = "search-changed"
-pub fn SearchEntry.connect_search_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "search-changed", slot)
-}
+pub fn SearchEntry.connect_search_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "search-changed", slot) }
 pub const SearchEntry.SIGNAL_SEARCH_STARTED: str = "search-started"
-pub fn SearchEntry.connect_search_started(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "search-started", slot)
-}
+pub fn SearchEntry.connect_search_started(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "search-started", slot) }
 pub const SearchEntry.SIGNAL_STOP_SEARCH: str = "stop-search"
-pub fn SearchEntry.connect_stop_search(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "stop-search", slot)
-}
+pub fn SearchEntry.connect_stop_search(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "stop-search", slot) }
 pub const SearchEntry.PROP_ACTIVATES_DEFAULT: str = "activates-default"
 pub const SearchEntry.PROP_INPUT_HINTS: str = "input-hints"
 pub const SearchEntry.PROP_INPUT_PURPOSE: str = "input-purpose"
@@ -665,9 +591,7 @@ pub const SearchEntry.PROP_SEARCH_DELAY: str = "search-delay"
 
 // ---- GtkPasswordEntry (`PasswordEntry`) ----
 pub const PasswordEntry.SIGNAL_ACTIVATE: str = "activate"
-pub fn PasswordEntry.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn PasswordEntry.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const PasswordEntry.PROP_ACTIVATES_DEFAULT: str = "activates-default"
 pub const PasswordEntry.PROP_EXTRA_MENU: str = "extra-menu"
 pub const PasswordEntry.PROP_PLACEHOLDER_TEXT: str = "placeholder-text"
@@ -688,9 +612,7 @@ pub const Range.SIGNAL_ADJUST_BOUNDS: str = "adjust-bounds"
 pub const Range.SIGNAL_CHANGE_VALUE: str = "change-value"
 pub const Range.SIGNAL_MOVE_SLIDER: str = "move-slider"
 pub const Range.SIGNAL_VALUE_CHANGED: str = "value-changed"
-pub fn Range.connect_value_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "value-changed", slot)
-}
+pub fn Range.connect_value_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "value-changed", slot) }
 pub const Range.PROP_ADJUSTMENT: str = "adjustment"
 pub const Range.PROP_FILL_LEVEL: str = "fill-level"
 pub const Range.PROP_INVERTED: str = "inverted"
@@ -706,20 +628,14 @@ pub const Scale.PROP_VALUE_POS: str = "value-pos"
 
 // ---- GtkSpinButton (`SpinButton`) ----
 pub const SpinButton.SIGNAL_ACTIVATE: str = "activate"
-pub fn SpinButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn SpinButton.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const SpinButton.SIGNAL_CHANGE_VALUE: str = "change-value"
 pub const SpinButton.SIGNAL_INPUT: str = "input"
 pub const SpinButton.SIGNAL_OUTPUT: str = "output"
 pub const SpinButton.SIGNAL_VALUE_CHANGED: str = "value-changed"
-pub fn SpinButton.connect_value_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "value-changed", slot)
-}
+pub fn SpinButton.connect_value_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "value-changed", slot) }
 pub const SpinButton.SIGNAL_WRAPPED: str = "wrapped"
-pub fn SpinButton.connect_wrapped(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "wrapped", slot)
-}
+pub fn SpinButton.connect_wrapped(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "wrapped", slot) }
 pub const SpinButton.PROP_ACTIVATES_DEFAULT: str = "activates-default"
 pub const SpinButton.PROP_ADJUSTMENT: str = "adjustment"
 pub const SpinButton.PROP_CLIMB_RATE: str = "climb-rate"
@@ -732,37 +648,23 @@ pub const SpinButton.PROP_WRAP: str = "wrap"
 
 // ---- GtkText (`Text`) ----
 pub const Text.SIGNAL_ACTIVATE: str = "activate"
-pub fn Text.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn Text.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const Text.SIGNAL_BACKSPACE: str = "backspace"
-pub fn Text.connect_backspace(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "backspace", slot)
-}
+pub fn Text.connect_backspace(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "backspace", slot) }
 pub const Text.SIGNAL_COPY_CLIPBOARD: str = "copy-clipboard"
-pub fn Text.connect_copy_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "copy-clipboard", slot)
-}
+pub fn Text.connect_copy_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "copy-clipboard", slot) }
 pub const Text.SIGNAL_CUT_CLIPBOARD: str = "cut-clipboard"
-pub fn Text.connect_cut_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "cut-clipboard", slot)
-}
+pub fn Text.connect_cut_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "cut-clipboard", slot) }
 pub const Text.SIGNAL_DELETE_FROM_CURSOR: str = "delete-from-cursor"
 pub const Text.SIGNAL_INSERT_AT_CURSOR: str = "insert-at-cursor"
 pub const Text.SIGNAL_INSERT_EMOJI: str = "insert-emoji"
-pub fn Text.connect_insert_emoji(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "insert-emoji", slot)
-}
+pub fn Text.connect_insert_emoji(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "insert-emoji", slot) }
 pub const Text.SIGNAL_MOVE_CURSOR: str = "move-cursor"
 pub const Text.SIGNAL_PASTE_CLIPBOARD: str = "paste-clipboard"
-pub fn Text.connect_paste_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "paste-clipboard", slot)
-}
+pub fn Text.connect_paste_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "paste-clipboard", slot) }
 pub const Text.SIGNAL_PREEDIT_CHANGED: str = "preedit-changed"
 pub const Text.SIGNAL_TOGGLE_OVERWRITE: str = "toggle-overwrite"
-pub fn Text.connect_toggle_overwrite(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "toggle-overwrite", slot)
-}
+pub fn Text.connect_toggle_overwrite(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "toggle-overwrite", slot) }
 pub const Text.PROP_ACTIVATES_DEFAULT: str = "activates-default"
 pub const Text.PROP_ATTRIBUTES: str = "attributes"
 pub const Text.PROP_BUFFER: str = "buffer"
@@ -784,44 +686,28 @@ pub const Text.PROP_VISIBILITY: str = "visibility"
 
 // ---- GtkTextView (`TextView`) ----
 pub const TextView.SIGNAL_BACKSPACE: str = "backspace"
-pub fn TextView.connect_backspace(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "backspace", slot)
-}
+pub fn TextView.connect_backspace(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "backspace", slot) }
 pub const TextView.SIGNAL_COPY_CLIPBOARD: str = "copy-clipboard"
-pub fn TextView.connect_copy_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "copy-clipboard", slot)
-}
+pub fn TextView.connect_copy_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "copy-clipboard", slot) }
 pub const TextView.SIGNAL_CUT_CLIPBOARD: str = "cut-clipboard"
-pub fn TextView.connect_cut_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "cut-clipboard", slot)
-}
+pub fn TextView.connect_cut_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "cut-clipboard", slot) }
 pub const TextView.SIGNAL_DELETE_FROM_CURSOR: str = "delete-from-cursor"
 pub const TextView.SIGNAL_EXTEND_SELECTION: str = "extend-selection"
 pub const TextView.SIGNAL_INSERT_AT_CURSOR: str = "insert-at-cursor"
 pub const TextView.SIGNAL_INSERT_EMOJI: str = "insert-emoji"
-pub fn TextView.connect_insert_emoji(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "insert-emoji", slot)
-}
+pub fn TextView.connect_insert_emoji(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "insert-emoji", slot) }
 pub const TextView.SIGNAL_MOVE_CURSOR: str = "move-cursor"
 pub const TextView.SIGNAL_MOVE_VIEWPORT: str = "move-viewport"
 pub const TextView.SIGNAL_PASTE_CLIPBOARD: str = "paste-clipboard"
-pub fn TextView.connect_paste_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "paste-clipboard", slot)
-}
+pub fn TextView.connect_paste_clipboard(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "paste-clipboard", slot) }
 pub const TextView.SIGNAL_PREEDIT_CHANGED: str = "preedit-changed"
 pub const TextView.SIGNAL_SELECT_ALL: str = "select-all"
 pub const TextView.SIGNAL_SET_ANCHOR: str = "set-anchor"
-pub fn TextView.connect_set_anchor(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "set-anchor", slot)
-}
+pub fn TextView.connect_set_anchor(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "set-anchor", slot) }
 pub const TextView.SIGNAL_TOGGLE_CURSOR_VISIBLE: str = "toggle-cursor-visible"
-pub fn TextView.connect_toggle_cursor_visible(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "toggle-cursor-visible", slot)
-}
+pub fn TextView.connect_toggle_cursor_visible(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "toggle-cursor-visible", slot) }
 pub const TextView.SIGNAL_TOGGLE_OVERWRITE: str = "toggle-overwrite"
-pub fn TextView.connect_toggle_overwrite(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "toggle-overwrite", slot)
-}
+pub fn TextView.connect_toggle_overwrite(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "toggle-overwrite", slot) }
 pub const TextView.PROP_ACCEPTS_TAB: str = "accepts-tab"
 pub const TextView.PROP_BOTTOM_MARGIN: str = "bottom-margin"
 pub const TextView.PROP_BUFFER: str = "buffer"
@@ -847,37 +733,25 @@ pub const TextView.PROP_WRAP_MODE: str = "wrap-mode"
 // ---- GtkTextBuffer (`TextBuffer`) ----
 pub const TextBuffer.SIGNAL_APPLY_TAG: str = "apply-tag"
 pub const TextBuffer.SIGNAL_BEGIN_USER_ACTION: str = "begin-user-action"
-pub fn TextBuffer.connect_begin_user_action(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "begin-user-action", slot)
-}
+pub fn TextBuffer.connect_begin_user_action(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "begin-user-action", slot) }
 pub const TextBuffer.SIGNAL_CHANGED: str = "changed"
-pub fn TextBuffer.connect_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "changed", slot)
-}
+pub fn TextBuffer.connect_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "changed", slot) }
 pub const TextBuffer.SIGNAL_DELETE_RANGE: str = "delete-range"
 pub const TextBuffer.SIGNAL_END_USER_ACTION: str = "end-user-action"
-pub fn TextBuffer.connect_end_user_action(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "end-user-action", slot)
-}
+pub fn TextBuffer.connect_end_user_action(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "end-user-action", slot) }
 pub const TextBuffer.SIGNAL_INSERT_CHILD_ANCHOR: str = "insert-child-anchor"
 pub const TextBuffer.SIGNAL_INSERT_PAINTABLE: str = "insert-paintable"
 pub const TextBuffer.SIGNAL_INSERT_TEXT: str = "insert-text"
 pub const TextBuffer.SIGNAL_MARK_DELETED: str = "mark-deleted"
 pub const TextBuffer.SIGNAL_MARK_SET: str = "mark-set"
 pub const TextBuffer.SIGNAL_MODIFIED_CHANGED: str = "modified-changed"
-pub fn TextBuffer.connect_modified_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "modified-changed", slot)
-}
+pub fn TextBuffer.connect_modified_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "modified-changed", slot) }
 pub const TextBuffer.SIGNAL_PASTE_DONE: str = "paste-done"
 pub const TextBuffer.SIGNAL_REDO: str = "redo"
-pub fn TextBuffer.connect_redo(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "redo", slot)
-}
+pub fn TextBuffer.connect_redo(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "redo", slot) }
 pub const TextBuffer.SIGNAL_REMOVE_TAG: str = "remove-tag"
 pub const TextBuffer.SIGNAL_UNDO: str = "undo"
-pub fn TextBuffer.connect_undo(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "undo", slot)
-}
+pub fn TextBuffer.connect_undo(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "undo", slot) }
 pub const TextBuffer.PROP_CAN_REDO: str = "can-redo"
 pub const TextBuffer.PROP_CAN_UNDO: str = "can-undo"
 pub const TextBuffer.PROP_CURSOR_POSITION: str = "cursor-position"
@@ -991,28 +865,18 @@ pub const ListBase.PROP_ORIENTATION: str = "orientation"
 
 // ---- GtkListBox (`ListBox`) ----
 pub const ListBox.SIGNAL_ACTIVATE_CURSOR_ROW: str = "activate-cursor-row"
-pub fn ListBox.connect_activate_cursor_row(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate-cursor-row", slot)
-}
+pub fn ListBox.connect_activate_cursor_row(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate-cursor-row", slot) }
 pub const ListBox.SIGNAL_MOVE_CURSOR: str = "move-cursor"
 pub const ListBox.SIGNAL_ROW_ACTIVATED: str = "row-activated"
 pub const ListBox.SIGNAL_ROW_SELECTED: str = "row-selected"
 pub const ListBox.SIGNAL_SELECT_ALL: str = "select-all"
-pub fn ListBox.connect_select_all(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "select-all", slot)
-}
+pub fn ListBox.connect_select_all(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "select-all", slot) }
 pub const ListBox.SIGNAL_SELECTED_ROWS_CHANGED: str = "selected-rows-changed"
-pub fn ListBox.connect_selected_rows_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "selected-rows-changed", slot)
-}
+pub fn ListBox.connect_selected_rows_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "selected-rows-changed", slot) }
 pub const ListBox.SIGNAL_TOGGLE_CURSOR_ROW: str = "toggle-cursor-row"
-pub fn ListBox.connect_toggle_cursor_row(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "toggle-cursor-row", slot)
-}
+pub fn ListBox.connect_toggle_cursor_row(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "toggle-cursor-row", slot) }
 pub const ListBox.SIGNAL_UNSELECT_ALL: str = "unselect-all"
-pub fn ListBox.connect_unselect_all(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "unselect-all", slot)
-}
+pub fn ListBox.connect_unselect_all(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "unselect-all", slot) }
 pub const ListBox.PROP_ACCEPT_UNPAIRED_RELEASE: str = "accept-unpaired-release"
 pub const ListBox.PROP_ACTIVATE_ON_SINGLE_CLICK: str = "activate-on-single-click"
 pub const ListBox.PROP_SELECTION_MODE: str = "selection-mode"
@@ -1021,9 +885,7 @@ pub const ListBox.PROP_TAB_BEHAVIOR: str = "tab-behavior"
 
 // ---- GtkListBoxRow (`ListBoxRow`) ----
 pub const ListBoxRow.SIGNAL_ACTIVATE: str = "activate"
-pub fn ListBoxRow.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn ListBoxRow.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const ListBoxRow.PROP_ACTIVATABLE: str = "activatable"
 pub const ListBoxRow.PROP_CHILD: str = "child"
 pub const ListBoxRow.PROP_SELECTABLE: str = "selectable"
@@ -1086,27 +948,17 @@ pub const ColumnViewRow.PROP_SELECTED: str = "selected"
 
 // ---- GtkFlowBox (`FlowBox`) ----
 pub const FlowBox.SIGNAL_ACTIVATE_CURSOR_CHILD: str = "activate-cursor-child"
-pub fn FlowBox.connect_activate_cursor_child(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate-cursor-child", slot)
-}
+pub fn FlowBox.connect_activate_cursor_child(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate-cursor-child", slot) }
 pub const FlowBox.SIGNAL_CHILD_ACTIVATED: str = "child-activated"
 pub const FlowBox.SIGNAL_MOVE_CURSOR: str = "move-cursor"
 pub const FlowBox.SIGNAL_SELECT_ALL: str = "select-all"
-pub fn FlowBox.connect_select_all(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "select-all", slot)
-}
+pub fn FlowBox.connect_select_all(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "select-all", slot) }
 pub const FlowBox.SIGNAL_SELECTED_CHILDREN_CHANGED: str = "selected-children-changed"
-pub fn FlowBox.connect_selected_children_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "selected-children-changed", slot)
-}
+pub fn FlowBox.connect_selected_children_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "selected-children-changed", slot) }
 pub const FlowBox.SIGNAL_TOGGLE_CURSOR_CHILD: str = "toggle-cursor-child"
-pub fn FlowBox.connect_toggle_cursor_child(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "toggle-cursor-child", slot)
-}
+pub fn FlowBox.connect_toggle_cursor_child(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "toggle-cursor-child", slot) }
 pub const FlowBox.SIGNAL_UNSELECT_ALL: str = "unselect-all"
-pub fn FlowBox.connect_unselect_all(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "unselect-all", slot)
-}
+pub fn FlowBox.connect_unselect_all(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "unselect-all", slot) }
 pub const FlowBox.PROP_ACCEPT_UNPAIRED_RELEASE: str = "accept-unpaired-release"
 pub const FlowBox.PROP_ACTIVATE_ON_SINGLE_CLICK: str = "activate-on-single-click"
 pub const FlowBox.PROP_COLUMN_SPACING: str = "column-spacing"
@@ -1118,16 +970,12 @@ pub const FlowBox.PROP_SELECTION_MODE: str = "selection-mode"
 
 // ---- GtkFlowBoxChild (`FlowBoxChild`) ----
 pub const FlowBoxChild.SIGNAL_ACTIVATE: str = "activate"
-pub fn FlowBoxChild.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn FlowBoxChild.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const FlowBoxChild.PROP_CHILD: str = "child"
 
 // ---- GtkDropDown (`DropDown`) ----
 pub const DropDown.SIGNAL_ACTIVATE: str = "activate"
-pub fn DropDown.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate", slot)
-}
+pub fn DropDown.connect_activate(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate", slot) }
 pub const DropDown.PROP_ENABLE_SEARCH: str = "enable-search"
 pub const DropDown.PROP_EXPRESSION: str = "expression"
 pub const DropDown.PROP_FACTORY: str = "factory"
@@ -1149,13 +997,9 @@ pub const TreeExpander.PROP_LIST_ROW: str = "list-row"
 
 // ---- GtkPopover (`Popover`) ----
 pub const Popover.SIGNAL_ACTIVATE_DEFAULT: str = "activate-default"
-pub fn Popover.connect_activate_default(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "activate-default", slot)
-}
+pub fn Popover.connect_activate_default(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "activate-default", slot) }
 pub const Popover.SIGNAL_CLOSED: str = "closed"
-pub fn Popover.connect_closed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "closed", slot)
-}
+pub fn Popover.connect_closed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "closed", slot) }
 pub const Popover.PROP_AUTOHIDE: str = "autohide"
 pub const Popover.PROP_CASCADE_POPDOWN: str = "cascade-popdown"
 pub const Popover.PROP_CHILD: str = "child"
@@ -1178,13 +1022,9 @@ pub const EmojiChooser.SIGNAL_EMOJI_PICKED: str = "emoji-picked"
 
 // ---- GtkAdjustment (`Adjustment`) ----
 pub const Adjustment.SIGNAL_CHANGED: str = "changed"
-pub fn Adjustment.connect_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "changed", slot)
-}
+pub fn Adjustment.connect_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "changed", slot) }
 pub const Adjustment.SIGNAL_VALUE_CHANGED: str = "value-changed"
-pub fn Adjustment.connect_value_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "value-changed", slot)
-}
+pub fn Adjustment.connect_value_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "value-changed", slot) }
 pub const Adjustment.PROP_LOWER: str = "lower"
 pub const Adjustment.PROP_PAGE_INCREMENT: str = "page-increment"
 pub const Adjustment.PROP_PAGE_SIZE: str = "page-size"
@@ -1205,9 +1045,7 @@ pub const CssProvider.PROP_PREFERS_REDUCED_MOTION: str = "prefers-reduced-motion
 
 // ---- GtkIconTheme (`IconTheme`) ----
 pub const IconTheme.SIGNAL_CHANGED: str = "changed"
-pub fn IconTheme.connect_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "changed", slot)
-}
+pub fn IconTheme.connect_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "changed", slot) }
 pub const IconTheme.PROP_DISPLAY: str = "display"
 pub const IconTheme.PROP_ICON_NAMES: str = "icon-names"
 pub const IconTheme.PROP_RESOURCE_PATH: str = "resource-path"
@@ -1383,9 +1221,7 @@ pub const EventController.PROP_WIDGET: str = "widget"
 
 // ---- GtkEventControllerKey (`EventControllerKey`) ----
 pub const EventControllerKey.SIGNAL_IM_UPDATE: str = "im-update"
-pub fn EventControllerKey.connect_im_update(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "im-update", slot)
-}
+pub fn EventControllerKey.connect_im_update(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "im-update", slot) }
 pub const EventControllerKey.SIGNAL_KEY_PRESSED: str = "key-pressed"
 pub const EventControllerKey.SIGNAL_KEY_RELEASED: str = "key-released"
 pub const EventControllerKey.SIGNAL_MODIFIERS: str = "modifiers"
@@ -1393,22 +1229,16 @@ pub const EventControllerKey.SIGNAL_MODIFIERS: str = "modifiers"
 // ---- GtkEventControllerMotion (`EventControllerMotion`) ----
 pub const EventControllerMotion.SIGNAL_ENTER: str = "enter"
 pub const EventControllerMotion.SIGNAL_LEAVE: str = "leave"
-pub fn EventControllerMotion.connect_leave(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "leave", slot)
-}
+pub fn EventControllerMotion.connect_leave(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "leave", slot) }
 pub const EventControllerMotion.SIGNAL_MOTION: str = "motion"
 pub const EventControllerMotion.PROP_CONTAINS_POINTER: str = "contains-pointer"
 pub const EventControllerMotion.PROP_IS_POINTER: str = "is-pointer"
 
 // ---- GtkEventControllerFocus (`EventControllerFocus`) ----
 pub const EventControllerFocus.SIGNAL_ENTER: str = "enter"
-pub fn EventControllerFocus.connect_enter(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "enter", slot)
-}
+pub fn EventControllerFocus.connect_enter(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "enter", slot) }
 pub const EventControllerFocus.SIGNAL_LEAVE: str = "leave"
-pub fn EventControllerFocus.connect_leave(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "leave", slot)
-}
+pub fn EventControllerFocus.connect_leave(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "leave", slot) }
 pub const EventControllerFocus.PROP_CONTAINS_FOCUS: str = "contains-focus"
 pub const EventControllerFocus.PROP_IS_FOCUS: str = "is-focus"
 
@@ -1416,13 +1246,9 @@ pub const EventControllerFocus.PROP_IS_FOCUS: str = "is-focus"
 pub const EventControllerScroll.SIGNAL_DECELERATE: str = "decelerate"
 pub const EventControllerScroll.SIGNAL_SCROLL: str = "scroll"
 pub const EventControllerScroll.SIGNAL_SCROLL_BEGIN: str = "scroll-begin"
-pub fn EventControllerScroll.connect_scroll_begin(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "scroll-begin", slot)
-}
+pub fn EventControllerScroll.connect_scroll_begin(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "scroll-begin", slot) }
 pub const EventControllerScroll.SIGNAL_SCROLL_END: str = "scroll-end"
-pub fn EventControllerScroll.connect_scroll_end(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "scroll-end", slot)
-}
+pub fn EventControllerScroll.connect_scroll_end(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "scroll-end", slot) }
 pub const EventControllerScroll.PROP_FLAGS: str = "flags"
 
 // ---- GtkGesture (`Gesture`) ----
@@ -1442,9 +1268,7 @@ pub const GestureSingle.PROP_TOUCH_ONLY: str = "touch-only"
 pub const GestureClick.SIGNAL_PRESSED: str = "pressed"
 pub const GestureClick.SIGNAL_RELEASED: str = "released"
 pub const GestureClick.SIGNAL_STOPPED: str = "stopped"
-pub fn GestureClick.connect_stopped(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "stopped", slot)
-}
+pub fn GestureClick.connect_stopped(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "stopped", slot) }
 pub const GestureClick.SIGNAL_UNPAIRED_RELEASE: str = "unpaired-release"
 
 // ---- GtkGestureDrag (`GestureDrag`) ----
@@ -1454,9 +1278,7 @@ pub const GestureDrag.SIGNAL_DRAG_UPDATE: str = "drag-update"
 
 // ---- GtkGestureLongPress (`GestureLongPress`) ----
 pub const GestureLongPress.SIGNAL_CANCELLED: str = "cancelled"
-pub fn GestureLongPress.connect_cancelled(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "cancelled", slot)
-}
+pub fn GestureLongPress.connect_cancelled(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "cancelled", slot) }
 pub const GestureLongPress.SIGNAL_PRESSED: str = "pressed"
 pub const GestureLongPress.PROP_DELAY_FACTOR: str = "delay-factor"
 
@@ -1510,14 +1332,10 @@ pub const Actionable.PROP_ACTION_TARGET: str = "action-target"
 
 // ---- GtkEditable (`Editable`) ----
 pub const Editable.SIGNAL_CHANGED: str = "changed"
-pub fn Editable.connect_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "changed", slot)
-}
+pub fn Editable.connect_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "changed", slot) }
 pub const Editable.SIGNAL_DELETE_TEXT: str = "delete-text"
 pub const Editable.SIGNAL_INPUT_INTERCEPTED: str = "input-intercepted"
-pub fn Editable.connect_input_intercepted(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "input-intercepted", slot)
-}
+pub fn Editable.connect_input_intercepted(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "input-intercepted", slot) }
 pub const Editable.SIGNAL_INSERT_TEXT: str = "insert-text"
 pub const Editable.PROP_COMPLETE_TEXT: str = "complete-text"
 pub const Editable.PROP_CURSOR_POSITION: str = "cursor-position"
@@ -1551,6 +1369,4 @@ pub const SelectionModel.SIGNAL_SELECTION_CHANGED: str = "selection-changed"
 
 // ---- GtkStyleProvider (`StyleProvider`) ----
 pub const StyleProvider.SIGNAL_GTK_PRIVATE_CHANGED: str = "gtk-private-changed"
-pub fn StyleProvider.connect_gtk_private_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {
-    gobject.GObjectSys.connect_void(obj.raw(), "gtk-private-changed", slot)
-}
+pub fn StyleProvider.connect_gtk_private_changed(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), "gtk-private-changed", slot) }

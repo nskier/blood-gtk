@@ -31,6 +31,28 @@ pub struct GenOutput {
     stats: GenStats
 }
 
+/// A single emitted `.blood` file in a sharded generation output.
+@derive(Eq, Show)
+pub struct GenShard {
+    suffix: str
+    content: str
+}
+
+/// Sharded generation output: deterministically ordered `shards` plus aggregate `stats`.
+@derive(Eq, Show)
+pub struct ShardedGenOutput {
+    shards: Vec<GenShard>
+    stats: GenStats
+}
+
+priv fn format_shard_suffix(index_one_based: u64) -> str {
+    if index_one_based < 10u64 {
+        "_0${index_one_based}"
+    } else {
+        "_${index_one_based}"
+    }
+}
+
 /// Returns true if `ident` is a reserved Blood 0.0.22 keyword or contextual keyword
 /// that should be escaped when generating identifiers.
 pub fn is_blood_keyword(ident: str) -> bool {
@@ -388,90 +410,46 @@ priv fn list_contains_str(xs: [str], needle: str) -> bool {
 
 /// Emit `from_raw` conversion helpers on hand-written enums in `pkg/gtk/gtk.blood` and
 /// `pkg/adw/adw.blood` so GIR methods returning those enums decode cleanly.
-priv fn emit_handwritten_enum_from_raw(mut out: std.bytes.Bytes, ns: GirNamespace, blood_ns: str) {
+priv fn collect_handwritten_enum_from_raw(ns: GirNamespace, blood_ns: str) -> Vec<str> {
+    let blocks: Vec<str> = []
     if blood_ns == "gtk" {
         if ns.find_enum("Orientation") is .Some(_) {
-            out.push_str("\npub fn Orientation.from_raw(raw: i32) -> Option<Orientation> {\n")
-            out.push_str("    match raw {\n")
-            out.push_str("        0i32 => .Some(.Horizontal)\n")
-            out.push_str("        1i32 => .Some(.Vertical)\n")
-            out.push_str("        _ => .None\n")
-            out.push_str("    }\n}\n")
+            blocks.push("pub fn Orientation.from_raw(raw: i32) -> Option<Orientation> {\n    match raw {\n        0i32 => .Some(.Horizontal)\n        1i32 => .Some(.Vertical)\n        _ => .None\n    }\n}\n")
         }
         if ns.find_enum("Align") is .Some(_) {
-            out.push_str("\npub fn Align.from_raw(raw: i32) -> Option<Align> {\n")
-            out.push_str("    match raw {\n")
-            out.push_str("        0i32 => .Some(.Fill)\n")
-            out.push_str("        1i32 => .Some(.Start)\n")
-            out.push_str("        2i32 => .Some(.End)\n")
-            out.push_str("        3i32 => .Some(.Center)\n")
-            out.push_str("        4i32 => .Some(.BaselineFill)\n")
-            out.push_str("        _ => .None\n")
-            out.push_str("    }\n}\n")
+            blocks.push("pub fn Align.from_raw(raw: i32) -> Option<Align> {\n    match raw {\n        0i32 => .Some(.Fill)\n        1i32 => .Some(.Start)\n        2i32 => .Some(.End)\n        3i32 => .Some(.Center)\n        4i32 => .Some(.BaselineFill)\n        _ => .None\n    }\n}\n")
         }
         if ns.find_enum("PolicyType") is .Some(_) {
-            out.push_str("\npub fn Policy.from_raw(raw: i32) -> Option<Policy> {\n")
-            out.push_str("    match raw {\n")
-            out.push_str("        0i32 => .Some(.Always)\n")
-            out.push_str("        1i32 => .Some(.Automatic)\n")
-            out.push_str("        2i32 => .Some(.Never)\n")
-            out.push_str("        3i32 => .Some(.External)\n")
-            out.push_str("        _ => .None\n")
-            out.push_str("    }\n}\n")
+            blocks.push("pub fn Policy.from_raw(raw: i32) -> Option<Policy> {\n    match raw {\n        0i32 => .Some(.Always)\n        1i32 => .Some(.Automatic)\n        2i32 => .Some(.Never)\n        3i32 => .Some(.External)\n        _ => .None\n    }\n}\n")
         }
         if ns.find_enum("SelectionMode") is .Some(_) {
-            out.push_str("\npub fn SelectionMode.from_raw(raw: i32) -> Option<SelectionMode> {\n")
-            out.push_str("    match raw {\n")
-            out.push_str("        0i32 => .Some(.None)\n")
-            out.push_str("        1i32 => .Some(.Single)\n")
-            out.push_str("        2i32 => .Some(.Browse)\n")
-            out.push_str("        3i32 => .Some(.Multiple)\n")
-            out.push_str("        _ => .None\n")
-            out.push_str("    }\n}\n")
+            blocks.push("pub fn SelectionMode.from_raw(raw: i32) -> Option<SelectionMode> {\n    match raw {\n        0i32 => .Some(.None)\n        1i32 => .Some(.Single)\n        2i32 => .Some(.Browse)\n        3i32 => .Some(.Multiple)\n        _ => .None\n    }\n}\n")
         }
     } else if blood_ns == "adw" {
         if ns.find_enum("ColorScheme") is .Some(_) {
-            out.push_str("\npub fn ColorScheme.from_raw(raw: i32) -> Option<ColorScheme> {\n")
-            out.push_str("    match raw {\n")
-            out.push_str("        0i32 => .Some(.Default)\n")
-            out.push_str("        1i32 => .Some(.ForceLight)\n")
-            out.push_str("        2i32 => .Some(.PreferLight)\n")
-            out.push_str("        3i32 => .Some(.PreferDark)\n")
-            out.push_str("        4i32 => .Some(.ForceDark)\n")
-            out.push_str("        _ => .None\n")
-            out.push_str("    }\n}\n")
+            blocks.push("pub fn ColorScheme.from_raw(raw: i32) -> Option<ColorScheme> {\n    match raw {\n        0i32 => .Some(.Default)\n        1i32 => .Some(.ForceLight)\n        2i32 => .Some(.PreferLight)\n        3i32 => .Some(.PreferDark)\n        4i32 => .Some(.ForceDark)\n        _ => .None\n    }\n}\n")
         }
         if ns.find_enum("ToolbarStyle") is .Some(_) {
-            out.push_str("\npub fn ToolbarStyle.from_raw(raw: i32) -> Option<ToolbarStyle> {\n")
-            out.push_str("    match raw {\n")
-            out.push_str("        0i32 => .Some(.Flat)\n")
-            out.push_str("        1i32 => .Some(.Raised)\n")
-            out.push_str("        2i32 => .Some(.RaisedBorder)\n")
-            out.push_str("        _ => .None\n")
-            out.push_str("    }\n}\n")
+            blocks.push("pub fn ToolbarStyle.from_raw(raw: i32) -> Option<ToolbarStyle> {\n    match raw {\n        0i32 => .Some(.Flat)\n        1i32 => .Some(.Raised)\n        2i32 => .Some(.RaisedBorder)\n        _ => .None\n    }\n}\n")
         }
         if ns.find_enum("ResponseAppearance") is .Some(_) {
-            out.push_str("\npub fn ResponseAppearance.from_raw(raw: i32) -> Option<ResponseAppearance> {\n")
-            out.push_str("    match raw {\n")
-            out.push_str("        0i32 => .Some(.Default)\n")
-            out.push_str("        1i32 => .Some(.Suggested)\n")
-            out.push_str("        2i32 => .Some(.Destructive)\n")
-            out.push_str("        _ => .None\n")
-            out.push_str("    }\n}\n")
+            blocks.push("pub fn ResponseAppearance.from_raw(raw: i32) -> Option<ResponseAppearance> {\n    match raw {\n        0i32 => .Some(.Default)\n        1i32 => .Some(.Suggested)\n        2i32 => .Some(.Destructive)\n        _ => .None\n    }\n}\n")
         }
     }
+    blocks
 }
 
-/// Emit `gtk_generated_enums.blood` or `adw_generated_enums.blood` for all allowlisted enums.
-pub fn generate_enums(
+/// Emit sharded `gtk_generated_enums*.blood` or `adw_generated_enums*.blood` files for
+/// parallel compiler staging. `shard_count <= 1` produces a single file.
+pub fn generate_enums_sharded(
     ns: GirNamespace,
     blood_ns: str,
     gir_filename: str,
     allowlist: [str],
-) -> GenOutput {
-    let out = std.bytes.Bytes.with_capacity(65536u64)
+    shard_count: u64,
+) -> ShardedGenOutput {
     let stats = GenStats {}
-    push_header(mut out, gir_filename, ns, blood_ns)
+    let blocks: Vec<str> = []
 
     let i: u64 = 0u64
     while i < allowlist.len() {
@@ -500,22 +478,11 @@ pub fn generate_enums(
 
         let type_name = to_pascal_case(en.name)
         let member_count = en.members.len()
+        let blk = std.bytes.Bytes.with_capacity(512u64)
 
-        out.push_str("\n/// `")
-        if !en.c_type.is_empty() {
-            out.push_str(en.c_type)
-        } else {
-            out.push_str(en.name)
-        }
-        out.push_str("` (")
-        out.push_u64(member_count)
-        out.push_str(" variants, from `")
-        out.push_str(gir_filename)
-        out.push_str("`).\n")
-        out.push_str("@derive(Copy, Eq, Hash, Show)\n")
-        out.push_str("pub enum ")
-        out.push_str(type_name)
-        out.push_str(" {\n")
+        blk.push_str("@derive(Copy, Eq, Hash, Show)\npub enum ")
+        blk.push_str(type_name)
+        blk.push_str(" {\n")
 
         let variants: Vec<str> = []
         let values: Vec<i64> = []
@@ -524,62 +491,113 @@ pub fn generate_enums(
             let vname = to_pascal_case(en.members[m].name)
             let vval = en.members[m].value
             if !variants.contains(vname) {
-                out.push_str("    ")
-                out.push_str(vname)
-                out.push_str("\n")
+                blk.push_str("    ")
+                blk.push_str(vname)
+                blk.push_str("\n")
                 variants.push(move vname)
                 values.push(vval)
             }
             m = m + 1u64
         }
-        out.push_str("}\n\n")
-
-        out.push_str("pub fn ")
-        out.push_str(type_name)
-        out.push_str(".raw(v: ")
-        out.push_str(type_name)
-        out.push_str(") -> i32 {\n    match v {\n")
+        blk.push_str("}\npub fn ")
+        blk.push_str(type_name)
+        blk.push_str(".raw(v: ")
+        blk.push_str(type_name)
+        blk.push_str(") -> i32 {\n    match v {\n")
         let k: u64 = 0u64
         while k < variants.len() {
-            out.push_str("        .")
-            out.push_str(variants[k])
-            out.push_str(" => ")
-            out.push_i64(values[k])
-            out.push_str("i32\n")
+            blk.push_str("        .")
+            blk.push_str(variants[k])
+            blk.push_str(" => ")
+            blk.push_i64(values[k])
+            blk.push_str("i32\n")
             k = k + 1u64
         }
-        out.push_str("    }\n}\n\n")
-
-        out.push_str("pub fn ")
-        out.push_str(type_name)
-        out.push_str(".from_raw(raw: i32) -> Option<")
-        out.push_str(type_name)
-        out.push_str("> {\n    match raw {\n")
+        blk.push_str("    }\n}\npub fn ")
+        blk.push_str(type_name)
+        blk.push_str(".from_raw(raw: i32) -> Option<")
+        blk.push_str(type_name)
+        blk.push_str("> {\n    match raw {\n")
         let seen_vals: Vec<i64> = []
         let r: u64 = 0u64
         while r < variants.len() {
             let val = values[r]
             if !seen_vals.contains(val) {
                 seen_vals.push(val)
-                out.push_str("        ")
-                out.push_i64(val)
-                out.push_str("i32 => .Some(.")
-                out.push_str(variants[r])
-                out.push_str(")\n")
+                blk.push_str("        ")
+                blk.push_i64(val)
+                blk.push_str("i32 => .Some(.")
+                blk.push_str(variants[r])
+                blk.push_str(")\n")
             }
             r = r + 1u64
         }
-        out.push_str("        _ => .None\n    }\n}\n")
+        blk.push_str("        _ => .None\n    }\n}\n")
 
+        blocks.push(bytes_to_str(blk))
         stats.enums_emitted = stats.enums_emitted + 1u64
         stats.enum_variants = stats.enum_variants + variants.len()
         i = i + 1u64
     }
 
-    emit_handwritten_enum_from_raw(mut out, ns, blood_ns)
+    let hw = collect_handwritten_enum_from_raw(ns, blood_ns)
+    let h: u64 = 0u64
+    while h < hw.len() {
+        blocks.push(hw[h].clone())
+        h = h + 1u64
+    }
 
-    let content = bytes_to_str(out)
-    GenOutput { content, stats }
+    let n_shards = if shard_count <= 1u64 { 1u64 } else { shard_count }
+    let shards: Vec<GenShard> = []
+    if blocks.is_empty() || n_shards == 1u64 {
+        let out = std.bytes.Bytes.with_capacity(65536u64)
+        push_header(mut out, gir_filename, ns, blood_ns)
+        let b: u64 = 0u64
+        while b < blocks.len() {
+            out.push_str("\n")
+            out.push_str(blocks[b])
+            b = b + 1u64
+        }
+        shards.push(GenShard { suffix: "", content: bytes_to_str(out) })
+    } else {
+        let chunk = (blocks.len() + n_shards - 1u64) / n_shards
+        let s_idx: u64 = 0u64
+        while s_idx < n_shards {
+            let start = s_idx * chunk
+            if start >= blocks.len() {
+                break
+            }
+            let end = start + chunk
+            if end > blocks.len() {
+                end = blocks.len()
+            }
+            let out = std.bytes.Bytes.with_capacity(32768u64)
+            push_header(mut out, gir_filename, ns, blood_ns)
+            let b = start
+            while b < end {
+                out.push_str("\n")
+                out.push_str(blocks[b])
+                b = b + 1u64
+            }
+            let suffix = if s_idx == 0u64 { "" } else { format_shard_suffix(s_idx + 1u64) }
+            shards.push(GenShard { suffix: move suffix, content: bytes_to_str(out) })
+            s_idx = s_idx + 1u64
+        }
+    }
+
+    ShardedGenOutput { shards, stats }
+}
+
+/// Emit `gtk_generated_enums.blood` or `adw_generated_enums.blood` for all allowlisted enums.
+pub fn generate_enums(
+    ns: GirNamespace,
+    blood_ns: str,
+    gir_filename: str,
+    allowlist: [str],
+) -> GenOutput {
+    let sharded = generate_enums_sharded(ns, blood_ns, gir_filename, allowlist, 1u64)
+    let content = if sharded.shards.is_empty() { "" } else { sharded.shards[0].content.clone() }
+    GenOutput { content, stats: sharded.stats }
 }
 
 priv fn is_bitfield_reserved_method(name: str) -> bool {
@@ -897,8 +915,8 @@ priv fn is_known_adw_type(gir_name: str, adw_allowlist: [str]) -> bool {
     is_existing_adw_struct(bname) || list_contains_str(adw_allowlist, gir_name)
 }
 
-/// Emit widget convenience helpers (`into_widget`, `as_widget`, `with_widget`,
-/// `set_visible`, `set_sensitive`, `add_css_class`, `remove_css_class`).
+/// Emit compact single-line widget convenience helpers (`into_widget`, `as_widget`,
+/// `with_widget`, `set_visible`, `set_sensitive`, `add_css_class`, `remove_css_class`).
 priv fn emit_widget_helpers(
     mut out: std.bytes.Bytes,
     blood_type: str,
@@ -911,27 +929,19 @@ priv fn emit_widget_helpers(
     out.push_str(blood_type)
     out.push_str(">) -> gobject.Owned<")
     out.push_str(widget_type)
-    out.push_str("> {\n    gobject.upcast<")
-    out.push_str(blood_type)
-    out.push_str(", ")
-    out.push_str(widget_type)
-    out.push_str(">(move obj)\n}\n\n")
+    out.push_str("> { gobject.upcast(move obj) }\n")
 
     out.push_str("pub fn ")
     out.push_str(blood_type)
     out.push_str(".as_widget(obj: gobject.Owned<")
     out.push_str(blood_type)
-    out.push_str(">) -> gobject.Handle {\n    gobject.as_handle<")
-    out.push_str(blood_type)
-    out.push_str(">(obj)\n}\n\n")
+    out.push_str(">) -> gobject.Handle { gobject.as_handle(obj) }\n")
 
-    out.push_str("@inline\npub fn ")
+    out.push_str("@inline pub fn ")
     out.push_str(blood_type)
-    out.push_str(".with_widget<R: ?Discard>(\n    obj: gobject.Owned<")
+    out.push_str(".with_widget<R: ?Discard>(obj: gobject.Owned<")
     out.push_str(blood_type)
-    out.push_str(">,\n    f: |gobject.Handle| -> R from { f },\n) -> R {\n    f(gobject.as_handle<")
-    out.push_str(blood_type)
-    out.push_str(">(obj))\n}\n\n")
+    out.push_str(">, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }\n")
 
     out.push_str("pub fn ")
     out.push_str(blood_type)
@@ -939,11 +949,9 @@ priv fn emit_widget_helpers(
     out.push_str(blood_type)
     out.push_str(">, visible: bool) needs { ")
     out.push_str(gtk_sys)
-    out.push_str(" } {\n    ")
+    out.push_str(" } { ")
     out.push_str(gtk_sys)
-    out.push_str(".widget_set_visible(gobject.as_handle<")
-    out.push_str(blood_type)
-    out.push_str(">(obj).raw(), if visible { 1i32 } else { 0i32 })\n}\n\n")
+    out.push_str(".widget_set_visible(gobject.as_handle(obj).raw(), if visible { 1i32 } else { 0i32 }) }\n")
 
     out.push_str("pub fn ")
     out.push_str(blood_type)
@@ -951,11 +959,9 @@ priv fn emit_widget_helpers(
     out.push_str(blood_type)
     out.push_str(">, sensitive: bool) needs { ")
     out.push_str(gtk_sys)
-    out.push_str(" } {\n    ")
+    out.push_str(" } { ")
     out.push_str(gtk_sys)
-    out.push_str(".widget_set_sensitive(gobject.as_handle<")
-    out.push_str(blood_type)
-    out.push_str(">(obj).raw(), if sensitive { 1i32 } else { 0i32 })\n}\n\n")
+    out.push_str(".widget_set_sensitive(gobject.as_handle(obj).raw(), if sensitive { 1i32 } else { 0i32 }) }\n")
 
     out.push_str("pub fn ")
     out.push_str(blood_type)
@@ -963,11 +969,9 @@ priv fn emit_widget_helpers(
     out.push_str(blood_type)
     out.push_str(">, css_class: str) needs { ")
     out.push_str(gtk_sys)
-    out.push_str(" } {\n    ")
+    out.push_str(" } { ")
     out.push_str(gtk_sys)
-    out.push_str(".widget_add_css_class(gobject.as_handle<")
-    out.push_str(blood_type)
-    out.push_str(">(obj).raw(), css_class)\n}\n\n")
+    out.push_str(".widget_add_css_class(gobject.as_handle(obj).raw(), css_class) }\n")
 
     out.push_str("pub fn ")
     out.push_str(blood_type)
@@ -975,21 +979,19 @@ priv fn emit_widget_helpers(
     out.push_str(blood_type)
     out.push_str(">, css_class: str) needs { ")
     out.push_str(gtk_sys)
-    out.push_str(" } {\n    ")
+    out.push_str(" } { ")
     out.push_str(gtk_sys)
-    out.push_str(".widget_remove_css_class(gobject.as_handle<")
-    out.push_str(blood_type)
-    out.push_str(">(obj).raw(), css_class)\n}\n")
+    out.push_str(".widget_remove_css_class(gobject.as_handle(obj).raw(), css_class) }\n")
 }
 
-/// Emit typed upcasts `into_<target>`, `as_<target>`, and `with_<target>`.
+/// Emit compact single-line typed upcasts `into_<target>`, `as_<target>`, and `with_<target>`.
 priv fn emit_parent_upcast(
     mut out: std.bytes.Bytes,
     blood_type: str,
     target_fn_suffix: str,
     target_blood_type: str,
 ) {
-    out.push_str("\npub fn ")
+    out.push_str("pub fn ")
     out.push_str(blood_type)
     out.push_str(".into_")
     out.push_str(target_fn_suffix)
@@ -997,11 +999,7 @@ priv fn emit_parent_upcast(
     out.push_str(blood_type)
     out.push_str(">) -> gobject.Owned<")
     out.push_str(target_blood_type)
-    out.push_str("> {\n    gobject.upcast<")
-    out.push_str(blood_type)
-    out.push_str(", ")
-    out.push_str(target_blood_type)
-    out.push_str(">(move obj)\n}\n\n")
+    out.push_str("> { gobject.upcast(move obj) }\n")
 
     out.push_str("pub fn ")
     out.push_str(blood_type)
@@ -1009,32 +1007,90 @@ priv fn emit_parent_upcast(
     out.push_str(target_fn_suffix)
     out.push_str("(obj: gobject.Owned<")
     out.push_str(blood_type)
-    out.push_str(">) -> gobject.Handle {\n    gobject.as_handle<")
-    out.push_str(blood_type)
-    out.push_str(">(obj)\n}\n\n")
+    out.push_str(">) -> gobject.Handle { gobject.as_handle(obj) }\n")
 
-    out.push_str("@inline\npub fn ")
+    out.push_str("@inline pub fn ")
     out.push_str(blood_type)
     out.push_str(".with_")
     out.push_str(target_fn_suffix)
-    out.push_str("<R: ?Discard>(\n    obj: gobject.Owned<")
+    out.push_str("<R: ?Discard>(obj: gobject.Owned<")
     out.push_str(blood_type)
-    out.push_str(">,\n    f: |gobject.Handle| -> R from { f },\n) -> R {\n    f(gobject.as_handle<")
-    out.push_str(blood_type)
-    out.push_str(">(obj))\n}\n")
+    out.push_str(">, f: |gobject.Handle| -> R from { f }) -> R { f(gobject.as_handle(obj)) }\n")
 }
 
-/// Generate `gtk_generated_hierarchy.blood` (`namespace gtk`) with interface/class phantom
-/// marker structs, parent-chain upcasts, widget helpers, and `<implements>` interface upcasts.
-pub fn generate_gtk_hierarchy(
+priv fn pack_weighted_shards(
+    base_content: str,
+    blocks: [str],
+    weights: [u64],
+    shard_count: u64,
+    gir_filename: str,
+    ns: GirNamespace,
+    blood_ns: str,
+) -> Vec<GenShard> {
+    let shards: Vec<GenShard> = []
+    if shard_count == 0u64 || blocks.is_empty() {
+        let out = std.bytes.Bytes.with_capacity(base_content.len() + 65536u64)
+        out.push_str(base_content)
+        let b: u64 = 0u64
+        while b < blocks.len() {
+            out.push_str(blocks[b])
+            b = b + 1u64
+        }
+        shards.push(GenShard { suffix: "", content: bytes_to_str(out) })
+        return shards
+    }
+
+    shards.push(GenShard { suffix: "", content: base_content.clone() })
+    let total_w: u64 = 0u64
+    let wi: u64 = 0u64
+    while wi < weights.len() {
+        total_w = total_w + weights[wi]
+        wi = wi + 1u64
+    }
+
+    let b_idx: u64 = 0u64
+    let remaining_w = total_w
+    let s_idx: u64 = 0u64
+    while s_idx < shard_count && b_idx < blocks.len() {
+        let rem_shards = shard_count - s_idx
+        let target_w = (remaining_w + rem_shards - 1u64) / rem_shards
+        let cur_w: u64 = 0u64
+        let out = std.bytes.Bytes.with_capacity(32768u64)
+        push_header(mut out, gir_filename, ns, blood_ns)
+        out.push_str("\n")
+        while b_idx < blocks.len() {
+            out.push_str(blocks[b_idx])
+            let w = weights[b_idx]
+            cur_w = cur_w + w
+            if remaining_w >= w {
+                remaining_w = remaining_w - w
+            } else {
+                remaining_w = 0u64
+            }
+            b_idx = b_idx + 1u64
+            if s_idx + 1u64 < shard_count && cur_w >= target_w {
+                break
+            }
+        }
+        shards.push(GenShard { suffix: format_shard_suffix(s_idx + 1u64), content: bytes_to_str(out) })
+        s_idx = s_idx + 1u64
+    }
+    shards
+}
+
+/// Generate sharded `gtk_generated_hierarchy*.blood` (`namespace gtk`) with interface/class
+/// phantom marker structs, parent-chain upcasts, widget helpers, and `<implements>` upcasts.
+/// `upcast_shards == 0` emits everything in a single file.
+pub fn generate_gtk_hierarchy_sharded(
     gtk_ns: GirNamespace,
     gir_filename: str,
     allowlist: [str],
     iface_allowlist: [str],
-) -> GenOutput {
-    let out = std.bytes.Bytes.with_capacity(65536u64)
+    upcast_shards: u64,
+) -> ShardedGenOutput {
+    let base = std.bytes.Bytes.with_capacity(16384u64)
     let stats = GenStats {}
-    push_header(mut out, gir_filename, gtk_ns, "gtk")
+    push_header(mut base, gir_filename, gtk_ns, "gtk")
 
     // Pass 1A: emit phantom marker structs for allowlisted interfaces.
     let has_ifaces = false
@@ -1046,21 +1102,12 @@ pub fn generate_gtk_hierarchy(
             let bname = gtk_blood_struct_name(ifc.name)
             if !is_existing_gtk_struct(bname) {
                 if !has_ifaces {
-                    out.push_str("\n// ---- Generated phantom marker types for allowlisted GTK4 interfaces ----\n")
+                    base.push_str("\n// Generated phantom marker types for allowlisted GTK4 interfaces\n")
                     has_ifaces = true
                 }
-                out.push_str("/// `")
-                out.push_str(ifc.c_type)
-                out.push_str("` (interface, ")
-                out.push_u64(ifc.method_count)
-                out.push_str(" methods, ")
-                out.push_u64(ifc.properties.len())
-                out.push_str(" properties, ")
-                out.push_u64(ifc.signals.len())
-                out.push_str(" signals).\n")
-                out.push_str("@derive(Copy, Eq) pub struct ")
-                out.push_str(bname)
-                out.push_str(" {}\n")
+                base.push_str("@derive(Copy, Eq) pub struct ")
+                base.push_str(bname)
+                base.push_str(" {}\n")
                 stats.interfaces_emitted = stats.interfaces_emitted + 1u64
                 stats.structs_emitted = stats.structs_emitted + 1u64
             }
@@ -1078,28 +1125,20 @@ pub fn generate_gtk_hierarchy(
             let bname = gtk_blood_struct_name(cls.name)
             if !is_existing_gtk_struct(bname) {
                 if !has_new_structs {
-                    out.push_str("\n// ---- Generated phantom marker types for allowlisted GTK4 classes ----\n")
+                    base.push_str("\n// Generated phantom marker types for allowlisted GTK4 classes\n")
                     has_new_structs = true
                 }
-                out.push_str("/// `")
-                out.push_str(cls.c_type)
-                out.push_str("` (parent: `")
-                out.push_str(cls.parent)
-                out.push_str("`, ")
-                out.push_u64(cls.constructor_count)
-                out.push_str(" constructors, ")
-                out.push_u64(cls.method_count)
-                out.push_str(" methods).\n")
-                out.push_str("@derive(Copy, Eq) pub struct ")
-                out.push_str(bname)
-                out.push_str(" {}\n")
+                base.push_str("@derive(Copy, Eq) pub struct ")
+                base.push_str(bname)
+                base.push_str(" {}\n")
                 stats.structs_emitted = stats.structs_emitted + 1u64
             }
         }
         i = i + 1u64
     }
 
-    // Pass 2A: emit prerequisite upcasts for allowlisted GTK4 interfaces.
+    // Pass 2A: emit prerequisite upcasts for allowlisted GTK4 interfaces into base file.
+    let has_prereqs = false
     let ij: u64 = 0u64
     while ij < iface_allowlist.len() {
         let req = iface_allowlist[ij]
@@ -1118,7 +1157,11 @@ pub fn generate_gtk_hierarchy(
                         let suffix = to_snake_case_raw(target_blood)
                         if !emitted_suffixes.contains(suffix) {
                             let _ = emitted_suffixes.insert(suffix.clone())
-                            emit_parent_upcast(mut out, bname, suffix, target_blood)
+                            if !has_prereqs {
+                                base.push_str("\n")
+                                has_prereqs = true
+                            }
+                            emit_parent_upcast(mut base, bname, suffix, target_blood)
                             stats.upcasts_emitted = stats.upcasts_emitted + 1u64
                         }
                     }
@@ -1129,7 +1172,9 @@ pub fn generate_gtk_hierarchy(
         ij = ij + 1u64
     }
 
-    // Pass 2B: emit zero-cost typed upcasts, widget helpers, and `<implements>` interface upcasts.
+    // Pass 2B: collect per-class upcasts, widget helpers, and `<implements>` interface upcasts.
+    let class_blocks: Vec<str> = []
+    let class_weights: Vec<u64> = []
     let j: u64 = 0u64
     while j < allowlist.len() {
         let req = allowlist[j]
@@ -1142,7 +1187,6 @@ pub fn generate_gtk_hierarchy(
         let chain = gtk_ancestor_chain(gtk_ns, cls.parent)
         let is_widget = chain.contains("Widget")
 
-        // Check if this class has any upcasts to emit (widget helpers, known ancestors, or implemented interfaces).
         let has_known_anc = false
         let ca: u64 = 0u64
         while ca < chain.len() {
@@ -1168,37 +1212,17 @@ pub fn generate_gtk_hierarchy(
             continue
         }
 
-        out.push_str("\n// ")
-        out.push_str(cls.c_type)
-        out.push_str(" (parent: ")
-        if !chain.is_empty() {
-            let c_idx: u64 = 0u64
-            while c_idx < chain.len() {
-                if c_idx > 0u64 {
-                    out.push_str(" -> ")
-                }
-                out.push_str("Gtk.")
-                out.push_str(chain[c_idx])
-                c_idx = c_idx + 1u64
-            }
-        } else {
-            out.push_str(cls.parent)
-        }
-        out.push_str("; ")
-        out.push_u64(cls.constructor_count)
-        out.push_str(" constructors, ")
-        out.push_u64(cls.method_count)
-        out.push_str(" methods)\n")
-
+        let blk = std.bytes.Bytes.with_capacity(1024u64)
         let emitted_suffixes = Set.new<str>()
+        let weight: u64 = 0u64
 
         if is_widget {
-            emit_widget_helpers(mut out, bname, "Widget", "GtkSys")
+            emit_widget_helpers(mut blk, bname, "Widget", "GtkSys")
             let _ = emitted_suffixes.insert("widget")
             stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+            weight = weight + 7u64
         }
 
-        // Intermediate ancestor upcasts
         let a: u64 = 0u64
         while a < chain.len() {
             let anc = chain[a]
@@ -1207,14 +1231,14 @@ pub fn generate_gtk_hierarchy(
                 let suffix = to_snake_case_raw(anc_blood)
                 if !emitted_suffixes.contains(suffix) {
                     let _ = emitted_suffixes.insert(suffix.clone())
-                    emit_parent_upcast(mut out, bname, suffix, anc_blood)
+                    emit_parent_upcast(mut blk, bname, suffix, anc_blood)
                     stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+                    weight = weight + 3u64
                 }
             }
             a = a + 1u64
         }
 
-        // `<implements>` interface upcasts
         let im: u64 = 0u64
         while im < cls.implements.len() {
             let imp = cls.implements[im]
@@ -1223,19 +1247,42 @@ pub fn generate_gtk_hierarchy(
                 let suffix = to_snake_case_raw(ifc_blood)
                 if !emitted_suffixes.contains(suffix) {
                     let _ = emitted_suffixes.insert(suffix.clone())
-                    emit_parent_upcast(mut out, bname, suffix, ifc_blood)
+                    emit_parent_upcast(mut blk, bname, suffix, ifc_blood)
                     stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+                    weight = weight + 3u64
                 }
             }
             im = im + 1u64
         }
 
+        class_blocks.push(bytes_to_str(blk))
+        class_weights.push(weight)
         stats.classes_processed = stats.classes_processed + 1u64
         j = j + 1u64
     }
 
-    let content = bytes_to_str(out)
-    GenOutput { content, stats }
+    let shards = pack_weighted_shards(
+        bytes_to_str(base),
+        class_blocks,
+        class_weights,
+        upcast_shards,
+        gir_filename,
+        gtk_ns,
+        "gtk",
+    )
+    ShardedGenOutput { shards, stats }
+}
+
+/// Generate `gtk_generated_hierarchy.blood` (`namespace gtk`) as a single file.
+pub fn generate_gtk_hierarchy(
+    gtk_ns: GirNamespace,
+    gir_filename: str,
+    allowlist: [str],
+    iface_allowlist: [str],
+) -> GenOutput {
+    let sharded = generate_gtk_hierarchy_sharded(gtk_ns, gir_filename, allowlist, iface_allowlist, 0u64)
+    let content = if sharded.shards.is_empty() { "" } else { sharded.shards[0].content.clone() }
+    GenOutput { content, stats: sharded.stats }
 }
 
 /// Qualified ancestor entry along an Adw -> Gtk inheritance chain.
@@ -1303,9 +1350,10 @@ priv fn chain_has_gtk_widget(chain: [QualifiedAncestor]) -> bool {
     false
 }
 
-/// Generate `adw_generated_hierarchy.blood` (`namespace adw`) with interface/class phantom
-/// marker structs, `gtk.Widget` helpers, parent-chain upcasts, and `<implements>` interface upcasts.
-pub fn generate_adw_hierarchy(
+/// Generate sharded `adw_generated_hierarchy*.blood` (`namespace adw`) with interface/class
+/// phantom marker structs, `gtk.Widget` helpers, parent-chain upcasts, and `<implements>` upcasts.
+/// `upcast_shards == 0` emits everything in a single file.
+pub fn generate_adw_hierarchy_sharded(
     adw_ns: GirNamespace,
     gtk_ns: GirNamespace,
     gir_filename: str,
@@ -1313,10 +1361,11 @@ pub fn generate_adw_hierarchy(
     gtk_allowlist: [str],
     adw_iface_allowlist: [str],
     gtk_iface_allowlist: [str],
-) -> GenOutput {
-    let out = std.bytes.Bytes.with_capacity(65536u64)
+    upcast_shards: u64,
+) -> ShardedGenOutput {
+    let base = std.bytes.Bytes.with_capacity(16384u64)
     let stats = GenStats {}
-    push_header(mut out, gir_filename, adw_ns, "adw")
+    push_header(mut base, gir_filename, adw_ns, "adw")
 
     // Pass 1A: emit phantom marker structs for allowlisted Adw interfaces.
     let has_ifaces = false
@@ -1328,21 +1377,12 @@ pub fn generate_adw_hierarchy(
             let bname = adw_blood_struct_name(ifc.name)
             if !is_existing_adw_struct(bname) {
                 if !has_ifaces {
-                    out.push_str("\n// ---- Generated phantom marker types for allowlisted Libadwaita interfaces ----\n")
+                    base.push_str("\n// Generated phantom marker types for allowlisted Libadwaita interfaces\n")
                     has_ifaces = true
                 }
-                out.push_str("/// `")
-                out.push_str(ifc.c_type)
-                out.push_str("` (interface, ")
-                out.push_u64(ifc.method_count)
-                out.push_str(" methods, ")
-                out.push_u64(ifc.properties.len())
-                out.push_str(" properties, ")
-                out.push_u64(ifc.signals.len())
-                out.push_str(" signals).\n")
-                out.push_str("@derive(Copy, Eq) pub struct ")
-                out.push_str(bname)
-                out.push_str(" {}\n")
+                base.push_str("@derive(Copy, Eq) pub struct ")
+                base.push_str(bname)
+                base.push_str(" {}\n")
                 stats.interfaces_emitted = stats.interfaces_emitted + 1u64
                 stats.structs_emitted = stats.structs_emitted + 1u64
             }
@@ -1360,28 +1400,20 @@ pub fn generate_adw_hierarchy(
             let bname = adw_blood_struct_name(cls.name)
             if !is_existing_adw_struct(bname) {
                 if !has_new_structs {
-                    out.push_str("\n// ---- Generated phantom marker types for allowlisted Libadwaita classes ----\n")
+                    base.push_str("\n// Generated phantom marker types for allowlisted Libadwaita classes\n")
                     has_new_structs = true
                 }
-                out.push_str("/// `")
-                out.push_str(cls.c_type)
-                out.push_str("` (parent: `")
-                out.push_str(cls.parent)
-                out.push_str("`, ")
-                out.push_u64(cls.constructor_count)
-                out.push_str(" constructors, ")
-                out.push_u64(cls.method_count)
-                out.push_str(" methods).\n")
-                out.push_str("@derive(Copy, Eq) pub struct ")
-                out.push_str(bname)
-                out.push_str(" {}\n")
+                base.push_str("@derive(Copy, Eq) pub struct ")
+                base.push_str(bname)
+                base.push_str(" {}\n")
                 stats.structs_emitted = stats.structs_emitted + 1u64
             }
         }
         i = i + 1u64
     }
 
-    // Pass 2A: emit prerequisite upcasts for allowlisted Adw interfaces.
+    // Pass 2A: emit prerequisite upcasts for allowlisted Adw interfaces into base file.
+    let has_prereqs = false
     let ij: u64 = 0u64
     while ij < adw_iface_allowlist.len() {
         let req = adw_iface_allowlist[ij]
@@ -1401,7 +1433,11 @@ pub fn generate_adw_hierarchy(
                         let suffix = to_snake_case_raw(target_blood)
                         if !emitted_suffixes.contains(suffix) {
                             let _ = emitted_suffixes.insert(suffix.clone())
-                            emit_parent_upcast(mut out, bname, suffix, "gtk.${target_blood}")
+                            if !has_prereqs {
+                                base.push_str("\n")
+                                has_prereqs = true
+                            }
+                            emit_parent_upcast(mut base, bname, suffix, "gtk.${target_blood}")
                             stats.upcasts_emitted = stats.upcasts_emitted + 1u64
                         }
                     }
@@ -1410,7 +1446,11 @@ pub fn generate_adw_hierarchy(
                     let suffix = to_snake_case_raw(target_blood)
                     if !emitted_suffixes.contains(suffix) {
                         let _ = emitted_suffixes.insert(suffix.clone())
-                        emit_parent_upcast(mut out, bname, suffix, target_blood)
+                        if !has_prereqs {
+                            base.push_str("\n")
+                            has_prereqs = true
+                        }
+                        emit_parent_upcast(mut base, bname, suffix, target_blood)
                         stats.upcasts_emitted = stats.upcasts_emitted + 1u64
                     }
                 }
@@ -1420,7 +1460,9 @@ pub fn generate_adw_hierarchy(
         ij = ij + 1u64
     }
 
-    // Pass 2B: emit zero-cost typed upcasts for allowlisted Adw classes.
+    // Pass 2B: collect zero-cost typed upcasts for allowlisted Adw classes.
+    let class_blocks: Vec<str> = []
+    let class_weights: Vec<u64> = []
     let j: u64 = 0u64
     while j < adw_allowlist.len() {
         let req = adw_allowlist[j]
@@ -1469,38 +1511,17 @@ pub fn generate_adw_hierarchy(
             continue
         }
 
-        out.push_str("\n// ")
-        out.push_str(cls.c_type)
-        out.push_str(" (parent: ")
-        if !chain.is_empty() {
-            let c_idx: u64 = 0u64
-            while c_idx < chain.len() {
-                if c_idx > 0u64 {
-                    out.push_str(" -> ")
-                }
-                out.push_str(chain[c_idx].ns)
-                out.push_str(".")
-                out.push_str(chain[c_idx].name)
-                c_idx = c_idx + 1u64
-            }
-        } else {
-            out.push_str(cls.parent)
-        }
-        out.push_str("; ")
-        out.push_u64(cls.constructor_count)
-        out.push_str(" constructors, ")
-        out.push_u64(cls.method_count)
-        out.push_str(" methods)\n")
-
+        let blk = std.bytes.Bytes.with_capacity(1024u64)
         let emitted_suffixes = Set.new<str>()
+        let weight: u64 = 0u64
 
         if is_widget {
-            emit_widget_helpers(mut out, bname, "gtk.Widget", "gtk.GtkSys")
+            emit_widget_helpers(mut blk, bname, "gtk.Widget", "gtk.GtkSys")
             let _ = emitted_suffixes.insert("widget")
             stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+            weight = weight + 7u64
         }
 
-        // Ancestor upcasts across `Adw` and `Gtk`
         let a: u64 = 0u64
         while a < chain.len() {
             let anc = chain[a]
@@ -1513,8 +1534,9 @@ pub fn generate_adw_hierarchy(
                 let suffix = to_snake_case_raw(anc_blood)
                 if !emitted_suffixes.contains(suffix) {
                     let _ = emitted_suffixes.insert(suffix.clone())
-                    emit_parent_upcast(mut out, bname, suffix, anc_blood)
+                    emit_parent_upcast(mut blk, bname, suffix, anc_blood)
                     stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+                    weight = weight + 3u64
                 }
             } else if anc.ns == "Gtk" && is_known_gtk_type(anc.name, gtk_allowlist) {
                 let anc_blood = gtk_blood_struct_name(anc.name)
@@ -1527,14 +1549,14 @@ pub fn generate_adw_hierarchy(
                 }
                 if !emitted_suffixes.contains(suffix) {
                     let _ = emitted_suffixes.insert(suffix.clone())
-                    emit_parent_upcast(mut out, bname, suffix, qual_type)
+                    emit_parent_upcast(mut blk, bname, suffix, qual_type)
                     stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+                    weight = weight + 3u64
                 }
             }
             a = a + 1u64
         }
 
-        // `<implements>` interface upcasts (Adw + Gtk.*)
         let im: u64 = 0u64
         while im < cls.implements.len() {
             let imp = cls.implements[im]
@@ -1543,8 +1565,9 @@ pub fn generate_adw_hierarchy(
                 let suffix = to_snake_case_raw(ifc_blood)
                 if !emitted_suffixes.contains(suffix) {
                     let _ = emitted_suffixes.insert(suffix.clone())
-                    emit_parent_upcast(mut out, bname, suffix, ifc_blood)
+                    emit_parent_upcast(mut blk, bname, suffix, ifc_blood)
                     stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+                    weight = weight + 3u64
                 }
             } else if imp.starts_with("Gtk.") {
                 let sub = imp[4..imp.len()].clone()
@@ -1553,20 +1576,55 @@ pub fn generate_adw_hierarchy(
                     let suffix = to_snake_case_raw(ifc_blood)
                     if !emitted_suffixes.contains(suffix) {
                         let _ = emitted_suffixes.insert(suffix.clone())
-                        emit_parent_upcast(mut out, bname, suffix, "gtk.${ifc_blood}")
+                        emit_parent_upcast(mut blk, bname, suffix, "gtk.${ifc_blood}")
                         stats.upcasts_emitted = stats.upcasts_emitted + 1u64
+                        weight = weight + 3u64
                     }
                 }
             }
             im = im + 1u64
         }
 
+        class_blocks.push(bytes_to_str(blk))
+        class_weights.push(weight)
         stats.classes_processed = stats.classes_processed + 1u64
         j = j + 1u64
     }
 
-    let content = bytes_to_str(out)
-    GenOutput { content, stats }
+    let shards = pack_weighted_shards(
+        bytes_to_str(base),
+        class_blocks,
+        class_weights,
+        upcast_shards,
+        gir_filename,
+        adw_ns,
+        "adw",
+    )
+    ShardedGenOutput { shards, stats }
+}
+
+/// Generate `adw_generated_hierarchy.blood` (`namespace adw`) as a single file.
+pub fn generate_adw_hierarchy(
+    adw_ns: GirNamespace,
+    gtk_ns: GirNamespace,
+    gir_filename: str,
+    adw_allowlist: [str],
+    gtk_allowlist: [str],
+    adw_iface_allowlist: [str],
+    gtk_iface_allowlist: [str],
+) -> GenOutput {
+    let sharded = generate_adw_hierarchy_sharded(
+        adw_ns,
+        gtk_ns,
+        gir_filename,
+        adw_allowlist,
+        gtk_allowlist,
+        adw_iface_allowlist,
+        gtk_iface_allowlist,
+        0u64,
+    )
+    let content = if sharded.shards.is_empty() { "" } else { sharded.shards[0].content.clone() }
+    GenOutput { content, stats: sharded.stats }
 }
 
 priv fn escape_str_lit(raw: str) -> str {
@@ -1663,10 +1721,9 @@ priv fn emit_signals_and_props_for_type(
                 out.push_str(blood_type)
                 out.push_str(".")
                 out.push_str(conn_name)
-                out.push_str("(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } {\n")
-                out.push_str("    gobject.GObjectSys.connect_void(obj.raw(), \"")
+                out.push_str("(obj: gobject.Handle, slot: u32) -> u64 needs { gobject.GObjectSys } { gobject.GObjectSys.connect_void(obj.raw(), \"")
                 out.push_str(lit)
-                out.push_str("\", slot)\n}\n")
+                out.push_str("\", slot) }\n")
                 stats.void_signal_connectors = stats.void_signal_connectors + 1u64
             }
         }
@@ -2152,15 +2209,216 @@ pub struct MethodGenTarget {
     gir_filename: str
 }
 
-/// Generate `gtk_generated_methods.blood` (`GtkGirSys`) or `adw_generated_methods.blood` (`AdwGirSys`)
-/// with direct C-symbol FFI bindings and safe typed Blood wrappers for constructors and methods
-/// across allowlisted classes and interfaces.
-pub fn generate_methods(
+/// Emit one compact safe Blood wrapper for a collected GIR constructor or method.
+priv fn emit_method_wrapper(mut out: std.bytes.Bytes, em: EmittedCallable, service_name: str) {
+    let has_utf8_param = callable_has_utf8_param(em.params)
+    let needs_gobj = (em.is_constructor && em.adopt_floating)
+        || (em.ret is .Utf8 { transfer_full: true, .. })
+
+    out.push_str("pub fn ")
+    out.push_str(em.class_blood)
+    out.push_str(".")
+    out.push_str(em.method_name)
+    out.push_str("(")
+    let first_p = true
+    if !em.is_constructor {
+        out.push_str("obj: gobject.Handle")
+        first_p = false
+    }
+    let p_i: u64 = 0u64
+    while p_i < em.params.len() {
+        if !first_p {
+            out.push_str(", ")
+        }
+        out.push_str(em.params[p_i].name)
+        out.push_str(": ")
+        out.push_str(direct_type_param_blood(em.params[p_i].ty))
+        first_p = false
+        p_i = p_i + 1u64
+    }
+    out.push_str(")")
+
+    if em.is_constructor {
+        out.push_str(" -> gobject.Owned<")
+        out.push_str(em.class_blood)
+        out.push_str(">")
+    } else {
+        let ret_blood = direct_type_return_blood(em.ret)
+        if !ret_blood.is_empty() {
+            out.push_str(" -> ")
+            out.push_str(ret_blood)
+        }
+    }
+
+    out.push_str(" needs { ")
+    out.push_str(service_name)
+    if needs_gobj {
+        out.push_str(", gobject.GObjectSys")
+    }
+    out.push_str(" }")
+    if em.is_constructor {
+        out.push_str(" fails { gobject.GError }")
+    }
+
+    // Build service call expression with inline `gir_to_cstr` / `gir_to_opt_cstr` conversions.
+    let call_buf = std.bytes.Bytes.with_capacity(160u64)
+    call_buf.push_str(service_name)
+    call_buf.push_str(".")
+    call_buf.push_str(em.c_identifier)
+    call_buf.push_str("(")
+    let first_arg = true
+    if !em.is_constructor {
+        call_buf.push_str("obj.raw()")
+        first_arg = false
+    }
+    let a_i: u64 = 0u64
+    while a_i < em.params.len() {
+        if !first_arg {
+            call_buf.push_str(", ")
+        }
+        let pname = em.params[a_i].name
+        match em.params[a_i].ty {
+            .Bool => {
+                call_buf.push_str("if ")
+                call_buf.push_str(pname)
+                call_buf.push_str(" { 1i32 } else { 0i32 }")
+            }
+            .CSize => {
+                call_buf.push_str("std.ffi.CSize.from_u64(")
+                call_buf.push_str(pname)
+                call_buf.push_str(")")
+            }
+            .CSsize => {
+                call_buf.push_str("std.ffi.CSsize.from_i64(")
+                call_buf.push_str(pname)
+                call_buf.push_str(")")
+            }
+            .Enum { .. } | .Bitfield { .. } => {
+                call_buf.push_str(pname)
+                call_buf.push_str(".raw()")
+            }
+            .Utf8 { nullable, .. } => {
+                call_buf.push_str(if nullable { "gir_to_opt_cstr(" } else { "gir_to_cstr(" })
+                call_buf.push_str(pname)
+                call_buf.push_str(")")
+            }
+            .Handle { nullable } => {
+                if nullable {
+                    call_buf.push_str("gir_opt_handle_raw(")
+                    call_buf.push_str(pname)
+                    call_buf.push_str(")")
+                } else {
+                    call_buf.push_str(pname)
+                    call_buf.push_str(".raw()")
+                }
+            }
+            .Prim { .. } | .Void => {
+                call_buf.push_str(pname)
+            }
+        }
+        first_arg = false
+        a_i = a_i + 1u64
+    }
+    call_buf.push_str(")")
+    let call_expr = bytes_to_str(call_buf)
+
+    if em.is_constructor {
+        let adopt_fn = if em.adopt_floating { "gobject.adopt_floating" } else { "gobject.adopt_full" }
+        let what_lit = escape_str_lit(if !em.class_c_type.is_empty() { em.class_c_type } else { em.class_blood })
+        if has_utf8_param {
+            out.push_str(" {\n    let raw = provide { std.mem.Arena } { ")
+            out.push_str(call_expr)
+            out.push_str(" }\n    ")
+            out.push_str(adopt_fn)
+            out.push_str("<")
+            out.push_str(em.class_blood)
+            out.push_str(">(raw, \"")
+            out.push_str(what_lit)
+            out.push_str("\")?\n}\n")
+        } else {
+            out.push_str(" { ")
+            out.push_str(adopt_fn)
+            out.push_str("<")
+            out.push_str(em.class_blood)
+            out.push_str(">(")
+            out.push_str(call_expr)
+            out.push_str(", \"")
+            out.push_str(what_lit)
+            out.push_str("\")? }\n")
+        }
+    } else {
+        let ret_expr_buf = std.bytes.Bytes.with_capacity(call_expr.len() + 64u64)
+        match em.ret {
+            .Void | .Prim { .. } => {
+                ret_expr_buf.push_str(call_expr)
+            }
+            .Bool => {
+                ret_expr_buf.push_str(call_expr)
+                ret_expr_buf.push_str(" != 0i32")
+            }
+            .CSize => {
+                ret_expr_buf.push_str(call_expr)
+                ret_expr_buf.push_str(".to_u64()")
+            }
+            .CSsize => {
+                ret_expr_buf.push_str(call_expr)
+                ret_expr_buf.push_str(".to_i64()")
+            }
+            .Enum { blood_ty } => {
+                ret_expr_buf.push_str(blood_ty)
+                ret_expr_buf.push_str(".from_raw(")
+                ret_expr_buf.push_str(call_expr)
+                ret_expr_buf.push_str(")")
+            }
+            .Bitfield { blood_ty } => {
+                ret_expr_buf.push_str(blood_ty)
+                ret_expr_buf.push_str(".from_raw(")
+                ret_expr_buf.push_str(call_expr)
+                ret_expr_buf.push_str(")")
+            }
+            .Utf8 { transfer_full, .. } => {
+                ret_expr_buf.push_str(if transfer_full { "gir_from_cstr_owned(" } else { "gir_from_cstr_borrowed(" })
+                ret_expr_buf.push_str(call_expr)
+                ret_expr_buf.push_str(")")
+            }
+            .Handle { nullable } => {
+                if nullable {
+                    ret_expr_buf.push_str("gir_opt_handle(")
+                    ret_expr_buf.push_str(call_expr)
+                    ret_expr_buf.push_str(")")
+                } else {
+                    ret_expr_buf.push_str("gobject.Handle.from_raw(")
+                    ret_expr_buf.push_str(call_expr)
+                    ret_expr_buf.push_str(")")
+                }
+            }
+        }
+        let ret_expr = bytes_to_str(ret_expr_buf)
+
+        if has_utf8_param {
+            out.push_str(" { provide { std.mem.Arena } { ")
+            out.push_str(ret_expr)
+            out.push_str(" } }\n")
+        } else {
+            out.push_str(" { ")
+            out.push_str(ret_expr)
+            out.push_str(" }\n")
+        }
+    }
+}
+
+/// Generate sharded `gtk_generated_methods*.blood` (`GtkGirSys`) or
+/// `adw_generated_methods*.blood` (`AdwGirSys`) for parallel compiler staging.
+/// `wrapper_shards == 0` emits extern service + helpers + all wrappers in a single file;
+/// `wrapper_shards > 0` keeps extern service + helpers in the base file and distributes
+/// wrappers evenly across `_01`..`_NN` shard files.
+pub fn generate_methods_sharded(
     ns: GirNamespace,
     gtk_ns: GirNamespace,
     target: MethodGenTarget,
     ctx: MethodGenContext,
-) -> GenOutput {
+    wrapper_shards: u64,
+) -> ShardedGenOutput {
     let blood_ns = target.blood_ns
     let service_name = target.service_name
     let c_prefix = target.c_prefix
@@ -2232,6 +2490,9 @@ pub fn generate_methods(
             let mapped_params: Vec<MappedParam> = []
             let used_param_names = Set.new<str>()
             let _ = used_param_names.insert("raw")
+            let _ = used_param_names.insert("gir_to_cstr")
+            let _ = used_param_names.insert("gir_to_opt_cstr")
+            let _ = used_param_names.insert("gir_opt_handle_raw")
             let params_ok = true
             let p_idx: u64 = 0u64
             while p_idx < c.params.len() {
@@ -2258,7 +2519,7 @@ pub fn generate_methods(
                 } else {
                     sanitize_param_name(p.name)
                 }
-                let pname = if used_param_names.contains(base_pname) || base_pname.starts_with("cs_arg_") {
+                let pname = if used_param_names.contains(base_pname) {
                     let cand = "${base_pname}_arg"
                     let k: u64 = 2u64
                     while used_param_names.contains(cand) {
@@ -2279,7 +2540,6 @@ pub fn generate_methods(
                 continue
             }
 
-            // Record helper usage now that this constructor is accepted.
             let u_idx: u64 = 0u64
             while u_idx < mapped_params.len() {
                 match mapped_params[u_idx].ty {
@@ -2351,6 +2611,9 @@ pub fn generate_methods(
             let mapped_params: Vec<MappedParam> = []
             let used_param_names = Set.new<str>()
             let _ = used_param_names.insert("obj")
+            let _ = used_param_names.insert("gir_to_cstr")
+            let _ = used_param_names.insert("gir_to_opt_cstr")
+            let _ = used_param_names.insert("gir_opt_handle_raw")
             let params_ok = true
             let p_idx: u64 = 0u64
             while p_idx < m.params.len() {
@@ -2377,7 +2640,7 @@ pub fn generate_methods(
                 } else {
                     sanitize_param_name(p.name)
                 }
-                let pname = if used_param_names.contains(base_pname) || base_pname.starts_with("cs_arg_") {
+                let pname = if used_param_names.contains(base_pname) {
                     let cand = "${base_pname}_arg"
                     let k: u64 = 2u64
                     while used_param_names.contains(cand) {
@@ -2506,6 +2769,9 @@ pub fn generate_methods(
             let mapped_params: Vec<MappedParam> = []
             let used_param_names = Set.new<str>()
             let _ = used_param_names.insert("obj")
+            let _ = used_param_names.insert("gir_to_cstr")
+            let _ = used_param_names.insert("gir_to_opt_cstr")
+            let _ = used_param_names.insert("gir_opt_handle_raw")
             let params_ok = true
             let p_idx: u64 = 0u64
             while p_idx < m.params.len() {
@@ -2532,7 +2798,7 @@ pub fn generate_methods(
                 } else {
                     sanitize_param_name(p.name)
                 }
-                let pname = if used_param_names.contains(base_pname) || base_pname.starts_with("cs_arg_") {
+                let pname = if used_param_names.contains(base_pname) {
                     let cand = "${base_pname}_arg"
                     let k: u64 = 2u64
                     while used_param_names.contains(cand) {
@@ -2611,8 +2877,8 @@ pub fn generate_methods(
     }
 
     if emitted.is_empty() {
-        let content = bytes_to_str(out)
-        return GenOutput { content, stats }
+        let shards: Vec<GenShard> = [GenShard { suffix: "", content: bytes_to_str(out) }]
+        return ShardedGenOutput { shards, stats }
     }
 
     // Pass 1: emit `pub extern service <service_name>` with direct C symbols.
@@ -2660,40 +2926,25 @@ pub fn generate_methods(
     }
     out.push_str("}\n")
 
-    // Emit only the private FFI marshalling helpers actually used in this file.
+    // Emit only the private FFI marshalling helpers actually used in this namespace.
     if uses_to_cstr {
         out.push_str("\npriv fn gir_to_cstr(s: str) -> std.ffi.CStr needs { std.mem.Arena } {\n")
-        out.push_str("    try { std.ffi.CStr.from_str(s)? } catch { std.Malformed { at } => {\n")
-        out.push_str("        let _ = at\n")
-        out.push_str("        c\"\"\n")
-        out.push_str("    } }\n}\n")
+        out.push_str("    try { std.ffi.CStr.from_str(s)? } catch { std.Malformed { at } => { let _ = at; c\"\" } }\n}\n")
     }
     if uses_to_opt_cstr {
-        out.push_str("\npriv fn gir_to_opt_cstr(s: Option<str>) -> Option<std.ffi.CStr> needs { std.mem.Arena } {\n")
-        out.push_str("    match s {\n")
-        out.push_str("        .Some(v) => .Some(gir_to_cstr(v))\n")
-        out.push_str("        .None => .None\n")
-        out.push_str("    }\n}\n")
+        out.push_str("priv fn gir_to_opt_cstr(s: Option<str>) -> Option<std.ffi.CStr> needs { std.mem.Arena } {\n")
+        out.push_str("    match s { .Some(v) => .Some(gir_to_cstr(v)), .None => .None }\n}\n")
     }
     if uses_from_cstr_borrowed {
-        out.push_str("\npriv fn gir_from_cstr_borrowed(raw: Option<std.ffi.CStr>) -> Option<str> {\n")
-        out.push_str("    match raw {\n")
-        out.push_str("        .Some(cs) => try { .Some(cs.to_str()?) } catch { std.Malformed { at } => {\n")
-        out.push_str("            let _ = at\n")
-        out.push_str("            .None\n")
-        out.push_str("        } }\n")
-        out.push_str("        .None => .None\n")
-        out.push_str("    }\n}\n")
+        out.push_str("priv fn gir_from_cstr_borrowed(raw: Option<std.ffi.CStr>) -> Option<str> {\n")
+        out.push_str("    match raw { .Some(cs) => try { .Some(cs.to_str()?) } catch { std.Malformed { at } => { let _ = at; .None } }, .None => .None }\n}\n")
     }
     if uses_from_cstr_owned {
-        out.push_str("\npriv fn gir_from_cstr_owned(raw: Option<std.ffi.CStr>) -> Option<str> needs { gobject.GObjectSys } {\n")
+        out.push_str("priv fn gir_from_cstr_owned(raw: Option<std.ffi.CStr>) -> Option<str> needs { gobject.GObjectSys } {\n")
         out.push_str("    match raw {\n")
         out.push_str("        .Some(cs) => {\n")
         out.push_str("            let ptr = cs.as_ptr()\n")
-        out.push_str("            let res: Option<str> = try { .Some(cs.to_str()?) } catch { std.Malformed { at } => {\n")
-        out.push_str("                let _ = at\n")
-        out.push_str("                .None\n")
-        out.push_str("            } }\n")
+        out.push_str("            let res: Option<str> = try { .Some(cs.to_str()?) } catch { std.Malformed { at } => { let _ = at; .None } }\n")
         out.push_str("            gobject.GObjectSys.free_ptr(ptr)\n")
         out.push_str("            res\n")
         out.push_str("        }\n")
@@ -2701,258 +2952,60 @@ pub fn generate_methods(
         out.push_str("    }\n}\n")
     }
     if uses_opt_handle {
-        out.push_str("\npriv fn gir_opt_handle(raw: u64) -> Option<gobject.Handle> {\n")
-        out.push_str("    if raw == 0u64 { .None } else { .Some(gobject.Handle.from_raw(raw)) }\n}\n")
+        out.push_str("priv fn gir_opt_handle(raw: u64) -> Option<gobject.Handle> { if raw == 0u64 { .None } else { .Some(gobject.Handle.from_raw(raw)) } }\n")
     }
     if uses_opt_handle_raw {
-        out.push_str("\npriv fn gir_opt_handle_raw(h: Option<gobject.Handle>) -> u64 {\n")
-        out.push_str("    match h {\n")
-        out.push_str("        .Some(v) => v.raw()\n")
-        out.push_str("        .None => 0u64\n")
-        out.push_str("    }\n}\n")
+        out.push_str("priv fn gir_opt_handle_raw(h: Option<gobject.Handle>) -> u64 { match h { .Some(v) => v.raw(), .None => 0u64 } }\n")
     }
 
-    // Pass 2: emit safe typed Blood wrappers for constructors and methods.
-    let current_class = ""
-    let w_idx: u64 = 0u64
-    while w_idx < emitted.len() {
-        let em = emitted[w_idx]
-        if em.class_blood != current_class {
-            current_class = em.class_blood.clone()
-            out.push_str("\n// ---- ")
-            if !em.class_c_type.is_empty() {
-                out.push_str(em.class_c_type)
-            } else {
-                out.push_str(em.class_blood)
+    // Pass 2: emit compact safe typed Blood wrappers (inline or across deterministic shards).
+    let shards: Vec<GenShard> = []
+    if wrapper_shards == 0u64 {
+        out.push_str("\n")
+        let w_idx: u64 = 0u64
+        while w_idx < emitted.len() {
+            emit_method_wrapper(mut out, emitted[w_idx], service_name)
+            w_idx = w_idx + 1u64
+        }
+        shards.push(GenShard { suffix: "", content: bytes_to_str(out) })
+    } else {
+        shards.push(GenShard { suffix: "", content: bytes_to_str(out) })
+        let chunk = (emitted.len() + wrapper_shards - 1u64) / wrapper_shards
+        let s_idx: u64 = 0u64
+        while s_idx < wrapper_shards {
+            let start = s_idx * chunk
+            if start >= emitted.len() {
+                break
             }
-            out.push_str(" (`")
-            out.push_str(em.class_blood)
-            out.push_str("`) ----\n")
-        }
-
-        let has_utf8_param = callable_has_utf8_param(em.params)
-        let needs_gobj = (em.is_constructor && em.adopt_floating)
-            || (em.ret is .Utf8 { transfer_full: true, .. })
-
-        out.push_str("\npub fn ")
-        out.push_str(em.class_blood)
-        out.push_str(".")
-        out.push_str(em.method_name)
-        out.push_str("(")
-        let first_p = true
-        if !em.is_constructor {
-            out.push_str("obj: gobject.Handle")
-            first_p = false
-        }
-        let p_i: u64 = 0u64
-        while p_i < em.params.len() {
-            if !first_p {
-                out.push_str(", ")
+            let end = start + chunk
+            if end > emitted.len() {
+                end = emitted.len()
             }
-            out.push_str(em.params[p_i].name)
-            out.push_str(": ")
-            out.push_str(direct_type_param_blood(em.params[p_i].ty))
-            first_p = false
-            p_i = p_i + 1u64
-        }
-        out.push_str(")")
-
-        if em.is_constructor {
-            out.push_str(" -> gobject.Owned<")
-            out.push_str(em.class_blood)
-            out.push_str(">")
-        } else {
-            let ret_blood = direct_type_return_blood(em.ret)
-            if !ret_blood.is_empty() {
-                out.push_str(" -> ")
-                out.push_str(ret_blood)
+            let shard_buf = std.bytes.Bytes.with_capacity(32768u64)
+            push_header(mut shard_buf, gir_filename, ns, blood_ns)
+            shard_buf.push_str("\n")
+            let w_idx = start
+            while w_idx < end {
+                emit_method_wrapper(mut shard_buf, emitted[w_idx], service_name)
+                w_idx = w_idx + 1u64
             }
+            shards.push(GenShard { suffix: format_shard_suffix(s_idx + 1u64), content: bytes_to_str(shard_buf) })
+            s_idx = s_idx + 1u64
         }
-
-        out.push_str(" needs { ")
-        out.push_str(service_name)
-        if needs_gobj {
-            out.push_str(", gobject.GObjectSys")
-        }
-        out.push_str(" }")
-        if em.is_constructor {
-            out.push_str(" fails { gobject.GError }")
-        }
-        out.push_str(" {\n")
-
-        // Build service call expression (with pre-converted `cs_arg_<idx>` locals for Utf8 params).
-        let call_buf = std.bytes.Bytes.with_capacity(160u64)
-        call_buf.push_str(service_name)
-        call_buf.push_str(".")
-        call_buf.push_str(em.c_identifier)
-        call_buf.push_str("(")
-        let first_arg = true
-        if !em.is_constructor {
-            call_buf.push_str("obj.raw()")
-            first_arg = false
-        }
-        let a_i: u64 = 0u64
-        while a_i < em.params.len() {
-            if !first_arg {
-                call_buf.push_str(", ")
-            }
-            let pname = em.params[a_i].name
-            match em.params[a_i].ty {
-                .Bool => {
-                    call_buf.push_str("if ")
-                    call_buf.push_str(pname)
-                    call_buf.push_str(" { 1i32 } else { 0i32 }")
-                }
-                .CSize => {
-                    call_buf.push_str("std.ffi.CSize.from_u64(")
-                    call_buf.push_str(pname)
-                    call_buf.push_str(")")
-                }
-                .CSsize => {
-                    call_buf.push_str("std.ffi.CSsize.from_i64(")
-                    call_buf.push_str(pname)
-                    call_buf.push_str(")")
-                }
-                .Enum { .. } | .Bitfield { .. } => {
-                    call_buf.push_str(pname)
-                    call_buf.push_str(".raw()")
-                }
-                .Utf8 { .. } => {
-                    call_buf.push_str("cs_arg_")
-                    call_buf.push_u64(a_i)
-                }
-                .Handle { nullable } => {
-                    if nullable {
-                        call_buf.push_str("gir_opt_handle_raw(")
-                        call_buf.push_str(pname)
-                        call_buf.push_str(")")
-                    } else {
-                        call_buf.push_str(pname)
-                        call_buf.push_str(".raw()")
-                    }
-                }
-                .Prim { .. } | .Void => {
-                    call_buf.push_str(pname)
-                }
-            }
-            first_arg = false
-            a_i = a_i + 1u64
-        }
-        call_buf.push_str(")")
-        let call_expr = bytes_to_str(call_buf)
-
-        if em.is_constructor {
-            let adopt_fn = if em.adopt_floating { "gobject.adopt_floating" } else { "gobject.adopt_full" }
-            let what_lit = escape_str_lit(if !em.class_c_type.is_empty() { em.class_c_type } else { em.class_blood })
-            if has_utf8_param {
-                out.push_str("    let raw = provide { std.mem.Arena } {\n")
-                let c_i: u64 = 0u64
-                while c_i < em.params.len() {
-                    if em.params[c_i].ty is .Utf8 { nullable, .. } {
-                        out.push_str("        let cs_arg_")
-                        out.push_u64(c_i)
-                        out.push_str(" = ")
-                        out.push_str(if nullable { "gir_to_opt_cstr(" } else { "gir_to_cstr(" })
-                        out.push_str(em.params[c_i].name)
-                        out.push_str(")\n")
-                    }
-                    c_i = c_i + 1u64
-                }
-                out.push_str("        ")
-                out.push_str(call_expr)
-                out.push_str("\n    }\n    ")
-                out.push_str(adopt_fn)
-                out.push_str("<")
-                out.push_str(em.class_blood)
-                out.push_str(">(raw, \"")
-                out.push_str(what_lit)
-                out.push_str("\")?\n}\n")
-            } else {
-                out.push_str("    ")
-                out.push_str(adopt_fn)
-                out.push_str("<")
-                out.push_str(em.class_blood)
-                out.push_str(">(")
-                out.push_str(call_expr)
-                out.push_str(", \"")
-                out.push_str(what_lit)
-                out.push_str("\")?\n}\n")
-            }
-        } else {
-            let ret_expr_buf = std.bytes.Bytes.with_capacity(call_expr.len() + 64u64)
-            match em.ret {
-                .Void | .Prim { .. } => {
-                    ret_expr_buf.push_str(call_expr)
-                }
-                .Bool => {
-                    ret_expr_buf.push_str(call_expr)
-                    ret_expr_buf.push_str(" != 0i32")
-                }
-                .CSize => {
-                    ret_expr_buf.push_str(call_expr)
-                    ret_expr_buf.push_str(".to_u64()")
-                }
-                .CSsize => {
-                    ret_expr_buf.push_str(call_expr)
-                    ret_expr_buf.push_str(".to_i64()")
-                }
-                .Enum { blood_ty } => {
-                    ret_expr_buf.push_str(blood_ty)
-                    ret_expr_buf.push_str(".from_raw(")
-                    ret_expr_buf.push_str(call_expr)
-                    ret_expr_buf.push_str(")")
-                }
-                .Bitfield { blood_ty } => {
-                    ret_expr_buf.push_str(blood_ty)
-                    ret_expr_buf.push_str(".from_raw(")
-                    ret_expr_buf.push_str(call_expr)
-                    ret_expr_buf.push_str(")")
-                }
-                .Utf8 { transfer_full, .. } => {
-                    ret_expr_buf.push_str(if transfer_full { "gir_from_cstr_owned(" } else { "gir_from_cstr_borrowed(" })
-                    ret_expr_buf.push_str(call_expr)
-                    ret_expr_buf.push_str(")")
-                }
-                .Handle { nullable } => {
-                    if nullable {
-                        ret_expr_buf.push_str("gir_opt_handle(")
-                        ret_expr_buf.push_str(call_expr)
-                        ret_expr_buf.push_str(")")
-                    } else {
-                        ret_expr_buf.push_str("gobject.Handle.from_raw(")
-                        ret_expr_buf.push_str(call_expr)
-                        ret_expr_buf.push_str(")")
-                    }
-                }
-            }
-            let ret_expr = bytes_to_str(ret_expr_buf)
-
-            if has_utf8_param {
-                out.push_str("    provide { std.mem.Arena } {\n")
-                let c_i: u64 = 0u64
-                while c_i < em.params.len() {
-                    if em.params[c_i].ty is .Utf8 { nullable, .. } {
-                        out.push_str("        let cs_arg_")
-                        out.push_u64(c_i)
-                        out.push_str(" = ")
-                        out.push_str(if nullable { "gir_to_opt_cstr(" } else { "gir_to_cstr(" })
-                        out.push_str(em.params[c_i].name)
-                        out.push_str(")\n")
-                    }
-                    c_i = c_i + 1u64
-                }
-                out.push_str("        ")
-                out.push_str(ret_expr)
-                out.push_str("\n    }\n}\n")
-            } else {
-                out.push_str("    ")
-                out.push_str(ret_expr)
-                out.push_str("\n}\n")
-            }
-        }
-        w_idx = w_idx + 1u64
     }
 
-    let content = bytes_to_str(out)
-    GenOutput { content, stats }
+    ShardedGenOutput { shards, stats }
+}
+
+/// Generate `gtk_generated_methods.blood` (`GtkGirSys`) or `adw_generated_methods.blood` (`AdwGirSys`)
+/// as a single file with direct C-symbol FFI bindings and safe typed Blood wrappers.
+pub fn generate_methods(
+    ns: GirNamespace,
+    gtk_ns: GirNamespace,
+    target: MethodGenTarget,
+    ctx: MethodGenContext,
+) -> GenOutput {
+    let sharded = generate_methods_sharded(ns, gtk_ns, target, ctx, 0u64)
+    let content = if sharded.shards.is_empty() { "" } else { sharded.shards[0].content.clone() }
+    GenOutput { content, stats: sharded.stats }
 }

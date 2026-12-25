@@ -2,14 +2,12 @@
 /// Source namespace: Gtk 4.0 (libgtk-4.so.1)
 namespace gtk
 
-/// `GtkAccessibleAnnouncementPriority` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleAnnouncementPriority {
     Low
     Medium
     High
 }
-
 pub fn AccessibleAnnouncementPriority.raw(v: AccessibleAnnouncementPriority) -> i32 {
     match v {
         .Low => 0i32
@@ -17,7 +15,6 @@ pub fn AccessibleAnnouncementPriority.raw(v: AccessibleAnnouncementPriority) -> 
         .High => 2i32
     }
 }
-
 pub fn AccessibleAnnouncementPriority.from_raw(raw: i32) -> Option<AccessibleAnnouncementPriority> {
     match raw {
         0i32 => .Some(.Low)
@@ -27,7 +24,6 @@ pub fn AccessibleAnnouncementPriority.from_raw(raw: i32) -> Option<AccessibleAnn
     }
 }
 
-/// `GtkAccessibleAutocomplete` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleAutocomplete {
     None
@@ -35,7 +31,6 @@ pub enum AccessibleAutocomplete {
     List
     Both
 }
-
 pub fn AccessibleAutocomplete.raw(v: AccessibleAutocomplete) -> i32 {
     match v {
         .None => 0i32
@@ -44,7 +39,6 @@ pub fn AccessibleAutocomplete.raw(v: AccessibleAutocomplete) -> i32 {
         .Both => 3i32
     }
 }
-
 pub fn AccessibleAutocomplete.from_raw(raw: i32) -> Option<AccessibleAutocomplete> {
     match raw {
         0i32 => .Some(.None)
@@ -55,7 +49,6 @@ pub fn AccessibleAutocomplete.from_raw(raw: i32) -> Option<AccessibleAutocomplet
     }
 }
 
-/// `GtkAccessibleInvalidState` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleInvalidState {
     False
@@ -63,7 +56,6 @@ pub enum AccessibleInvalidState {
     Grammar
     Spelling
 }
-
 pub fn AccessibleInvalidState.raw(v: AccessibleInvalidState) -> i32 {
     match v {
         .False => 0i32
@@ -72,7 +64,6 @@ pub fn AccessibleInvalidState.raw(v: AccessibleInvalidState) -> i32 {
         .Spelling => 3i32
     }
 }
-
 pub fn AccessibleInvalidState.from_raw(raw: i32) -> Option<AccessibleInvalidState> {
     match raw {
         0i32 => .Some(.False)
@@ -83,14 +74,12 @@ pub fn AccessibleInvalidState.from_raw(raw: i32) -> Option<AccessibleInvalidStat
     }
 }
 
-/// `GtkAccessiblePlatformState` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessiblePlatformState {
     Focusable
     Focused
     Active
 }
-
 pub fn AccessiblePlatformState.raw(v: AccessiblePlatformState) -> i32 {
     match v {
         .Focusable => 0i32
@@ -98,7 +87,6 @@ pub fn AccessiblePlatformState.raw(v: AccessiblePlatformState) -> i32 {
         .Active => 2i32
     }
 }
-
 pub fn AccessiblePlatformState.from_raw(raw: i32) -> Option<AccessiblePlatformState> {
     match raw {
         0i32 => .Some(.Focusable)
@@ -108,7 +96,6 @@ pub fn AccessiblePlatformState.from_raw(raw: i32) -> Option<AccessiblePlatformSt
     }
 }
 
-/// `GtkAccessibleProperty` (20 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleProperty {
     Autocomplete
@@ -132,7 +119,6 @@ pub enum AccessibleProperty {
     ValueText
     HelpText
 }
-
 pub fn AccessibleProperty.raw(v: AccessibleProperty) -> i32 {
     match v {
         .Autocomplete => 0i32
@@ -157,7 +143,6 @@ pub fn AccessibleProperty.raw(v: AccessibleProperty) -> i32 {
         .HelpText => 19i32
     }
 }
-
 pub fn AccessibleProperty.from_raw(raw: i32) -> Option<AccessibleProperty> {
     match raw {
         0i32 => .Some(.Autocomplete)
@@ -184,7 +169,6 @@ pub fn AccessibleProperty.from_raw(raw: i32) -> Option<AccessibleProperty> {
     }
 }
 
-/// `GtkAccessibleRelation` (24 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleRelation {
     ActiveDescendant
@@ -212,7 +196,6 @@ pub enum AccessibleRelation {
     ErrorMessageFor
     FlowFrom
 }
-
 pub fn AccessibleRelation.raw(v: AccessibleRelation) -> i32 {
     match v {
         .ActiveDescendant => 0i32
@@ -241,7 +224,6 @@ pub fn AccessibleRelation.raw(v: AccessibleRelation) -> i32 {
         .FlowFrom => 23i32
     }
 }
-
 pub fn AccessibleRelation.from_raw(raw: i32) -> Option<AccessibleRelation> {
     match raw {
         0i32 => .Some(.ActiveDescendant)
@@ -272,7 +254,6 @@ pub fn AccessibleRelation.from_raw(raw: i32) -> Option<AccessibleRelation> {
     }
 }
 
-/// `GtkAccessibleRole` (85 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleRole {
     Alert
@@ -361,7 +342,6 @@ pub enum AccessibleRole {
     Comment
     Terminal
 }
-
 pub fn AccessibleRole.raw(v: AccessibleRole) -> i32 {
     match v {
         .Alert => 0i32
@@ -451,7 +431,6 @@ pub fn AccessibleRole.raw(v: AccessibleRole) -> i32 {
         .Terminal => 84i32
     }
 }
-
 pub fn AccessibleRole.from_raw(raw: i32) -> Option<AccessibleRole> {
     match raw {
         0i32 => .Some(.Alert)
@@ -543,7 +522,6 @@ pub fn AccessibleRole.from_raw(raw: i32) -> Option<AccessibleRole> {
     }
 }
 
-/// `GtkAccessibleSort` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleSort {
     None
@@ -551,7 +529,6 @@ pub enum AccessibleSort {
     Descending
     Other
 }
-
 pub fn AccessibleSort.raw(v: AccessibleSort) -> i32 {
     match v {
         .None => 0i32
@@ -560,7 +537,6 @@ pub fn AccessibleSort.raw(v: AccessibleSort) -> i32 {
         .Other => 3i32
     }
 }
-
 pub fn AccessibleSort.from_raw(raw: i32) -> Option<AccessibleSort> {
     match raw {
         0i32 => .Some(.None)
@@ -571,7 +547,6 @@ pub fn AccessibleSort.from_raw(raw: i32) -> Option<AccessibleSort> {
     }
 }
 
-/// `GtkAccessibleState` (9 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleState {
     Busy
@@ -584,7 +559,6 @@ pub enum AccessibleState {
     Selected
     Visited
 }
-
 pub fn AccessibleState.raw(v: AccessibleState) -> i32 {
     match v {
         .Busy => 0i32
@@ -598,7 +572,6 @@ pub fn AccessibleState.raw(v: AccessibleState) -> i32 {
         .Visited => 8i32
     }
 }
-
 pub fn AccessibleState.from_raw(raw: i32) -> Option<AccessibleState> {
     match raw {
         0i32 => .Some(.Busy)
@@ -614,20 +587,17 @@ pub fn AccessibleState.from_raw(raw: i32) -> Option<AccessibleState> {
     }
 }
 
-/// `GtkAccessibleTextContentChange` (2 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleTextContentChange {
     Insert
     Remove
 }
-
 pub fn AccessibleTextContentChange.raw(v: AccessibleTextContentChange) -> i32 {
     match v {
         .Insert => 0i32
         .Remove => 1i32
     }
 }
-
 pub fn AccessibleTextContentChange.from_raw(raw: i32) -> Option<AccessibleTextContentChange> {
     match raw {
         0i32 => .Some(.Insert)
@@ -636,7 +606,6 @@ pub fn AccessibleTextContentChange.from_raw(raw: i32) -> Option<AccessibleTextCo
     }
 }
 
-/// `GtkAccessibleTextGranularity` (5 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleTextGranularity {
     Character
@@ -645,7 +614,6 @@ pub enum AccessibleTextGranularity {
     Line
     Paragraph
 }
-
 pub fn AccessibleTextGranularity.raw(v: AccessibleTextGranularity) -> i32 {
     match v {
         .Character => 0i32
@@ -655,7 +623,6 @@ pub fn AccessibleTextGranularity.raw(v: AccessibleTextGranularity) -> i32 {
         .Paragraph => 4i32
     }
 }
-
 pub fn AccessibleTextGranularity.from_raw(raw: i32) -> Option<AccessibleTextGranularity> {
     match raw {
         0i32 => .Some(.Character)
@@ -667,14 +634,12 @@ pub fn AccessibleTextGranularity.from_raw(raw: i32) -> Option<AccessibleTextGran
     }
 }
 
-/// `GtkAccessibleTristate` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum AccessibleTristate {
     False
     True
     Mixed
 }
-
 pub fn AccessibleTristate.raw(v: AccessibleTristate) -> i32 {
     match v {
         .False => 0i32
@@ -682,7 +647,6 @@ pub fn AccessibleTristate.raw(v: AccessibleTristate) -> i32 {
         .Mixed => 2i32
     }
 }
-
 pub fn AccessibleTristate.from_raw(raw: i32) -> Option<AccessibleTristate> {
     match raw {
         0i32 => .Some(.False)
@@ -692,7 +656,6 @@ pub fn AccessibleTristate.from_raw(raw: i32) -> Option<AccessibleTristate> {
     }
 }
 
-/// `GtkArrowType` (5 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ArrowType {
     Up
@@ -701,7 +664,6 @@ pub enum ArrowType {
     Right
     None
 }
-
 pub fn ArrowType.raw(v: ArrowType) -> i32 {
     match v {
         .Up => 0i32
@@ -711,7 +673,6 @@ pub fn ArrowType.raw(v: ArrowType) -> i32 {
         .None => 4i32
     }
 }
-
 pub fn ArrowType.from_raw(raw: i32) -> Option<ArrowType> {
     match raw {
         0i32 => .Some(.Up)
@@ -723,14 +684,12 @@ pub fn ArrowType.from_raw(raw: i32) -> Option<ArrowType> {
     }
 }
 
-/// `GtkBaselinePosition` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum BaselinePosition {
     Top
     Center
     Bottom
 }
-
 pub fn BaselinePosition.raw(v: BaselinePosition) -> i32 {
     match v {
         .Top => 0i32
@@ -738,7 +697,6 @@ pub fn BaselinePosition.raw(v: BaselinePosition) -> i32 {
         .Bottom => 2i32
     }
 }
-
 pub fn BaselinePosition.from_raw(raw: i32) -> Option<BaselinePosition> {
     match raw {
         0i32 => .Some(.Top)
@@ -748,7 +706,6 @@ pub fn BaselinePosition.from_raw(raw: i32) -> Option<BaselinePosition> {
     }
 }
 
-/// `GtkBorderStyle` (10 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum BorderStyle {
     None
@@ -762,7 +719,6 @@ pub enum BorderStyle {
     Groove
     Ridge
 }
-
 pub fn BorderStyle.raw(v: BorderStyle) -> i32 {
     match v {
         .None => 0i32
@@ -777,7 +733,6 @@ pub fn BorderStyle.raw(v: BorderStyle) -> i32 {
         .Ridge => 9i32
     }
 }
-
 pub fn BorderStyle.from_raw(raw: i32) -> Option<BorderStyle> {
     match raw {
         0i32 => .Some(.None)
@@ -794,7 +749,6 @@ pub fn BorderStyle.from_raw(raw: i32) -> Option<BorderStyle> {
     }
 }
 
-/// `GtkBuilderError` (15 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum BuilderError {
     InvalidTypeFunction
@@ -813,7 +767,6 @@ pub enum BuilderError {
     InvalidId
     InvalidFunction
 }
-
 pub fn BuilderError.raw(v: BuilderError) -> i32 {
     match v {
         .InvalidTypeFunction => 0i32
@@ -833,7 +786,6 @@ pub fn BuilderError.raw(v: BuilderError) -> i32 {
         .InvalidFunction => 14i32
     }
 }
-
 pub fn BuilderError.from_raw(raw: i32) -> Option<BuilderError> {
     match raw {
         0i32 => .Some(.InvalidTypeFunction)
@@ -855,7 +807,6 @@ pub fn BuilderError.from_raw(raw: i32) -> Option<BuilderError> {
     }
 }
 
-/// `GtkButtonsType` (6 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ButtonsType {
     None
@@ -865,7 +816,6 @@ pub enum ButtonsType {
     YesNo
     OkCancel
 }
-
 pub fn ButtonsType.raw(v: ButtonsType) -> i32 {
     match v {
         .None => 0i32
@@ -876,7 +826,6 @@ pub fn ButtonsType.raw(v: ButtonsType) -> i32 {
         .OkCancel => 5i32
     }
 }
-
 pub fn ButtonsType.from_raw(raw: i32) -> Option<ButtonsType> {
     match raw {
         0i32 => .Some(.None)
@@ -889,14 +838,12 @@ pub fn ButtonsType.from_raw(raw: i32) -> Option<ButtonsType> {
     }
 }
 
-/// `GtkCollation` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum Collation {
     None
     Unicode
     Filename
 }
-
 pub fn Collation.raw(v: Collation) -> i32 {
     match v {
         .None => 0i32
@@ -904,7 +851,6 @@ pub fn Collation.raw(v: Collation) -> i32 {
         .Filename => 2i32
     }
 }
-
 pub fn Collation.from_raw(raw: i32) -> Option<Collation> {
     match raw {
         0i32 => .Some(.None)
@@ -914,7 +860,6 @@ pub fn Collation.from_raw(raw: i32) -> Option<Collation> {
     }
 }
 
-/// `GtkConstraintAttribute` (12 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ConstraintAttribute {
     None
@@ -930,7 +875,6 @@ pub enum ConstraintAttribute {
     CenterY
     Baseline
 }
-
 pub fn ConstraintAttribute.raw(v: ConstraintAttribute) -> i32 {
     match v {
         .None => 0i32
@@ -947,7 +891,6 @@ pub fn ConstraintAttribute.raw(v: ConstraintAttribute) -> i32 {
         .Baseline => 11i32
     }
 }
-
 pub fn ConstraintAttribute.from_raw(raw: i32) -> Option<ConstraintAttribute> {
     match raw {
         0i32 => .Some(.None)
@@ -966,14 +909,12 @@ pub fn ConstraintAttribute.from_raw(raw: i32) -> Option<ConstraintAttribute> {
     }
 }
 
-/// `GtkConstraintRelation` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ConstraintRelation {
     Le
     Eq
     Ge
 }
-
 pub fn ConstraintRelation.raw(v: ConstraintRelation) -> i32 {
     match v {
         .Le => -1i32
@@ -981,7 +922,6 @@ pub fn ConstraintRelation.raw(v: ConstraintRelation) -> i32 {
         .Ge => 1i32
     }
 }
-
 pub fn ConstraintRelation.from_raw(raw: i32) -> Option<ConstraintRelation> {
     match raw {
         -1i32 => .Some(.Le)
@@ -991,7 +931,6 @@ pub fn ConstraintRelation.from_raw(raw: i32) -> Option<ConstraintRelation> {
     }
 }
 
-/// `GtkConstraintStrength` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ConstraintStrength {
     Required
@@ -999,7 +938,6 @@ pub enum ConstraintStrength {
     Medium
     Weak
 }
-
 pub fn ConstraintStrength.raw(v: ConstraintStrength) -> i32 {
     match v {
         .Required => 1001001000i32
@@ -1008,7 +946,6 @@ pub fn ConstraintStrength.raw(v: ConstraintStrength) -> i32 {
         .Weak => 1i32
     }
 }
-
 pub fn ConstraintStrength.from_raw(raw: i32) -> Option<ConstraintStrength> {
     match raw {
         1001001000i32 => .Some(.Required)
@@ -1019,7 +956,6 @@ pub fn ConstraintStrength.from_raw(raw: i32) -> Option<ConstraintStrength> {
     }
 }
 
-/// `GtkConstraintVflParserError` (6 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ConstraintVflParserError {
     InvalidSymbol
@@ -1029,7 +965,6 @@ pub enum ConstraintVflParserError {
     InvalidPriority
     InvalidRelation
 }
-
 pub fn ConstraintVflParserError.raw(v: ConstraintVflParserError) -> i32 {
     match v {
         .InvalidSymbol => 0i32
@@ -1040,7 +975,6 @@ pub fn ConstraintVflParserError.raw(v: ConstraintVflParserError) -> i32 {
         .InvalidRelation => 5i32
     }
 }
-
 pub fn ConstraintVflParserError.from_raw(raw: i32) -> Option<ConstraintVflParserError> {
     match raw {
         0i32 => .Some(.InvalidSymbol)
@@ -1053,7 +987,6 @@ pub fn ConstraintVflParserError.from_raw(raw: i32) -> Option<ConstraintVflParser
     }
 }
 
-/// `GtkContentFit` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ContentFit {
     Fill
@@ -1061,7 +994,6 @@ pub enum ContentFit {
     Cover
     ScaleDown
 }
-
 pub fn ContentFit.raw(v: ContentFit) -> i32 {
     match v {
         .Fill => 0i32
@@ -1070,7 +1002,6 @@ pub fn ContentFit.raw(v: ContentFit) -> i32 {
         .ScaleDown => 3i32
     }
 }
-
 pub fn ContentFit.from_raw(raw: i32) -> Option<ContentFit> {
     match raw {
         0i32 => .Some(.Fill)
@@ -1081,7 +1012,6 @@ pub fn ContentFit.from_raw(raw: i32) -> Option<ContentFit> {
     }
 }
 
-/// `GtkCornerType` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum CornerType {
     TopLeft
@@ -1089,7 +1019,6 @@ pub enum CornerType {
     TopRight
     BottomRight
 }
-
 pub fn CornerType.raw(v: CornerType) -> i32 {
     match v {
         .TopLeft => 0i32
@@ -1098,7 +1027,6 @@ pub fn CornerType.raw(v: CornerType) -> i32 {
         .BottomRight => 3i32
     }
 }
-
 pub fn CornerType.from_raw(raw: i32) -> Option<CornerType> {
     match raw {
         0i32 => .Some(.TopLeft)
@@ -1109,7 +1037,6 @@ pub fn CornerType.from_raw(raw: i32) -> Option<CornerType> {
     }
 }
 
-/// `GtkCssParserError` (5 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum CssParserError {
     Failed
@@ -1118,7 +1045,6 @@ pub enum CssParserError {
     Name
     UnknownValue
 }
-
 pub fn CssParserError.raw(v: CssParserError) -> i32 {
     match v {
         .Failed => 0i32
@@ -1128,7 +1054,6 @@ pub fn CssParserError.raw(v: CssParserError) -> i32 {
         .UnknownValue => 4i32
     }
 }
-
 pub fn CssParserError.from_raw(raw: i32) -> Option<CssParserError> {
     match raw {
         0i32 => .Some(.Failed)
@@ -1140,14 +1065,12 @@ pub fn CssParserError.from_raw(raw: i32) -> Option<CssParserError> {
     }
 }
 
-/// `GtkCssParserWarning` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum CssParserWarning {
     Deprecated
     Syntax
     Unimplemented
 }
-
 pub fn CssParserWarning.raw(v: CssParserWarning) -> i32 {
     match v {
         .Deprecated => 0i32
@@ -1155,7 +1078,6 @@ pub fn CssParserWarning.raw(v: CssParserWarning) -> i32 {
         .Unimplemented => 2i32
     }
 }
-
 pub fn CssParserWarning.from_raw(raw: i32) -> Option<CssParserWarning> {
     match raw {
         0i32 => .Some(.Deprecated)
@@ -1165,7 +1087,6 @@ pub fn CssParserWarning.from_raw(raw: i32) -> Option<CssParserWarning> {
     }
 }
 
-/// `GtkDeleteType` (8 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum DeleteType {
     Chars
@@ -1177,7 +1098,6 @@ pub enum DeleteType {
     Paragraphs
     Whitespace
 }
-
 pub fn DeleteType.raw(v: DeleteType) -> i32 {
     match v {
         .Chars => 0i32
@@ -1190,7 +1110,6 @@ pub fn DeleteType.raw(v: DeleteType) -> i32 {
         .Whitespace => 7i32
     }
 }
-
 pub fn DeleteType.from_raw(raw: i32) -> Option<DeleteType> {
     match raw {
         0i32 => .Some(.Chars)
@@ -1205,14 +1124,12 @@ pub fn DeleteType.from_raw(raw: i32) -> Option<DeleteType> {
     }
 }
 
-/// `GtkDialogError` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum DialogError {
     Failed
     Cancelled
     Dismissed
 }
-
 pub fn DialogError.raw(v: DialogError) -> i32 {
     match v {
         .Failed => 0i32
@@ -1220,7 +1137,6 @@ pub fn DialogError.raw(v: DialogError) -> i32 {
         .Dismissed => 2i32
     }
 }
-
 pub fn DialogError.from_raw(raw: i32) -> Option<DialogError> {
     match raw {
         0i32 => .Some(.Failed)
@@ -1230,7 +1146,6 @@ pub fn DialogError.from_raw(raw: i32) -> Option<DialogError> {
     }
 }
 
-/// `GtkDirectionType` (6 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum DirectionType {
     TabForward
@@ -1240,7 +1155,6 @@ pub enum DirectionType {
     Left
     Right
 }
-
 pub fn DirectionType.raw(v: DirectionType) -> i32 {
     match v {
         .TabForward => 0i32
@@ -1251,7 +1165,6 @@ pub fn DirectionType.raw(v: DirectionType) -> i32 {
         .Right => 5i32
     }
 }
-
 pub fn DirectionType.from_raw(raw: i32) -> Option<DirectionType> {
     match raw {
         0i32 => .Some(.TabForward)
@@ -1264,7 +1177,6 @@ pub fn DirectionType.from_raw(raw: i32) -> Option<DirectionType> {
     }
 }
 
-/// `GtkEditableProperties` (11 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum EditableProperties {
     PropText
@@ -1279,7 +1191,6 @@ pub enum EditableProperties {
     PropInputInterceptor
     NumProperties
 }
-
 pub fn EditableProperties.raw(v: EditableProperties) -> i32 {
     match v {
         .PropText => 0i32
@@ -1295,7 +1206,6 @@ pub fn EditableProperties.raw(v: EditableProperties) -> i32 {
         .NumProperties => 10i32
     }
 }
-
 pub fn EditableProperties.from_raw(raw: i32) -> Option<EditableProperties> {
     match raw {
         0i32 => .Some(.PropText)
@@ -1313,20 +1223,17 @@ pub fn EditableProperties.from_raw(raw: i32) -> Option<EditableProperties> {
     }
 }
 
-/// `GtkEntryIconPosition` (2 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum EntryIconPosition {
     Primary
     Secondary
 }
-
 pub fn EntryIconPosition.raw(v: EntryIconPosition) -> i32 {
     match v {
         .Primary => 0i32
         .Secondary => 1i32
     }
 }
-
 pub fn EntryIconPosition.from_raw(raw: i32) -> Option<EntryIconPosition> {
     match raw {
         0i32 => .Some(.Primary)
@@ -1335,14 +1242,12 @@ pub fn EntryIconPosition.from_raw(raw: i32) -> Option<EntryIconPosition> {
     }
 }
 
-/// `GtkEventSequenceState` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum EventSequenceState {
     None
     Claimed
     Denied
 }
-
 pub fn EventSequenceState.raw(v: EventSequenceState) -> i32 {
     match v {
         .None => 0i32
@@ -1350,7 +1255,6 @@ pub fn EventSequenceState.raw(v: EventSequenceState) -> i32 {
         .Denied => 2i32
     }
 }
-
 pub fn EventSequenceState.from_raw(raw: i32) -> Option<EventSequenceState> {
     match raw {
         0i32 => .Some(.None)
@@ -1360,14 +1264,12 @@ pub fn EventSequenceState.from_raw(raw: i32) -> Option<EventSequenceState> {
     }
 }
 
-/// `GtkFileChooserAction` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum FileChooserAction {
     Open
     Save
     SelectFolder
 }
-
 pub fn FileChooserAction.raw(v: FileChooserAction) -> i32 {
     match v {
         .Open => 0i32
@@ -1375,7 +1277,6 @@ pub fn FileChooserAction.raw(v: FileChooserAction) -> i32 {
         .SelectFolder => 2i32
     }
 }
-
 pub fn FileChooserAction.from_raw(raw: i32) -> Option<FileChooserAction> {
     match raw {
         0i32 => .Some(.Open)
@@ -1385,7 +1286,6 @@ pub fn FileChooserAction.from_raw(raw: i32) -> Option<FileChooserAction> {
     }
 }
 
-/// `GtkFilterChange` (6 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum FilterChange {
     Different
@@ -1395,7 +1295,6 @@ pub enum FilterChange {
     LessStrictRewatch
     MoreStrictRewatch
 }
-
 pub fn FilterChange.raw(v: FilterChange) -> i32 {
     match v {
         .Different => 0i32
@@ -1406,7 +1305,6 @@ pub fn FilterChange.raw(v: FilterChange) -> i32 {
         .MoreStrictRewatch => 5i32
     }
 }
-
 pub fn FilterChange.from_raw(raw: i32) -> Option<FilterChange> {
     match raw {
         0i32 => .Some(.Different)
@@ -1419,14 +1317,12 @@ pub fn FilterChange.from_raw(raw: i32) -> Option<FilterChange> {
     }
 }
 
-/// `GtkFilterMatch` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum FilterMatch {
     Some
     None
     All
 }
-
 pub fn FilterMatch.raw(v: FilterMatch) -> i32 {
     match v {
         .Some => 0i32
@@ -1434,7 +1330,6 @@ pub fn FilterMatch.raw(v: FilterMatch) -> i32 {
         .All => 2i32
     }
 }
-
 pub fn FilterMatch.from_raw(raw: i32) -> Option<FilterMatch> {
     match raw {
         0i32 => .Some(.Some)
@@ -1444,7 +1339,6 @@ pub fn FilterMatch.from_raw(raw: i32) -> Option<FilterMatch> {
     }
 }
 
-/// `GtkFontLevel` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum FontLevel {
     Family
@@ -1452,7 +1346,6 @@ pub enum FontLevel {
     Font
     Features
 }
-
 pub fn FontLevel.raw(v: FontLevel) -> i32 {
     match v {
         .Family => 0i32
@@ -1461,7 +1354,6 @@ pub fn FontLevel.raw(v: FontLevel) -> i32 {
         .Features => 3i32
     }
 }
-
 pub fn FontLevel.from_raw(raw: i32) -> Option<FontLevel> {
     match raw {
         0i32 => .Some(.Family)
@@ -1472,20 +1364,17 @@ pub fn FontLevel.from_raw(raw: i32) -> Option<FontLevel> {
     }
 }
 
-/// `GtkFontRendering` (2 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum FontRendering {
     Automatic
     Manual
 }
-
 pub fn FontRendering.raw(v: FontRendering) -> i32 {
     match v {
         .Automatic => 0i32
         .Manual => 1i32
     }
 }
-
 pub fn FontRendering.from_raw(raw: i32) -> Option<FontRendering> {
     match raw {
         0i32 => .Some(.Automatic)
@@ -1494,20 +1383,17 @@ pub fn FontRendering.from_raw(raw: i32) -> Option<FontRendering> {
     }
 }
 
-/// `GtkGraphicsOffloadEnabled` (2 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum GraphicsOffloadEnabled {
     Enabled
     Disabled
 }
-
 pub fn GraphicsOffloadEnabled.raw(v: GraphicsOffloadEnabled) -> i32 {
     match v {
         .Enabled => 0i32
         .Disabled => 1i32
     }
 }
-
 pub fn GraphicsOffloadEnabled.from_raw(raw: i32) -> Option<GraphicsOffloadEnabled> {
     match raw {
         0i32 => .Some(.Enabled)
@@ -1516,14 +1402,12 @@ pub fn GraphicsOffloadEnabled.from_raw(raw: i32) -> Option<GraphicsOffloadEnable
     }
 }
 
-/// `GtkIconSize` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum IconSize {
     Inherit
     Normal
     Large
 }
-
 pub fn IconSize.raw(v: IconSize) -> i32 {
     match v {
         .Inherit => 0i32
@@ -1531,7 +1415,6 @@ pub fn IconSize.raw(v: IconSize) -> i32 {
         .Large => 2i32
     }
 }
-
 pub fn IconSize.from_raw(raw: i32) -> Option<IconSize> {
     match raw {
         0i32 => .Some(.Inherit)
@@ -1541,20 +1424,17 @@ pub fn IconSize.from_raw(raw: i32) -> Option<IconSize> {
     }
 }
 
-/// `GtkIconThemeError` (2 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum IconThemeError {
     NotFound
     Failed
 }
-
 pub fn IconThemeError.raw(v: IconThemeError) -> i32 {
     match v {
         .NotFound => 0i32
         .Failed => 1i32
     }
 }
-
 pub fn IconThemeError.from_raw(raw: i32) -> Option<IconThemeError> {
     match raw {
         0i32 => .Some(.NotFound)
@@ -1563,7 +1443,6 @@ pub fn IconThemeError.from_raw(raw: i32) -> Option<IconThemeError> {
     }
 }
 
-/// `GtkImageType` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ImageType {
     Empty
@@ -1571,7 +1450,6 @@ pub enum ImageType {
     Gicon
     Paintable
 }
-
 pub fn ImageType.raw(v: ImageType) -> i32 {
     match v {
         .Empty => 0i32
@@ -1580,7 +1458,6 @@ pub fn ImageType.raw(v: ImageType) -> i32 {
         .Paintable => 3i32
     }
 }
-
 pub fn ImageType.from_raw(raw: i32) -> Option<ImageType> {
     match raw {
         0i32 => .Some(.Empty)
@@ -1591,7 +1468,6 @@ pub fn ImageType.from_raw(raw: i32) -> Option<ImageType> {
     }
 }
 
-/// `GtkInputPurpose` (11 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum InputPurpose {
     FreeForm
@@ -1606,7 +1482,6 @@ pub enum InputPurpose {
     Pin
     Terminal
 }
-
 pub fn InputPurpose.raw(v: InputPurpose) -> i32 {
     match v {
         .FreeForm => 0i32
@@ -1622,7 +1497,6 @@ pub fn InputPurpose.raw(v: InputPurpose) -> i32 {
         .Terminal => 10i32
     }
 }
-
 pub fn InputPurpose.from_raw(raw: i32) -> Option<InputPurpose> {
     match raw {
         0i32 => .Some(.FreeForm)
@@ -1640,7 +1514,6 @@ pub fn InputPurpose.from_raw(raw: i32) -> Option<InputPurpose> {
     }
 }
 
-/// `GtkInscriptionOverflow` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum InscriptionOverflow {
     Clip
@@ -1648,7 +1521,6 @@ pub enum InscriptionOverflow {
     EllipsizeMiddle
     EllipsizeEnd
 }
-
 pub fn InscriptionOverflow.raw(v: InscriptionOverflow) -> i32 {
     match v {
         .Clip => 0i32
@@ -1657,7 +1529,6 @@ pub fn InscriptionOverflow.raw(v: InscriptionOverflow) -> i32 {
         .EllipsizeEnd => 3i32
     }
 }
-
 pub fn InscriptionOverflow.from_raw(raw: i32) -> Option<InscriptionOverflow> {
     match raw {
         0i32 => .Some(.Clip)
@@ -1668,7 +1539,6 @@ pub fn InscriptionOverflow.from_raw(raw: i32) -> Option<InscriptionOverflow> {
     }
 }
 
-/// `GtkInterfaceColorScheme` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum InterfaceColorScheme {
     Unsupported
@@ -1676,7 +1546,6 @@ pub enum InterfaceColorScheme {
     Dark
     Light
 }
-
 pub fn InterfaceColorScheme.raw(v: InterfaceColorScheme) -> i32 {
     match v {
         .Unsupported => 0i32
@@ -1685,7 +1554,6 @@ pub fn InterfaceColorScheme.raw(v: InterfaceColorScheme) -> i32 {
         .Light => 3i32
     }
 }
-
 pub fn InterfaceColorScheme.from_raw(raw: i32) -> Option<InterfaceColorScheme> {
     match raw {
         0i32 => .Some(.Unsupported)
@@ -1696,7 +1564,6 @@ pub fn InterfaceColorScheme.from_raw(raw: i32) -> Option<InterfaceColorScheme> {
     }
 }
 
-/// `GtkInterfaceContrast` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum InterfaceContrast {
     Unsupported
@@ -1704,7 +1571,6 @@ pub enum InterfaceContrast {
     More
     Less
 }
-
 pub fn InterfaceContrast.raw(v: InterfaceContrast) -> i32 {
     match v {
         .Unsupported => 0i32
@@ -1713,7 +1579,6 @@ pub fn InterfaceContrast.raw(v: InterfaceContrast) -> i32 {
         .Less => 3i32
     }
 }
-
 pub fn InterfaceContrast.from_raw(raw: i32) -> Option<InterfaceContrast> {
     match raw {
         0i32 => .Some(.Unsupported)
@@ -1724,7 +1589,6 @@ pub fn InterfaceContrast.from_raw(raw: i32) -> Option<InterfaceContrast> {
     }
 }
 
-/// `GtkJustification` (4 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum Justification {
     Left
@@ -1732,7 +1596,6 @@ pub enum Justification {
     Center
     Fill
 }
-
 pub fn Justification.raw(v: Justification) -> i32 {
     match v {
         .Left => 0i32
@@ -1741,7 +1604,6 @@ pub fn Justification.raw(v: Justification) -> i32 {
         .Fill => 3i32
     }
 }
-
 pub fn Justification.from_raw(raw: i32) -> Option<Justification> {
     match raw {
         0i32 => .Some(.Left)
@@ -1752,20 +1614,17 @@ pub fn Justification.from_raw(raw: i32) -> Option<Justification> {
     }
 }
 
-/// `GtkLevelBarMode` (2 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum LevelBarMode {
     Continuous
     Discrete
 }
-
 pub fn LevelBarMode.raw(v: LevelBarMode) -> i32 {
     match v {
         .Continuous => 0i32
         .Discrete => 1i32
     }
 }
-
 pub fn LevelBarMode.from_raw(raw: i32) -> Option<LevelBarMode> {
     match raw {
         0i32 => .Some(.Continuous)
@@ -1774,7 +1633,6 @@ pub fn LevelBarMode.from_raw(raw: i32) -> Option<LevelBarMode> {
     }
 }
 
-/// `GtkLicense` (19 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum License {
     Unknown
@@ -1797,7 +1655,6 @@ pub enum License {
     Mpl20
     V0bsd
 }
-
 pub fn License.raw(v: License) -> i32 {
     match v {
         .Unknown => 0i32
@@ -1821,7 +1678,6 @@ pub fn License.raw(v: License) -> i32 {
         .V0bsd => 18i32
     }
 }
-
 pub fn License.from_raw(raw: i32) -> Option<License> {
     match raw {
         0i32 => .Some(.Unknown)
@@ -1847,14 +1703,12 @@ pub fn License.from_raw(raw: i32) -> Option<License> {
     }
 }
 
-/// `GtkListTabBehavior` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum ListTabBehavior {
     All
     Item
     Cell
 }
-
 pub fn ListTabBehavior.raw(v: ListTabBehavior) -> i32 {
     match v {
         .All => 0i32
@@ -1862,7 +1716,6 @@ pub fn ListTabBehavior.raw(v: ListTabBehavior) -> i32 {
         .Cell => 2i32
     }
 }
-
 pub fn ListTabBehavior.from_raw(raw: i32) -> Option<ListTabBehavior> {
     match raw {
         0i32 => .Some(.All)
@@ -1872,7 +1725,6 @@ pub fn ListTabBehavior.from_raw(raw: i32) -> Option<ListTabBehavior> {
     }
 }
 
-/// `GtkMessageType` (5 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum MessageType {
     Info
@@ -1881,7 +1733,6 @@ pub enum MessageType {
     Error
     Other
 }
-
 pub fn MessageType.raw(v: MessageType) -> i32 {
     match v {
         .Info => 0i32
@@ -1891,7 +1742,6 @@ pub fn MessageType.raw(v: MessageType) -> i32 {
         .Other => 4i32
     }
 }
-
 pub fn MessageType.from_raw(raw: i32) -> Option<MessageType> {
     match raw {
         0i32 => .Some(.Info)
@@ -1903,7 +1753,6 @@ pub fn MessageType.from_raw(raw: i32) -> Option<MessageType> {
     }
 }
 
-/// `GtkMovementStep` (10 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum MovementStep {
     LogicalPositions
@@ -1917,7 +1766,6 @@ pub enum MovementStep {
     BufferEnds
     HorizontalPages
 }
-
 pub fn MovementStep.raw(v: MovementStep) -> i32 {
     match v {
         .LogicalPositions => 0i32
@@ -1932,7 +1780,6 @@ pub fn MovementStep.raw(v: MovementStep) -> i32 {
         .HorizontalPages => 9i32
     }
 }
-
 pub fn MovementStep.from_raw(raw: i32) -> Option<MovementStep> {
     match raw {
         0i32 => .Some(.LogicalPositions)
@@ -1949,14 +1796,12 @@ pub fn MovementStep.from_raw(raw: i32) -> Option<MovementStep> {
     }
 }
 
-/// `GtkNaturalWrapMode` (3 variants, from `Gtk-4.0.gir`).
 @derive(Copy, Eq, Hash, Show)
 pub enum NaturalWrapMode {
     Inherit
     None
     Word
 }
-
 pub fn NaturalWrapMode.raw(v: NaturalWrapMode) -> i32 {
     match v {
         .Inherit => 0i32
@@ -1964,1538 +1809,11 @@ pub fn NaturalWrapMode.raw(v: NaturalWrapMode) -> i32 {
         .Word => 2i32
     }
 }
-
 pub fn NaturalWrapMode.from_raw(raw: i32) -> Option<NaturalWrapMode> {
     match raw {
         0i32 => .Some(.Inherit)
         1i32 => .Some(.None)
         2i32 => .Some(.Word)
-        _ => .None
-    }
-}
-
-/// `GtkNotebookTab` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum NotebookTab {
-    First
-    Last
-}
-
-pub fn NotebookTab.raw(v: NotebookTab) -> i32 {
-    match v {
-        .First => 0i32
-        .Last => 1i32
-    }
-}
-
-pub fn NotebookTab.from_raw(raw: i32) -> Option<NotebookTab> {
-    match raw {
-        0i32 => .Some(.First)
-        1i32 => .Some(.Last)
-        _ => .None
-    }
-}
-
-/// `GtkNumberUpLayout` (8 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum NumberUpLayout {
-    Lrtb
-    Lrbt
-    Rltb
-    Rlbt
-    Tblr
-    Tbrl
-    Btlr
-    Btrl
-}
-
-pub fn NumberUpLayout.raw(v: NumberUpLayout) -> i32 {
-    match v {
-        .Lrtb => 0i32
-        .Lrbt => 1i32
-        .Rltb => 2i32
-        .Rlbt => 3i32
-        .Tblr => 4i32
-        .Tbrl => 5i32
-        .Btlr => 6i32
-        .Btrl => 7i32
-    }
-}
-
-pub fn NumberUpLayout.from_raw(raw: i32) -> Option<NumberUpLayout> {
-    match raw {
-        0i32 => .Some(.Lrtb)
-        1i32 => .Some(.Lrbt)
-        2i32 => .Some(.Rltb)
-        3i32 => .Some(.Rlbt)
-        4i32 => .Some(.Tblr)
-        5i32 => .Some(.Tbrl)
-        6i32 => .Some(.Btlr)
-        7i32 => .Some(.Btrl)
-        _ => .None
-    }
-}
-
-/// `GtkOrdering` (3 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum Ordering {
-    Smaller
-    Equal
-    Larger
-}
-
-pub fn Ordering.raw(v: Ordering) -> i32 {
-    match v {
-        .Smaller => -1i32
-        .Equal => 0i32
-        .Larger => 1i32
-    }
-}
-
-pub fn Ordering.from_raw(raw: i32) -> Option<Ordering> {
-    match raw {
-        -1i32 => .Some(.Smaller)
-        0i32 => .Some(.Equal)
-        1i32 => .Some(.Larger)
-        _ => .None
-    }
-}
-
-/// `GtkOverflow` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum Overflow {
-    Visible
-    Hidden
-}
-
-pub fn Overflow.raw(v: Overflow) -> i32 {
-    match v {
-        .Visible => 0i32
-        .Hidden => 1i32
-    }
-}
-
-pub fn Overflow.from_raw(raw: i32) -> Option<Overflow> {
-    match raw {
-        0i32 => .Some(.Visible)
-        1i32 => .Some(.Hidden)
-        _ => .None
-    }
-}
-
-/// `GtkPackType` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PackType {
-    Start
-    End
-}
-
-pub fn PackType.raw(v: PackType) -> i32 {
-    match v {
-        .Start => 0i32
-        .End => 1i32
-    }
-}
-
-pub fn PackType.from_raw(raw: i32) -> Option<PackType> {
-    match raw {
-        0i32 => .Some(.Start)
-        1i32 => .Some(.End)
-        _ => .None
-    }
-}
-
-/// `GtkPadActionType` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PadActionType {
-    Button
-    Ring
-    Strip
-    Dial
-}
-
-pub fn PadActionType.raw(v: PadActionType) -> i32 {
-    match v {
-        .Button => 0i32
-        .Ring => 1i32
-        .Strip => 2i32
-        .Dial => 3i32
-    }
-}
-
-pub fn PadActionType.from_raw(raw: i32) -> Option<PadActionType> {
-    match raw {
-        0i32 => .Some(.Button)
-        1i32 => .Some(.Ring)
-        2i32 => .Some(.Strip)
-        3i32 => .Some(.Dial)
-        _ => .None
-    }
-}
-
-/// `GtkPageOrientation` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PageOrientation {
-    Portrait
-    Landscape
-    ReversePortrait
-    ReverseLandscape
-}
-
-pub fn PageOrientation.raw(v: PageOrientation) -> i32 {
-    match v {
-        .Portrait => 0i32
-        .Landscape => 1i32
-        .ReversePortrait => 2i32
-        .ReverseLandscape => 3i32
-    }
-}
-
-pub fn PageOrientation.from_raw(raw: i32) -> Option<PageOrientation> {
-    match raw {
-        0i32 => .Some(.Portrait)
-        1i32 => .Some(.Landscape)
-        2i32 => .Some(.ReversePortrait)
-        3i32 => .Some(.ReverseLandscape)
-        _ => .None
-    }
-}
-
-/// `GtkPageSet` (3 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PageSet {
-    All
-    Even
-    Odd
-}
-
-pub fn PageSet.raw(v: PageSet) -> i32 {
-    match v {
-        .All => 0i32
-        .Even => 1i32
-        .Odd => 2i32
-    }
-}
-
-pub fn PageSet.from_raw(raw: i32) -> Option<PageSet> {
-    match raw {
-        0i32 => .Some(.All)
-        1i32 => .Some(.Even)
-        2i32 => .Some(.Odd)
-        _ => .None
-    }
-}
-
-/// `GtkPanDirection` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PanDirection {
-    Left
-    Right
-    Up
-    Down
-}
-
-pub fn PanDirection.raw(v: PanDirection) -> i32 {
-    match v {
-        .Left => 0i32
-        .Right => 1i32
-        .Up => 2i32
-        .Down => 3i32
-    }
-}
-
-pub fn PanDirection.from_raw(raw: i32) -> Option<PanDirection> {
-    match raw {
-        0i32 => .Some(.Left)
-        1i32 => .Some(.Right)
-        2i32 => .Some(.Up)
-        3i32 => .Some(.Down)
-        _ => .None
-    }
-}
-
-/// `GtkPositionType` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PositionType {
-    Left
-    Right
-    Top
-    Bottom
-}
-
-pub fn PositionType.raw(v: PositionType) -> i32 {
-    match v {
-        .Left => 0i32
-        .Right => 1i32
-        .Top => 2i32
-        .Bottom => 3i32
-    }
-}
-
-pub fn PositionType.from_raw(raw: i32) -> Option<PositionType> {
-    match raw {
-        0i32 => .Some(.Left)
-        1i32 => .Some(.Right)
-        2i32 => .Some(.Top)
-        3i32 => .Some(.Bottom)
-        _ => .None
-    }
-}
-
-/// `GtkPrintDuplex` (3 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PrintDuplex {
-    Simplex
-    Horizontal
-    Vertical
-}
-
-pub fn PrintDuplex.raw(v: PrintDuplex) -> i32 {
-    match v {
-        .Simplex => 0i32
-        .Horizontal => 1i32
-        .Vertical => 2i32
-    }
-}
-
-pub fn PrintDuplex.from_raw(raw: i32) -> Option<PrintDuplex> {
-    match raw {
-        0i32 => .Some(.Simplex)
-        1i32 => .Some(.Horizontal)
-        2i32 => .Some(.Vertical)
-        _ => .None
-    }
-}
-
-/// `GtkPrintError` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PrintError {
-    General
-    InternalError
-    Nomem
-    InvalidFile
-}
-
-pub fn PrintError.raw(v: PrintError) -> i32 {
-    match v {
-        .General => 0i32
-        .InternalError => 1i32
-        .Nomem => 2i32
-        .InvalidFile => 3i32
-    }
-}
-
-pub fn PrintError.from_raw(raw: i32) -> Option<PrintError> {
-    match raw {
-        0i32 => .Some(.General)
-        1i32 => .Some(.InternalError)
-        2i32 => .Some(.Nomem)
-        3i32 => .Some(.InvalidFile)
-        _ => .None
-    }
-}
-
-/// `GtkPrintOperationAction` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PrintOperationAction {
-    PrintDialog
-    Print
-    Preview
-    Export
-}
-
-pub fn PrintOperationAction.raw(v: PrintOperationAction) -> i32 {
-    match v {
-        .PrintDialog => 0i32
-        .Print => 1i32
-        .Preview => 2i32
-        .Export => 3i32
-    }
-}
-
-pub fn PrintOperationAction.from_raw(raw: i32) -> Option<PrintOperationAction> {
-    match raw {
-        0i32 => .Some(.PrintDialog)
-        1i32 => .Some(.Print)
-        2i32 => .Some(.Preview)
-        3i32 => .Some(.Export)
-        _ => .None
-    }
-}
-
-/// `GtkPrintOperationResult` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PrintOperationResult {
-    Error
-    Apply
-    Cancel
-    InProgress
-}
-
-pub fn PrintOperationResult.raw(v: PrintOperationResult) -> i32 {
-    match v {
-        .Error => 0i32
-        .Apply => 1i32
-        .Cancel => 2i32
-        .InProgress => 3i32
-    }
-}
-
-pub fn PrintOperationResult.from_raw(raw: i32) -> Option<PrintOperationResult> {
-    match raw {
-        0i32 => .Some(.Error)
-        1i32 => .Some(.Apply)
-        2i32 => .Some(.Cancel)
-        3i32 => .Some(.InProgress)
-        _ => .None
-    }
-}
-
-/// `GtkPrintPages` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PrintPages {
-    All
-    Current
-    Ranges
-    Selection
-}
-
-pub fn PrintPages.raw(v: PrintPages) -> i32 {
-    match v {
-        .All => 0i32
-        .Current => 1i32
-        .Ranges => 2i32
-        .Selection => 3i32
-    }
-}
-
-pub fn PrintPages.from_raw(raw: i32) -> Option<PrintPages> {
-    match raw {
-        0i32 => .Some(.All)
-        1i32 => .Some(.Current)
-        2i32 => .Some(.Ranges)
-        3i32 => .Some(.Selection)
-        _ => .None
-    }
-}
-
-/// `GtkPrintQuality` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PrintQuality {
-    Low
-    Normal
-    High
-    Draft
-}
-
-pub fn PrintQuality.raw(v: PrintQuality) -> i32 {
-    match v {
-        .Low => 0i32
-        .Normal => 1i32
-        .High => 2i32
-        .Draft => 3i32
-    }
-}
-
-pub fn PrintQuality.from_raw(raw: i32) -> Option<PrintQuality> {
-    match raw {
-        0i32 => .Some(.Low)
-        1i32 => .Some(.Normal)
-        2i32 => .Some(.High)
-        3i32 => .Some(.Draft)
-        _ => .None
-    }
-}
-
-/// `GtkPrintStatus` (9 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PrintStatus {
-    Initial
-    Preparing
-    GeneratingData
-    SendingData
-    Pending
-    PendingIssue
-    Printing
-    Finished
-    FinishedAborted
-}
-
-pub fn PrintStatus.raw(v: PrintStatus) -> i32 {
-    match v {
-        .Initial => 0i32
-        .Preparing => 1i32
-        .GeneratingData => 2i32
-        .SendingData => 3i32
-        .Pending => 4i32
-        .PendingIssue => 5i32
-        .Printing => 6i32
-        .Finished => 7i32
-        .FinishedAborted => 8i32
-    }
-}
-
-pub fn PrintStatus.from_raw(raw: i32) -> Option<PrintStatus> {
-    match raw {
-        0i32 => .Some(.Initial)
-        1i32 => .Some(.Preparing)
-        2i32 => .Some(.GeneratingData)
-        3i32 => .Some(.SendingData)
-        4i32 => .Some(.Pending)
-        5i32 => .Some(.PendingIssue)
-        6i32 => .Some(.Printing)
-        7i32 => .Some(.Finished)
-        8i32 => .Some(.FinishedAborted)
-        _ => .None
-    }
-}
-
-/// `GtkPropagationLimit` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PropagationLimit {
-    None
-    SameNative
-}
-
-pub fn PropagationLimit.raw(v: PropagationLimit) -> i32 {
-    match v {
-        .None => 0i32
-        .SameNative => 1i32
-    }
-}
-
-pub fn PropagationLimit.from_raw(raw: i32) -> Option<PropagationLimit> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.SameNative)
-        _ => .None
-    }
-}
-
-/// `GtkPropagationPhase` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum PropagationPhase {
-    None
-    Capture
-    Bubble
-    Target
-}
-
-pub fn PropagationPhase.raw(v: PropagationPhase) -> i32 {
-    match v {
-        .None => 0i32
-        .Capture => 1i32
-        .Bubble => 2i32
-        .Target => 3i32
-    }
-}
-
-pub fn PropagationPhase.from_raw(raw: i32) -> Option<PropagationPhase> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.Capture)
-        2i32 => .Some(.Bubble)
-        3i32 => .Some(.Target)
-        _ => .None
-    }
-}
-
-/// `GtkRecentManagerError` (7 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum RecentManagerError {
-    NotFound
-    InvalidUri
-    InvalidEncoding
-    NotRegistered
-    Read
-    Write
-    Unknown
-}
-
-pub fn RecentManagerError.raw(v: RecentManagerError) -> i32 {
-    match v {
-        .NotFound => 0i32
-        .InvalidUri => 1i32
-        .InvalidEncoding => 2i32
-        .NotRegistered => 3i32
-        .Read => 4i32
-        .Write => 5i32
-        .Unknown => 6i32
-    }
-}
-
-pub fn RecentManagerError.from_raw(raw: i32) -> Option<RecentManagerError> {
-    match raw {
-        0i32 => .Some(.NotFound)
-        1i32 => .Some(.InvalidUri)
-        2i32 => .Some(.InvalidEncoding)
-        3i32 => .Some(.NotRegistered)
-        4i32 => .Some(.Read)
-        5i32 => .Some(.Write)
-        6i32 => .Some(.Unknown)
-        _ => .None
-    }
-}
-
-/// `GtkReducedMotion` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum ReducedMotion {
-    NoPreference
-    Reduce
-}
-
-pub fn ReducedMotion.raw(v: ReducedMotion) -> i32 {
-    match v {
-        .NoPreference => 0i32
-        .Reduce => 1i32
-    }
-}
-
-pub fn ReducedMotion.from_raw(raw: i32) -> Option<ReducedMotion> {
-    match raw {
-        0i32 => .Some(.NoPreference)
-        1i32 => .Some(.Reduce)
-        _ => .None
-    }
-}
-
-/// `GtkRevealerTransitionType` (14 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum RevealerTransitionType {
-    None
-    Crossfade
-    SlideRight
-    SlideLeft
-    SlideUp
-    SlideDown
-    SwingRight
-    SwingLeft
-    SwingUp
-    SwingDown
-    FadeSlideRight
-    FadeSlideLeft
-    FadeSlideUp
-    FadeSlideDown
-}
-
-pub fn RevealerTransitionType.raw(v: RevealerTransitionType) -> i32 {
-    match v {
-        .None => 0i32
-        .Crossfade => 1i32
-        .SlideRight => 2i32
-        .SlideLeft => 3i32
-        .SlideUp => 4i32
-        .SlideDown => 5i32
-        .SwingRight => 6i32
-        .SwingLeft => 7i32
-        .SwingUp => 8i32
-        .SwingDown => 9i32
-        .FadeSlideRight => 10i32
-        .FadeSlideLeft => 11i32
-        .FadeSlideUp => 12i32
-        .FadeSlideDown => 13i32
-    }
-}
-
-pub fn RevealerTransitionType.from_raw(raw: i32) -> Option<RevealerTransitionType> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.Crossfade)
-        2i32 => .Some(.SlideRight)
-        3i32 => .Some(.SlideLeft)
-        4i32 => .Some(.SlideUp)
-        5i32 => .Some(.SlideDown)
-        6i32 => .Some(.SwingRight)
-        7i32 => .Some(.SwingLeft)
-        8i32 => .Some(.SwingUp)
-        9i32 => .Some(.SwingDown)
-        10i32 => .Some(.FadeSlideRight)
-        11i32 => .Some(.FadeSlideLeft)
-        12i32 => .Some(.FadeSlideUp)
-        13i32 => .Some(.FadeSlideDown)
-        _ => .None
-    }
-}
-
-/// `GtkScrollStep` (6 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum ScrollStep {
-    Steps
-    Pages
-    Ends
-    HorizontalSteps
-    HorizontalPages
-    HorizontalEnds
-}
-
-pub fn ScrollStep.raw(v: ScrollStep) -> i32 {
-    match v {
-        .Steps => 0i32
-        .Pages => 1i32
-        .Ends => 2i32
-        .HorizontalSteps => 3i32
-        .HorizontalPages => 4i32
-        .HorizontalEnds => 5i32
-    }
-}
-
-pub fn ScrollStep.from_raw(raw: i32) -> Option<ScrollStep> {
-    match raw {
-        0i32 => .Some(.Steps)
-        1i32 => .Some(.Pages)
-        2i32 => .Some(.Ends)
-        3i32 => .Some(.HorizontalSteps)
-        4i32 => .Some(.HorizontalPages)
-        5i32 => .Some(.HorizontalEnds)
-        _ => .None
-    }
-}
-
-/// `GtkScrollType` (16 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum ScrollType {
-    None
-    Jump
-    StepBackward
-    StepForward
-    PageBackward
-    PageForward
-    StepUp
-    StepDown
-    PageUp
-    PageDown
-    StepLeft
-    StepRight
-    PageLeft
-    PageRight
-    Start
-    End
-}
-
-pub fn ScrollType.raw(v: ScrollType) -> i32 {
-    match v {
-        .None => 0i32
-        .Jump => 1i32
-        .StepBackward => 2i32
-        .StepForward => 3i32
-        .PageBackward => 4i32
-        .PageForward => 5i32
-        .StepUp => 6i32
-        .StepDown => 7i32
-        .PageUp => 8i32
-        .PageDown => 9i32
-        .StepLeft => 10i32
-        .StepRight => 11i32
-        .PageLeft => 12i32
-        .PageRight => 13i32
-        .Start => 14i32
-        .End => 15i32
-    }
-}
-
-pub fn ScrollType.from_raw(raw: i32) -> Option<ScrollType> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.Jump)
-        2i32 => .Some(.StepBackward)
-        3i32 => .Some(.StepForward)
-        4i32 => .Some(.PageBackward)
-        5i32 => .Some(.PageForward)
-        6i32 => .Some(.StepUp)
-        7i32 => .Some(.StepDown)
-        8i32 => .Some(.PageUp)
-        9i32 => .Some(.PageDown)
-        10i32 => .Some(.StepLeft)
-        11i32 => .Some(.StepRight)
-        12i32 => .Some(.PageLeft)
-        13i32 => .Some(.PageRight)
-        14i32 => .Some(.Start)
-        15i32 => .Some(.End)
-        _ => .None
-    }
-}
-
-/// `GtkScrollablePolicy` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum ScrollablePolicy {
-    Minimum
-    Natural
-}
-
-pub fn ScrollablePolicy.raw(v: ScrollablePolicy) -> i32 {
-    match v {
-        .Minimum => 0i32
-        .Natural => 1i32
-    }
-}
-
-pub fn ScrollablePolicy.from_raw(raw: i32) -> Option<ScrollablePolicy> {
-    match raw {
-        0i32 => .Some(.Minimum)
-        1i32 => .Some(.Natural)
-        _ => .None
-    }
-}
-
-/// `GtkSensitivityType` (3 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SensitivityType {
-    Auto
-    On
-    Off
-}
-
-pub fn SensitivityType.raw(v: SensitivityType) -> i32 {
-    match v {
-        .Auto => 0i32
-        .On => 1i32
-        .Off => 2i32
-    }
-}
-
-pub fn SensitivityType.from_raw(raw: i32) -> Option<SensitivityType> {
-    match raw {
-        0i32 => .Some(.Auto)
-        1i32 => .Some(.On)
-        2i32 => .Some(.Off)
-        _ => .None
-    }
-}
-
-/// `GtkShortcutScope` (3 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum ShortcutScope {
-    Local
-    Managed
-    Global
-}
-
-pub fn ShortcutScope.raw(v: ShortcutScope) -> i32 {
-    match v {
-        .Local => 0i32
-        .Managed => 1i32
-        .Global => 2i32
-    }
-}
-
-pub fn ShortcutScope.from_raw(raw: i32) -> Option<ShortcutScope> {
-    match raw {
-        0i32 => .Some(.Local)
-        1i32 => .Some(.Managed)
-        2i32 => .Some(.Global)
-        _ => .None
-    }
-}
-
-/// `GtkShortcutType` (10 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum ShortcutType {
-    Accelerator
-    GesturePinch
-    GestureStretch
-    GestureRotateClockwise
-    GestureRotateCounterclockwise
-    GestureTwoFingerSwipeLeft
-    GestureTwoFingerSwipeRight
-    Gesture
-    GestureSwipeLeft
-    GestureSwipeRight
-}
-
-pub fn ShortcutType.raw(v: ShortcutType) -> i32 {
-    match v {
-        .Accelerator => 0i32
-        .GesturePinch => 1i32
-        .GestureStretch => 2i32
-        .GestureRotateClockwise => 3i32
-        .GestureRotateCounterclockwise => 4i32
-        .GestureTwoFingerSwipeLeft => 5i32
-        .GestureTwoFingerSwipeRight => 6i32
-        .Gesture => 7i32
-        .GestureSwipeLeft => 8i32
-        .GestureSwipeRight => 9i32
-    }
-}
-
-pub fn ShortcutType.from_raw(raw: i32) -> Option<ShortcutType> {
-    match raw {
-        0i32 => .Some(.Accelerator)
-        1i32 => .Some(.GesturePinch)
-        2i32 => .Some(.GestureStretch)
-        3i32 => .Some(.GestureRotateClockwise)
-        4i32 => .Some(.GestureRotateCounterclockwise)
-        5i32 => .Some(.GestureTwoFingerSwipeLeft)
-        6i32 => .Some(.GestureTwoFingerSwipeRight)
-        7i32 => .Some(.Gesture)
-        8i32 => .Some(.GestureSwipeLeft)
-        9i32 => .Some(.GestureSwipeRight)
-        _ => .None
-    }
-}
-
-/// `GtkSizeGroupMode` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SizeGroupMode {
-    None
-    Horizontal
-    Vertical
-    Both
-}
-
-pub fn SizeGroupMode.raw(v: SizeGroupMode) -> i32 {
-    match v {
-        .None => 0i32
-        .Horizontal => 1i32
-        .Vertical => 2i32
-        .Both => 3i32
-    }
-}
-
-pub fn SizeGroupMode.from_raw(raw: i32) -> Option<SizeGroupMode> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.Horizontal)
-        2i32 => .Some(.Vertical)
-        3i32 => .Some(.Both)
-        _ => .None
-    }
-}
-
-/// `GtkSizeRequestMode` (3 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SizeRequestMode {
-    HeightForWidth
-    WidthForHeight
-    ConstantSize
-}
-
-pub fn SizeRequestMode.raw(v: SizeRequestMode) -> i32 {
-    match v {
-        .HeightForWidth => 0i32
-        .WidthForHeight => 1i32
-        .ConstantSize => 2i32
-    }
-}
-
-pub fn SizeRequestMode.from_raw(raw: i32) -> Option<SizeRequestMode> {
-    match raw {
-        0i32 => .Some(.HeightForWidth)
-        1i32 => .Some(.WidthForHeight)
-        2i32 => .Some(.ConstantSize)
-        _ => .None
-    }
-}
-
-/// `GtkSortType` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SortType {
-    Ascending
-    Descending
-}
-
-pub fn SortType.raw(v: SortType) -> i32 {
-    match v {
-        .Ascending => 0i32
-        .Descending => 1i32
-    }
-}
-
-pub fn SortType.from_raw(raw: i32) -> Option<SortType> {
-    match raw {
-        0i32 => .Some(.Ascending)
-        1i32 => .Some(.Descending)
-        _ => .None
-    }
-}
-
-/// `GtkSorterChange` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SorterChange {
-    Different
-    Inverted
-    LessStrict
-    MoreStrict
-}
-
-pub fn SorterChange.raw(v: SorterChange) -> i32 {
-    match v {
-        .Different => 0i32
-        .Inverted => 1i32
-        .LessStrict => 2i32
-        .MoreStrict => 3i32
-    }
-}
-
-pub fn SorterChange.from_raw(raw: i32) -> Option<SorterChange> {
-    match raw {
-        0i32 => .Some(.Different)
-        1i32 => .Some(.Inverted)
-        2i32 => .Some(.LessStrict)
-        3i32 => .Some(.MoreStrict)
-        _ => .None
-    }
-}
-
-/// `GtkSorterOrder` (3 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SorterOrder {
-    Partial
-    None
-    Total
-}
-
-pub fn SorterOrder.raw(v: SorterOrder) -> i32 {
-    match v {
-        .Partial => 0i32
-        .None => 1i32
-        .Total => 2i32
-    }
-}
-
-pub fn SorterOrder.from_raw(raw: i32) -> Option<SorterOrder> {
-    match raw {
-        0i32 => .Some(.Partial)
-        1i32 => .Some(.None)
-        2i32 => .Some(.Total)
-        _ => .None
-    }
-}
-
-/// `GtkSpinButtonUpdatePolicy` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SpinButtonUpdatePolicy {
-    Always
-    IfValid
-}
-
-pub fn SpinButtonUpdatePolicy.raw(v: SpinButtonUpdatePolicy) -> i32 {
-    match v {
-        .Always => 0i32
-        .IfValid => 1i32
-    }
-}
-
-pub fn SpinButtonUpdatePolicy.from_raw(raw: i32) -> Option<SpinButtonUpdatePolicy> {
-    match raw {
-        0i32 => .Some(.Always)
-        1i32 => .Some(.IfValid)
-        _ => .None
-    }
-}
-
-/// `GtkSpinType` (7 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SpinType {
-    StepForward
-    StepBackward
-    PageForward
-    PageBackward
-    Home
-    End
-    UserDefined
-}
-
-pub fn SpinType.raw(v: SpinType) -> i32 {
-    match v {
-        .StepForward => 0i32
-        .StepBackward => 1i32
-        .PageForward => 2i32
-        .PageBackward => 3i32
-        .Home => 4i32
-        .End => 5i32
-        .UserDefined => 6i32
-    }
-}
-
-pub fn SpinType.from_raw(raw: i32) -> Option<SpinType> {
-    match raw {
-        0i32 => .Some(.StepForward)
-        1i32 => .Some(.StepBackward)
-        2i32 => .Some(.PageForward)
-        3i32 => .Some(.PageBackward)
-        4i32 => .Some(.Home)
-        5i32 => .Some(.End)
-        6i32 => .Some(.UserDefined)
-        _ => .None
-    }
-}
-
-/// `GtkStackTransitionType` (23 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum StackTransitionType {
-    None
-    Crossfade
-    SlideRight
-    SlideLeft
-    SlideUp
-    SlideDown
-    SlideLeftRight
-    SlideUpDown
-    OverUp
-    OverDown
-    OverLeft
-    OverRight
-    UnderUp
-    UnderDown
-    UnderLeft
-    UnderRight
-    OverUpDown
-    OverDownUp
-    OverLeftRight
-    OverRightLeft
-    RotateLeft
-    RotateRight
-    RotateLeftRight
-}
-
-pub fn StackTransitionType.raw(v: StackTransitionType) -> i32 {
-    match v {
-        .None => 0i32
-        .Crossfade => 1i32
-        .SlideRight => 2i32
-        .SlideLeft => 3i32
-        .SlideUp => 4i32
-        .SlideDown => 5i32
-        .SlideLeftRight => 6i32
-        .SlideUpDown => 7i32
-        .OverUp => 8i32
-        .OverDown => 9i32
-        .OverLeft => 10i32
-        .OverRight => 11i32
-        .UnderUp => 12i32
-        .UnderDown => 13i32
-        .UnderLeft => 14i32
-        .UnderRight => 15i32
-        .OverUpDown => 16i32
-        .OverDownUp => 17i32
-        .OverLeftRight => 18i32
-        .OverRightLeft => 19i32
-        .RotateLeft => 20i32
-        .RotateRight => 21i32
-        .RotateLeftRight => 22i32
-    }
-}
-
-pub fn StackTransitionType.from_raw(raw: i32) -> Option<StackTransitionType> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.Crossfade)
-        2i32 => .Some(.SlideRight)
-        3i32 => .Some(.SlideLeft)
-        4i32 => .Some(.SlideUp)
-        5i32 => .Some(.SlideDown)
-        6i32 => .Some(.SlideLeftRight)
-        7i32 => .Some(.SlideUpDown)
-        8i32 => .Some(.OverUp)
-        9i32 => .Some(.OverDown)
-        10i32 => .Some(.OverLeft)
-        11i32 => .Some(.OverRight)
-        12i32 => .Some(.UnderUp)
-        13i32 => .Some(.UnderDown)
-        14i32 => .Some(.UnderLeft)
-        15i32 => .Some(.UnderRight)
-        16i32 => .Some(.OverUpDown)
-        17i32 => .Some(.OverDownUp)
-        18i32 => .Some(.OverLeftRight)
-        19i32 => .Some(.OverRightLeft)
-        20i32 => .Some(.RotateLeft)
-        21i32 => .Some(.RotateRight)
-        22i32 => .Some(.RotateLeftRight)
-        _ => .None
-    }
-}
-
-/// `GtkStringFilterMatchMode` (3 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum StringFilterMatchMode {
-    Exact
-    Substring
-    Prefix
-}
-
-pub fn StringFilterMatchMode.raw(v: StringFilterMatchMode) -> i32 {
-    match v {
-        .Exact => 0i32
-        .Substring => 1i32
-        .Prefix => 2i32
-    }
-}
-
-pub fn StringFilterMatchMode.from_raw(raw: i32) -> Option<StringFilterMatchMode> {
-    match raw {
-        0i32 => .Some(.Exact)
-        1i32 => .Some(.Substring)
-        2i32 => .Some(.Prefix)
-        _ => .None
-    }
-}
-
-/// `GtkSvgError` (11 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SvgError {
-    InvalidSyntax
-    InvalidElement
-    InvalidAttribute
-    MissingAttribute
-    InvalidReference
-    FailedUpdate
-    FailedRendering
-    IgnoredElement
-    LimitsExceeded
-    NotImplemented
-    FeatureDisabled
-}
-
-pub fn SvgError.raw(v: SvgError) -> i32 {
-    match v {
-        .InvalidSyntax => 0i32
-        .InvalidElement => 1i32
-        .InvalidAttribute => 2i32
-        .MissingAttribute => 3i32
-        .InvalidReference => 4i32
-        .FailedUpdate => 5i32
-        .FailedRendering => 6i32
-        .IgnoredElement => 7i32
-        .LimitsExceeded => 8i32
-        .NotImplemented => 9i32
-        .FeatureDisabled => 10i32
-    }
-}
-
-pub fn SvgError.from_raw(raw: i32) -> Option<SvgError> {
-    match raw {
-        0i32 => .Some(.InvalidSyntax)
-        1i32 => .Some(.InvalidElement)
-        2i32 => .Some(.InvalidAttribute)
-        3i32 => .Some(.MissingAttribute)
-        4i32 => .Some(.InvalidReference)
-        5i32 => .Some(.FailedUpdate)
-        6i32 => .Some(.FailedRendering)
-        7i32 => .Some(.IgnoredElement)
-        8i32 => .Some(.LimitsExceeded)
-        9i32 => .Some(.NotImplemented)
-        10i32 => .Some(.FeatureDisabled)
-        _ => .None
-    }
-}
-
-/// `GtkSymbolicColor` (5 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SymbolicColor {
-    Foreground
-    Error
-    Warning
-    Success
-    Accent
-}
-
-pub fn SymbolicColor.raw(v: SymbolicColor) -> i32 {
-    match v {
-        .Foreground => 0i32
-        .Error => 1i32
-        .Warning => 2i32
-        .Success => 3i32
-        .Accent => 4i32
-    }
-}
-
-pub fn SymbolicColor.from_raw(raw: i32) -> Option<SymbolicColor> {
-    match raw {
-        0i32 => .Some(.Foreground)
-        1i32 => .Some(.Error)
-        2i32 => .Some(.Warning)
-        3i32 => .Some(.Success)
-        4i32 => .Some(.Accent)
-        _ => .None
-    }
-}
-
-/// `GtkSystemSetting` (5 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum SystemSetting {
-    Dpi
-    FontName
-    FontConfig
-    Display
-    IconTheme
-}
-
-pub fn SystemSetting.raw(v: SystemSetting) -> i32 {
-    match v {
-        .Dpi => 0i32
-        .FontName => 1i32
-        .FontConfig => 2i32
-        .Display => 3i32
-        .IconTheme => 4i32
-    }
-}
-
-pub fn SystemSetting.from_raw(raw: i32) -> Option<SystemSetting> {
-    match raw {
-        0i32 => .Some(.Dpi)
-        1i32 => .Some(.FontName)
-        2i32 => .Some(.FontConfig)
-        3i32 => .Some(.Display)
-        4i32 => .Some(.IconTheme)
-        _ => .None
-    }
-}
-
-/// `GtkTextDirection` (3 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum TextDirection {
-    None
-    Ltr
-    Rtl
-}
-
-pub fn TextDirection.raw(v: TextDirection) -> i32 {
-    match v {
-        .None => 0i32
-        .Ltr => 1i32
-        .Rtl => 2i32
-    }
-}
-
-pub fn TextDirection.from_raw(raw: i32) -> Option<TextDirection> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.Ltr)
-        2i32 => .Some(.Rtl)
-        _ => .None
-    }
-}
-
-/// `GtkTextExtendSelection` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum TextExtendSelection {
-    Word
-    Line
-}
-
-pub fn TextExtendSelection.raw(v: TextExtendSelection) -> i32 {
-    match v {
-        .Word => 0i32
-        .Line => 1i32
-    }
-}
-
-pub fn TextExtendSelection.from_raw(raw: i32) -> Option<TextExtendSelection> {
-    match raw {
-        0i32 => .Some(.Word)
-        1i32 => .Some(.Line)
-        _ => .None
-    }
-}
-
-/// `GtkTextViewLayer` (2 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum TextViewLayer {
-    BelowText
-    AboveText
-}
-
-pub fn TextViewLayer.raw(v: TextViewLayer) -> i32 {
-    match v {
-        .BelowText => 0i32
-        .AboveText => 1i32
-    }
-}
-
-pub fn TextViewLayer.from_raw(raw: i32) -> Option<TextViewLayer> {
-    match raw {
-        0i32 => .Some(.BelowText)
-        1i32 => .Some(.AboveText)
-        _ => .None
-    }
-}
-
-/// `GtkTextWindowType` (6 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum TextWindowType {
-    Widget
-    Text
-    Left
-    Right
-    Top
-    Bottom
-}
-
-pub fn TextWindowType.raw(v: TextWindowType) -> i32 {
-    match v {
-        .Widget => 1i32
-        .Text => 2i32
-        .Left => 3i32
-        .Right => 4i32
-        .Top => 5i32
-        .Bottom => 6i32
-    }
-}
-
-pub fn TextWindowType.from_raw(raw: i32) -> Option<TextWindowType> {
-    match raw {
-        1i32 => .Some(.Widget)
-        2i32 => .Some(.Text)
-        3i32 => .Some(.Left)
-        4i32 => .Some(.Right)
-        5i32 => .Some(.Top)
-        6i32 => .Some(.Bottom)
-        _ => .None
-    }
-}
-
-/// `GtkUnit` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum Unit {
-    None
-    Points
-    Inch
-    Mm
-}
-
-pub fn Unit.raw(v: Unit) -> i32 {
-    match v {
-        .None => 0i32
-        .Points => 1i32
-        .Inch => 2i32
-        .Mm => 3i32
-    }
-}
-
-pub fn Unit.from_raw(raw: i32) -> Option<Unit> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.Points)
-        2i32 => .Some(.Inch)
-        3i32 => .Some(.Mm)
-        _ => .None
-    }
-}
-
-/// `GtkWindowGravity` (15 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum WindowGravity {
-    TopLeft
-    Top
-    TopRight
-    Left
-    Center
-    Right
-    BottomLeft
-    Bottom
-    BottomRight
-    TopStart
-    TopEnd
-    Start
-    End
-    BottomStart
-    BottomEnd
-}
-
-pub fn WindowGravity.raw(v: WindowGravity) -> i32 {
-    match v {
-        .TopLeft => 0i32
-        .Top => 1i32
-        .TopRight => 2i32
-        .Left => 3i32
-        .Center => 4i32
-        .Right => 5i32
-        .BottomLeft => 6i32
-        .Bottom => 7i32
-        .BottomRight => 8i32
-        .TopStart => 9i32
-        .TopEnd => 10i32
-        .Start => 11i32
-        .End => 12i32
-        .BottomStart => 13i32
-        .BottomEnd => 14i32
-    }
-}
-
-pub fn WindowGravity.from_raw(raw: i32) -> Option<WindowGravity> {
-    match raw {
-        0i32 => .Some(.TopLeft)
-        1i32 => .Some(.Top)
-        2i32 => .Some(.TopRight)
-        3i32 => .Some(.Left)
-        4i32 => .Some(.Center)
-        5i32 => .Some(.Right)
-        6i32 => .Some(.BottomLeft)
-        7i32 => .Some(.Bottom)
-        8i32 => .Some(.BottomRight)
-        9i32 => .Some(.TopStart)
-        10i32 => .Some(.TopEnd)
-        11i32 => .Some(.Start)
-        12i32 => .Some(.End)
-        13i32 => .Some(.BottomStart)
-        14i32 => .Some(.BottomEnd)
-        _ => .None
-    }
-}
-
-/// `GtkWrapMode` (4 variants, from `Gtk-4.0.gir`).
-@derive(Copy, Eq, Hash, Show)
-pub enum WrapMode {
-    None
-    Char
-    Word
-    WordChar
-}
-
-pub fn WrapMode.raw(v: WrapMode) -> i32 {
-    match v {
-        .None => 0i32
-        .Char => 1i32
-        .Word => 2i32
-        .WordChar => 3i32
-    }
-}
-
-pub fn WrapMode.from_raw(raw: i32) -> Option<WrapMode> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.Char)
-        2i32 => .Some(.Word)
-        3i32 => .Some(.WordChar)
-        _ => .None
-    }
-}
-
-pub fn Orientation.from_raw(raw: i32) -> Option<Orientation> {
-    match raw {
-        0i32 => .Some(.Horizontal)
-        1i32 => .Some(.Vertical)
-        _ => .None
-    }
-}
-
-pub fn Align.from_raw(raw: i32) -> Option<Align> {
-    match raw {
-        0i32 => .Some(.Fill)
-        1i32 => .Some(.Start)
-        2i32 => .Some(.End)
-        3i32 => .Some(.Center)
-        4i32 => .Some(.BaselineFill)
-        _ => .None
-    }
-}
-
-pub fn Policy.from_raw(raw: i32) -> Option<Policy> {
-    match raw {
-        0i32 => .Some(.Always)
-        1i32 => .Some(.Automatic)
-        2i32 => .Some(.Never)
-        3i32 => .Some(.External)
-        _ => .None
-    }
-}
-
-pub fn SelectionMode.from_raw(raw: i32) -> Option<SelectionMode> {
-    match raw {
-        0i32 => .Some(.None)
-        1i32 => .Some(.Single)
-        2i32 => .Some(.Browse)
-        3i32 => .Some(.Multiple)
         _ => .None
     }
 }

@@ -426,3 +426,54 @@ test "ui template codegen emits typed getters, expanded classes, and signal help
     assert !g1.content.contains("ignored_unnamed")
     assert !g1.content.contains("std.Unsafe")
 }
+
+test "sharded enum, hierarchy, and method codegen is deterministic and preserves all items" {
+    let gtk_xml = "<repository><namespace name=\"Gtk\" version=\"4.0\" shared-library=\"libgtk-4.so.1\"><enumeration name=\"ContentFit\" c:type=\"GtkContentFit\"><member name=\"fill\" value=\"0\"/><member name=\"contain\" value=\"1\"/></enumeration><enumeration name=\"WrapMode\" c:type=\"GtkWrapMode\"><member name=\"none\" value=\"0\"/><member name=\"char\" value=\"1\"/></enumeration><interface name=\"Orientable\" c:type=\"GtkOrientable\" c:symbol-prefix=\"orientable\"/><class name=\"Widget\" parent=\"GObject.InitiallyUnowned\" c:type=\"GtkWidget\" c:symbol-prefix=\"widget\"/><class name=\"Box\" parent=\"Widget\" c:type=\"GtkBox\" c:symbol-prefix=\"box\"><implements name=\"Orientable\"/><method name=\"set_spacing\" c:identifier=\"gtk_box_set_spacing\"><return-value transfer-ownership=\"none\"><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter><parameter name=\"spacing\"><type name=\"gint\" c:type=\"int\"/></parameter></parameters></method><method name=\"get_spacing\" c:identifier=\"gtk_box_get_spacing\"><return-value transfer-ownership=\"none\"><type name=\"gint\" c:type=\"int\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Box\" c:type=\"GtkBox*\"/></instance-parameter></parameters></method></class><class name=\"Button\" parent=\"Widget\" c:type=\"GtkButton\" c:symbol-prefix=\"button\"><method name=\"set_label\" c:identifier=\"gtk_button_set_label\"><return-value transfer-ownership=\"none\"><type name=\"none\" c:type=\"void\"/></return-value><parameters><instance-parameter name=\"self\"><type name=\"Button\" c:type=\"GtkButton*\"/></instance-parameter><parameter name=\"label\" transfer-ownership=\"none\"><type name=\"utf8\" c:type=\"const char*\"/></parameter></parameters></method></class></namespace></repository>"
+    let ns = parse_gir(std.bytes.of_str(gtk_xml))
+
+    let es1 = generate_enums_sharded(ns, "gtk", "Gtk-4.0.gir", ["ContentFit", "WrapMode"], 2u64)
+    let es2 = generate_enums_sharded(ns, "gtk", "Gtk-4.0.gir", ["ContentFit", "WrapMode"], 2u64)
+    assert es1 == es2
+    assert es1.shards.len() == 2u64
+    assert es1.shards[0].suffix == ""
+    assert es1.shards[1].suffix == "_02"
+    assert es1.shards[0].content.contains("pub enum ContentFit")
+    assert es1.shards[1].content.contains("pub enum WrapMode")
+
+    let hs1 = generate_gtk_hierarchy_sharded(ns, "Gtk-4.0.gir", ["Box", "Button"], ["Orientable"], 2u64)
+    let hs2 = generate_gtk_hierarchy_sharded(ns, "Gtk-4.0.gir", ["Box", "Button"], ["Orientable"], 2u64)
+    assert hs1 == hs2
+    assert hs1.shards.len() == 3u64
+    assert hs1.shards[0].suffix == ""
+    assert hs1.shards[1].suffix == "_01"
+    assert hs1.shards[2].suffix == "_02"
+    assert hs1.shards[0].content.contains("pub struct Orientable {}")
+    assert hs1.shards[1].content.contains("pub fn BoxWidget.into_widget(")
+    assert hs1.shards[2].content.contains("pub fn Button.into_widget(")
+
+    let target = MethodGenTarget {
+        blood_ns: "gtk",
+        service_name: "GtkGirSys",
+        c_prefix: "gtk_",
+        gir_filename: "Gtk-4.0.gir",
+    }
+    let ctx = MethodGenContext {
+        classes: ["Box", "Button"],
+        interfaces: [],
+        own_enums: ["ContentFit", "WrapMode"],
+        gtk_enums: ["ContentFit", "WrapMode"],
+        own_bitfields: [],
+        gtk_bitfields: [],
+    }
+    let ms1 = generate_methods_sharded(ns, ns, target, ctx, 2u64)
+    let ms2 = generate_methods_sharded(ns, ns, target, ctx, 2u64)
+    assert ms1 == ms2
+    assert ms1.shards.len() == 3u64
+    assert ms1.shards[0].suffix == ""
+    assert ms1.shards[0].content.contains("pub extern service GtkGirSys")
+    assert !ms1.shards[0].content.contains("pub fn BoxWidget.set_spacing")
+    assert ms1.shards[1].content.contains("pub fn BoxWidget.set_spacing")
+    assert ms1.shards[2].content.contains("pub fn Button.set_label")
+    assert ms1.shards[2].content.contains("provide { std.mem.Arena } { GtkGirSys.gtk_button_set_label(obj.raw(), gir_to_cstr(label)) }")
+    assert !ms1.shards[2].content.contains("cs_arg_")
+}
