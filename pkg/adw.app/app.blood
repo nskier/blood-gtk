@@ -35,7 +35,7 @@ pub struct TestRunner<S, Msg: Discard> {
     priv win_handle: u64 = 0u64
     priv toast_overlay: u64 = 0u64
     priv reconciler: Reconciler
-    priv decl: Decl<Msg>
+    priv view: View<Msg>
     priv cmds: Cmds<Msg>
     priv ev_buf: Vec<gobject.RawEvent>
     priv text_buf: Vec<u8>
@@ -85,7 +85,7 @@ pub fn TestRunner.open<S, Msg: std.Storable + std.Clone>(
         win_handle,
         toast_overlay,
         reconciler: Reconciler.new(),
-        decl: Decl.new<Msg>(),
+        view: View.begin<Msg>(Decl.new<Msg>()),
         cmds: Cmds.new<Msg>(),
         ev_buf,
         text_buf,
@@ -128,16 +128,13 @@ pub fn TestRunner.render<S, Msg: std.Storable>(
     mut r: TestRunner<S, Msg>,
     draw: (S, mut View<Msg>) -> (),
 ) -> ReconcileStats needs { Backend } fails { gobject.GError } {
-    let decl = std.mem.replace(mut r.decl, Decl.empty<Msg>())
-    decl.clear_frame()
-    let view = View.begin<Msg>(move decl)
-    draw(r.state, mut view)
-    let populated = view.finish()
-    let stats = r.reconciler.commit(mut populated, r.win_handle, r.toast_overlay, r.app_handle)?
-    r.decl = move populated
-    if r.decl.wants_tick && r.tick_id == 0u32 {
+    r.view.reset()
+    draw(r.state, mut r.view)
+    let stats = r.reconciler.commit_view(mut r.view, r.win_handle, r.toast_overlay, r.app_handle)?
+    let wt = r.view.wants_tick()
+    if wt && r.tick_id == 0u32 {
         r.tick_id = Backend.add_frame_tick(r.win_handle, FRAME_TICK_SLOT)
-    } else if !r.decl.wants_tick && r.tick_id != 0u32 {
+    } else if !wt && r.tick_id != 0u32 {
         Backend.remove_frame_tick(r.win_handle, r.tick_id)
         r.tick_id = 0u32
     }
@@ -249,14 +246,9 @@ priv fn TestRunner.probe_payload_event<S, Msg: std.Storable>(
     tag: str,
     draw: (S, mut View<Msg>) -> (),
 ) -> Option<Msg> {
-    let decl = std.mem.replace(mut r.decl, Decl.empty<Msg>())
-    decl.begin_probe(ev, text, tag)
-    let view = View.begin<Msg>(move decl)
-    draw(r.state, mut view)
-    let finished = view.finish()
-    let resolved = finished.end_probe()
-    r.decl = move finished
-    resolved
+    r.view.begin_probe(ev, text, tag)
+    draw(r.state, mut r.view)
+    r.view.end_probe()
 }
 
 /// Poll `Backend` for events (`may_block` for live loop, `false` for headless `pump`) and dispatch them.
@@ -322,7 +314,7 @@ priv fn TestRunner.poll_and_process<S, Msg: std.Storable + std.Clone>(
         }
 
         if ev.kind == gobject.EV_MENU_ACTION {
-            if resolve_slot_msg<Msg>(r.decl, ev.slot) is .Some(msg) {
+            if resolve_slot_msg<Msg>(r.view.decl, ev.slot) is .Some(msg) {
                 r.dispatch(move msg, on)
                 handled += 1u64
                 continue
@@ -341,7 +333,7 @@ priv fn TestRunner.poll_and_process<S, Msg: std.Storable + std.Clone>(
         }
 
         if ev.kind == gobject.EV_CLICKED || ev.kind == gobject.EV_BANNER_CLICKED {
-            if resolve_click_event<Msg>(r.decl, ev) is .Some(msg) {
+            if resolve_click_event<Msg>(r.view.decl, ev) is .Some(msg) {
                 r.dispatch(move msg, on)
                 handled += 1u64
             }
@@ -414,13 +406,7 @@ pub fn TestRunner.close<S, Msg>(mut r: TestRunner<S, Msg>) needs { Backend } {
         r.tick_id = 0u32
     }
     r.reconciler.close(r.toast_overlay)
-    r.decl.clear_frame()
-    r.decl.memo_prev.clear()
-    r.decl.vlist_prev_rev.clear()
-    r.decl.canvas_prev_rev.clear()
-    r.decl.key_to_slot.clear()
-    r.decl.slot_msgs.clear()
-    r.decl.slot_free.clear()
+    r.view.clear_all()
     Backend.destroy_window(r.win_handle, r.toast_overlay)
     Backend.release_app(r.app_handle)
     r.win_handle = 0u64

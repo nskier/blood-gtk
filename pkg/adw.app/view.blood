@@ -18,6 +18,14 @@ pub const FLAG_WRAP: u32 = 32u32
 pub const FLAG_SELECTABLE: u32 = 64u32
 pub const FLAG_MEMO_HIT: u32 = 128u32
 pub const FLAG_HAS_COMMON_MOD: u32 = 256u32
+pub const FLAG_INLINE_TEXT: u32 = 512u32
+
+/// Positional memo-order entry cached across frames for zero-Map `View.memo` hits.
+@derive(Copy, Eq)
+pub struct MemoOrderEntry {
+    kh: u64 = 0u64
+    rev: u64 = 0u64
+}
 
 /// Byte span into `Decl.text_pool` (zero heap allocations on warm frames).
 @derive(Copy, Eq, Show)
@@ -57,7 +65,12 @@ pub struct SizeReq {
     h: i32 = -1i32
 }
 
-/// Hierarchical 64-bit key hash (fast inline 64-bit mix for <=16B keys, xxh64 fallback).
+@inline(never)
+priv fn mix_key_hash_long(h: u64, key: str) -> u64 {
+    std.hash.xxh64(key, h) | 1u64
+}
+
+/// Hierarchical 64-bit key hash (fast inline 64-bit mix for <=16B keys, cold xxh64 fallback).
 @inline(always)
 @overflow(wrap)
 pub fn mix_key_hash(parent_hash: u64, key: str) -> u64 {
@@ -80,15 +93,52 @@ pub fn mix_key_hash(parent_hash: u64, key: str) -> u64 {
         }
         let x = (h ^ lo ^ (n << 48u64)) * 11400714819323198485u64
         let y = (x ^ (x >> 33u64) ^ hi) * 14029467366897019727u64
-        let res = y ^ (y >> 29u64)
-        return if res == 0u64 { 1u64 } else { res }
+        return (y ^ (y >> 29u64)) | 1u64
     }
-    let xh = std.hash.xxh64(key, h)
-    if xh == 0u64 { 1u64 } else { xh }
+    mix_key_hash_long(h, key)
+}
+
+/// Pack up to 16 UTF-8 bytes into two exact `u64` words (zero gaps for all lengths `0..=16`).
+@inline(always)
+@overflow(wrap)
+pub fn pack_short_text(b: [u8]) -> (u64, u64) {
+    let n = b.len()
+    if n >= 8u64 {
+        return (std.bytes.load_u64_le(b, 0u64), std.bytes.load_u64_le(b, n - 8u64))
+    }
+    if n >= 4u64 {
+        return (std.bytes.load_u32_le(b, 0u64).to_u64(), std.bytes.load_u32_le(b, n - 4u64).to_u64())
+    }
+    if n > 0u64 {
+        let lo = b[0u64].to_u64()
+            | (b[n >> 1u64].to_u64() << 8u64)
+            | (b[n - 1u64].to_u64() << 16u64)
+        return (lo, 0u64)
+    }
+    (0u64, 0u64)
+}
+
+/// Tag a `(key_hash, kind)` pair for warm-key skipping (always non-zero since `kh` has bit 0 set).
+@inline(always)
+@overflow(wrap)
+pub fn warm_key_tag(kh: u64, kind: NodeKind) -> u64 {
+    let k: u64 = match kind {
+        .Label => 2u64
+        .VBox => 4u64
+        .HBox => 6u64
+        .Scroll => 8u64
+        .ToolbarView => 10u64
+        .Clamp => 12u64
+        _ => 0u64
+    }
+    if k == 0u64 {
+        return 0u64
+    }
+    kh ^ k
 }
 
 /// Append string bytes into the reusable frame text pool without allocating once warm.
-@inline
+@inline(never)
 @overflow(wrap)
 pub fn push_str_span(mut pool: std.bytes.Bytes, s: str) -> StrSpan {
     let n = s.len()
@@ -189,13 +239,13 @@ pub struct DeclNode {
     flags: u32 = FLAG_DEFAULT
     parent: u32 = NO_NODE
     first_child: u32 = NO_NODE
-    last_child: u32 = NO_NODE
     next_sibling: u32 = NO_NODE
+    int1: i32 = 0i32
     key_hash: u64 = 0u64
     key_span: StrSpan = StrSpan {}
     str1: StrSpan = StrSpan {}
+    rev: u64 = 0u64
     xalign: f32 = -1.0f32
-    int1: i32 = 0i32
     extra_idx: u32 = NO_NODE
 }
 
@@ -207,7 +257,6 @@ pub struct DeclExtra {
     tooltip_span: StrSpan = StrSpan {}
     layout_packed: u32 = 0u32
     node_slot: u32 = 0u32
-    rev: u64 = 0u64
     f64_1: f64 = 0.0
     f64_2: f64 = 0.0
     f64_3: f64 = 0.0
@@ -218,38 +267,16 @@ pub struct DeclExtra {
     css_tail: u32 = NO_NODE
 }
 
-/// Flat declaration buffer reused across frames to avoid heap churn.
-/// Contains zero closures so `Decl<Msg>` and `View<Msg>` are 100% `std.Storable`.
-pub struct Decl<Msg: Discard> {
-    text_pool: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4096u64)
-    nodes: Vec<DeclNode> = []
+/// Lazily allocated cold declaration storage (extras, CSS, menus, VList, Canvas, inline event probes).
+priv struct DeclCold<Msg: Discard> {
     extras: Vec<DeclExtra> = []
-
-    // Retained slot -> click Msg table (O(1) direct dispatch for buttons/rows/banners)
-    key_to_slot: Map<u64, u32> = Map.new<u64, u32>()
-    slot_msgs: Vec<Option<Msg>> = []
-    slot_free: Vec<u32> = []
-
     css_links: Vec<CssLink> = []
     menu_items: Vec<MenuItemSpan> = []
-
-    // Maintained in-place by Reconciler so `View.memo` can check hits with zero clones.
-    memo_prev: Map<u64, u64> = Map.new<u64, u64>()
-    memo_skipped: u64 = 0u64
-
-    // Out-of-band VList payloads (never stored in persistent `text_pool`, freed right after commit).
     vlist_prev_rev: Map<u64, u64> = Map.new<u64, u64>()
     vlist_payloads: Vec<str> = []
-
-    // Phase 4 reusable flat Canvas command buffer & GdkFrameClock tick request
     canvas_prev_rev: Map<u64, u64> = Map.new<u64, u64>()
     canvas_cmd_pool: Vec<gtk.CanvasCmd> = []
     canvas_ranges: Vec<(u32, u32)> = []
-    wants_tick: bool = false
-
-    // Inline payload event probe state (active only during payload event resolution)
-    probing: bool = false
-    probe_done: bool = false
     probe_kind: u32 = 0u32
     probe_slot: u32 = 0u32
     probe_a: i64 = 0i64
@@ -258,17 +285,73 @@ pub struct Decl<Msg: Discard> {
     probe_resolved: Option<Msg> = .None
 }
 
+/// Flat declaration buffer reused across frames to avoid heap churn.
+/// Contains zero closures so `Decl<Msg>` and `View<Msg>` are 100% `std.Storable`.
+pub struct Decl<Msg: Discard> {
+    text_pool: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4096u64)
+    nodes: Vec<DeclNode> = []
+
+    // Retained slot -> click Msg table (Map<u64, u64> shares monomorphization with memo_prev/key_to_idx)
+    key_to_slot: Map<u64, u64> = Map.new<u64, u64>()
+    slot_msgs: Vec<Option<Msg>> = []
+    slot_free: Vec<u32> = []
+
+    // Maintained in-place by Reconciler so `View.memo` can check hits with zero Map lookups & zero clones.
+    memo_prev: Map<u64, u64> = Map.new<u64, u64>()
+    memo_order: Vec<MemoOrderEntry> = []
+    memo_cursor: u64 = 0u64
+    memo_skipped: u64 = 0u64
+
+    // Positional warm-key cache allowing steady-frame nodes to skip copying `key` into `text_pool`.
+    prev_warm_keys: Vec<u64> = []
+
+    first_root: u32 = NO_NODE
+    memo_order_valid: bool = true
+    warm_keys_dirty: bool = false
+    wants_tick: bool = false
+    probing: bool = false
+    probe_done: bool = false
+
+    // Cold storage (0 heap allocations on label/box/memo frames)
+    priv cold: Vec<DeclCold<Msg>> = []
+}
+
+@inline(never)
+priv fn Decl.ensure_cold<Msg>(mut d: Decl<Msg>) {
+    if d.cold.is_empty() {
+        d.cold.push(DeclCold<Msg> {})
+    }
+}
+
+@inline(never)
+priv fn clear_cold_inner<Msg>(mut c: DeclCold<Msg>) {
+    if !c.extras.is_empty() { c.extras.clear() }
+    if !c.css_links.is_empty() { c.css_links.clear() }
+    if !c.menu_items.is_empty() { c.menu_items.clear() }
+    if !c.vlist_payloads.is_empty() { c.vlist_payloads = [] }
+    if !c.canvas_cmd_pool.is_empty() { c.canvas_cmd_pool.clear() }
+    if !c.canvas_ranges.is_empty() { c.canvas_ranges.clear() }
+    c.probe_slot = 0u32
+    if !c.probe_tag.is_empty() { c.probe_tag = "" }
+    c.probe_resolved = .None
+}
+
+@inline(never)
+priv fn Decl.clear_cold_frame<Msg>(mut d: Decl<Msg>) {
+    clear_cold_inner(mut d.cold[0u64])
+}
+
 pub fn Decl.new<Msg>() -> Decl<Msg> {
     let sm: Vec<Option<Msg>> = []
     sm.push(.None) // slot 0 is reserved as "no signal"
     Decl<Msg> {
         nodes: Vec.with_capacity<DeclNode>(64u64),
-        extras: Vec.with_capacity<DeclExtra>(16u64),
         slot_msgs: sm,
     }
 }
 
 /// Zero-allocation placeholder used when swapping `Decl` between `TestRunner` and `View`.
+@inline
 pub fn Decl.empty<Msg>() -> Decl<Msg> {
     Decl<Msg> {
         text_pool: std.bytes.Bytes.new(),
@@ -280,23 +363,33 @@ pub fn Decl.empty<Msg>() -> Decl<Msg> {
 pub fn Decl.clear_frame<Msg>(mut d: Decl<Msg>) {
     d.text_pool.clear()
     d.nodes.clear()
-    d.extras.clear()
-    d.css_links.clear()
-    d.menu_items.clear()
-    if !d.vlist_payloads.is_empty() {
-        d.vlist_payloads = []
-    }
-    d.canvas_cmd_pool.clear()
-    d.canvas_ranges.clear()
-    d.wants_tick = false
+    d.first_root = NO_NODE
     d.memo_skipped = 0u64
+    d.memo_cursor = 0u64
+    d.memo_order_valid = true
+    d.warm_keys_dirty = false
+    d.wants_tick = false
     d.probing = false
     d.probe_done = false
-    d.probe_slot = 0u32
-    if !d.probe_tag.is_empty() {
-        d.probe_tag = ""
+    if !d.cold.is_empty() {
+        d.clear_cold_frame()
     }
-    d.probe_resolved = .None
+}
+
+/// Clear all persistent caches and slot tables on session shutdown.
+@inline(never)
+pub fn Decl.clear_all<Msg>(mut d: Decl<Msg>) {
+    d.clear_frame()
+    d.memo_prev.clear()
+    d.memo_order.clear()
+    d.prev_warm_keys.clear()
+    d.key_to_slot.clear()
+    d.slot_msgs.clear()
+    d.slot_free.clear()
+    if !d.cold.is_empty() {
+        d.cold[0u64].vlist_prev_rev.clear()
+        d.cold[0u64].canvas_prev_rev.clear()
+    }
 }
 
 @inline
@@ -305,26 +398,32 @@ pub fn Decl.node_count<Msg>(d: Decl<Msg>) -> u64 {
 }
 
 /// Prepare `Decl` for a zero-allocation inline payload event probe.
+@inline(never)
 pub fn Decl.begin_probe<Msg>(mut d: Decl<Msg>, ev: gobject.RawEvent, text: str, tag: str = "") {
+    d.ensure_cold()
     d.probing = true
     d.probe_done = false
-    d.probe_kind = ev.kind
-    d.probe_slot = ev.slot
-    d.probe_a = ev.a
-    d.probe_text = text.clone()
-    d.probe_tag = tag.clone()
-    d.probe_resolved = .None
+    d.cold[0u64].probe_kind = ev.kind
+    d.cold[0u64].probe_slot = ev.slot
+    d.cold[0u64].probe_a = ev.a
+    d.cold[0u64].probe_text = text.clone()
+    d.cold[0u64].probe_tag = tag.clone()
+    d.cold[0u64].probe_resolved = .None
 }
 
 /// Finish an inline payload event probe and return the resolved `Msg` if matched.
+@inline(never)
 pub fn Decl.end_probe<Msg: std.Storable>(mut d: Decl<Msg>) -> Option<Msg> {
     d.probing = false
     d.probe_done = false
-    d.probe_slot = 0u32
-    d.probe_kind = 0u32
-    d.probe_text = ""
-    d.probe_tag = ""
-    std.mem.replace(mut d.probe_resolved, .None)
+    if d.cold.is_empty() {
+        return .None
+    }
+    d.cold[0u64].probe_slot = 0u32
+    d.cold[0u64].probe_kind = 0u32
+    d.cold[0u64].probe_text = ""
+    d.cold[0u64].probe_tag = ""
+    std.mem.replace(mut d.cold[0u64].probe_resolved, .None)
 }
 
 /// Saved container cursor for `defer`-scoped container helpers.
@@ -332,6 +431,7 @@ pub fn Decl.end_probe<Msg: std.Storable>(mut d: Decl<Msg>) -> Option<Msg> {
 priv struct ScopeGuard {
     node_idx: u32
     prev_parent: u32
+    prev_last_child: u32
     prev_key_hash: u64
     prev_slot: ChildSlot
 }
@@ -340,16 +440,19 @@ priv struct ScopeGuard {
 pub struct View<Msg: Discard> {
     priv decl: Decl<Msg>
     priv cur_parent: u32 = NO_NODE
+    priv cur_last_child: u32 = NO_NODE
     priv cur_key_hash: u64 = ROOT_KEY_HASH
     priv cur_slot: ChildSlot = .Main
     priv last_node: u32 = NO_NODE
 }
 
 /// Begin a new frame targeting `decl`.
+@inline
 pub fn View.begin<Msg>(move decl: Decl<Msg>) -> View<Msg> {
     View<Msg> {
         decl,
         cur_parent: NO_NODE,
+        cur_last_child: NO_NODE,
         cur_key_hash: ROOT_KEY_HASH,
         cur_slot: .Main,
         last_node: NO_NODE,
@@ -357,13 +460,69 @@ pub fn View.begin<Msg>(move decl: Decl<Msg>) -> View<Msg> {
 }
 
 /// Finish building the frame and return ownership of `Decl<Msg>`.
+@inline
 pub fn View.finish<Msg>(move v: View<Msg>) -> Decl<Msg> {
     v.decl
 }
 
+/// Reset a retained `View<Msg>` in place for the next frame (zero `Decl` moves or copies!).
+/// Pair with `Reconciler.commit_view(mut view, ...)` for zero-copy frame rendering.
+@inline
+pub fn View.reset<Msg>(mut v: View<Msg>) {
+    v.decl.clear_frame()
+    v.cur_parent = NO_NODE
+    v.cur_last_child = NO_NODE
+    v.cur_key_hash = ROOT_KEY_HASH
+    v.cur_slot = .Main
+    v.last_node = NO_NODE
+}
+
+/// Reset cursor state for an inline event probe on a retained `View<Msg>`.
+@inline(never)
+pub fn View.begin_probe<Msg>(mut v: View<Msg>, ev: gobject.RawEvent, text: str, tag: str = "") {
+    v.decl.begin_probe(ev, text, tag)
+    v.cur_parent = NO_NODE
+    v.cur_last_child = NO_NODE
+    v.cur_key_hash = ROOT_KEY_HASH
+    v.cur_slot = .Main
+    v.last_node = NO_NODE
+}
+
+/// Finish an inline event probe on a retained `View<Msg>`.
+@inline(never)
+pub fn View.end_probe<Msg: std.Storable>(mut v: View<Msg>) -> Option<Msg> {
+    v.decl.end_probe()
+}
+
+/// Clear all persistent caches and slot tables inside a retained `View<Msg>` on shutdown.
+@inline(never)
+pub fn View.clear_all<Msg>(mut v: View<Msg>) {
+    v.decl.clear_all()
+}
+
+/// Returns true if any `v.on_tick(true, ...)` requested frame ticks in the last drawn frame.
+@inline
+pub fn View.wants_tick<Msg>(v: View<Msg>) -> bool {
+    v.decl.wants_tick
+}
+
+@inline(always)
+priv fn View.link_node<Msg>(mut v: View<Msg>, idx: u32) {
+    if v.cur_last_child != NO_NODE {
+        v.decl.nodes[v.cur_last_child.to_u64()].next_sibling = idx
+    } else if v.cur_parent != NO_NODE {
+        v.decl.nodes[v.cur_parent.to_u64()].first_child = idx
+    } else {
+        v.decl.first_root = idx
+    }
+    v.cur_last_child = idx
+    v.last_node = idx
+}
+
+@inline(never)
 priv fn View.alloc_or_get_slot<Msg>(mut v: View<Msg>, kh: u64) -> u32 {
     match v.decl.key_to_slot.lookup(kh) {
-        .Some(existing) => existing
+        .Some(existing) => existing.to_u32()
         .None => {
             let fresh = if !v.decl.slot_free.is_empty() {
                 try { v.decl.slot_free.pop()? } catch { std.NotFound => 0u32 }
@@ -372,40 +531,47 @@ priv fn View.alloc_or_get_slot<Msg>(mut v: View<Msg>, kh: u64) -> u32 {
                 v.decl.slot_msgs.push(.None)
                 ns
             }
-            v.decl.key_to_slot.insert(kh, fresh)
+            v.decl.key_to_slot.insert(kh, fresh.to_u64())
             fresh
         }
     }
 }
 
+@inline(never)
 priv fn View.match_probe<Msg>(mut v: View<Msg>, key: str, want_kind: u32) -> bool {
-    if !v.decl.probing || v.decl.probe_done || v.decl.probe_slot == 0u32 || v.decl.probe_kind != want_kind {
+    if !v.decl.probing || v.decl.probe_done || v.decl.cold.is_empty() {
+        return false
+    }
+    let ps = v.decl.cold[0u64].probe_slot
+    if ps == 0u32 || v.decl.cold[0u64].probe_kind != want_kind {
         return false
     }
     let kh = mix_key_hash(v.cur_key_hash, key)
     if v.decl.key_to_slot.lookup(kh) is .Some(s) {
-        if s == v.decl.probe_slot {
+        if s.to_u32() == ps {
             v.decl.probe_done = true
-            v.decl.probe_slot = 0u32
+            v.decl.cold[0u64].probe_slot = 0u32
             return true
         }
     }
     false
 }
 
-@inline
+@inline(never)
 @overflow(wrap)
 priv fn View.ensure_extra<Msg>(mut v: View<Msg>, idx: u64) -> u64 {
+    v.decl.ensure_cold()
     let ex = v.decl.nodes[idx].extra_idx
     if ex != NO_NODE {
         return ex.to_u64()
     }
-    let fresh = v.decl.extras.len().to_u32()
-    v.decl.extras.push(DeclExtra {})
+    let fresh = v.decl.cold[0u64].extras.len().to_u32()
+    v.decl.cold[0u64].extras.push(DeclExtra {})
     v.decl.nodes[idx].extra_idx = fresh
     fresh.to_u64()
 }
 
+@inline(never)
 @overflow(wrap)
 priv fn View.push_node<Msg>(
     mut v: View<Msg>,
@@ -471,20 +637,19 @@ priv fn View.push_node<Msg>(
         || spt.len > 0u32
         || lp != 0u32
         || slot != 0u32
-        || rev != 0u64
         || f1 != 0.0
         || f2 != 0.0
         || f3 != 0.0
         || f4 != 0.0
     let extra_idx: u32 = if needs_extra {
-        let ex_i = v.decl.extras.len().to_u32()
-        v.decl.extras.push(DeclExtra {
+        v.decl.ensure_cold()
+        let ex_i = v.decl.cold[0u64].extras.len().to_u32()
+        v.decl.cold[0u64].extras.push(DeclExtra {
             str2: sp2,
             str3: sp3,
             tooltip_span: spt,
             layout_packed: lp,
             node_slot: slot,
-            rev,
             f64_1: f1,
             f64_2: f2,
             f64_3: f3,
@@ -501,31 +666,21 @@ priv fn View.push_node<Msg>(
         flags: fl,
         parent: v.cur_parent,
         first_child: NO_NODE,
-        last_child: NO_NODE,
         next_sibling: NO_NODE,
+        int1,
         key_hash: kh,
         key_span: ks,
         str1: sp1,
+        rev,
         xalign: -1.0f32,
-        int1,
         extra_idx,
     })
 
-    if v.cur_parent != NO_NODE {
-        let p = v.cur_parent.to_u64()
-        let prev_last = v.decl.nodes[p].last_child
-        if prev_last == NO_NODE {
-            v.decl.nodes[p].first_child = idx
-        } else {
-            v.decl.nodes[prev_last.to_u64()].next_sibling = idx
-        }
-        v.decl.nodes[p].last_child = idx
-    }
-
-    v.last_node = idx
+    v.link_node(idx)
     idx
 }
 
+@inline(never)
 @overflow(wrap)
 priv fn View.open_scope<Msg>(
     mut v: View<Msg>,
@@ -550,25 +705,185 @@ priv fn View.open_scope<Msg>(
             v.cur_slot = .Main
         }
         v.last_node = NO_NODE
-        return ScopeGuard { node_idx: NO_NODE, prev_parent, prev_key_hash, prev_slot }
+        return ScopeGuard {
+            node_idx: NO_NODE,
+            prev_parent,
+            prev_last_child: v.cur_last_child,
+            prev_key_hash,
+            prev_slot,
+        }
     }
     let idx = v.push_node(
         kind, key, .None, s1, s2, s3, active, "", int1, orient, sel_mode,
         0.0, 0.0, 0.0, 0.0, rev, false, has_signal, .None,
     )
     v.cur_parent = idx
+    v.cur_last_child = NO_NODE
     v.cur_key_hash = v.decl.nodes[idx.to_u64()].key_hash
     if kind != .Memo {
         v.cur_slot = .Main
     }
-    ScopeGuard { node_idx: idx, prev_parent, prev_key_hash, prev_slot }
+    ScopeGuard {
+        node_idx: idx,
+        prev_parent,
+        prev_last_child: idx,
+        prev_key_hash,
+        prev_slot,
+    }
 }
 
+@inline
 priv fn View.close_scope<Msg>(mut v: View<Msg>, g: ScopeGuard) {
     v.cur_parent = g.prev_parent
+    v.cur_last_child = g.prev_last_child
     v.cur_key_hash = g.prev_key_hash
     v.cur_slot = g.prev_slot
     v.last_node = g.node_idx
+}
+
+/// Fast zero-`DeclExtra` scope opener for `VBox`, `HBox`, `Scroll`, `Clamp`.
+@inline
+@overflow(wrap)
+priv fn View.open_fast_scope<Msg>(
+    mut v: View<Msg>,
+    kind: NodeKind,
+    key: str,
+    int1: i32,
+    def_exp: bool,
+) -> ScopeGuard {
+    let prev_parent = v.cur_parent
+    let prev_key_hash = v.cur_key_hash
+    let prev_slot = v.cur_slot
+    let kh = mix_key_hash(prev_key_hash, key)
+    if v.decl.probing {
+        v.cur_key_hash = kh
+        v.cur_slot = .Main
+        v.last_node = NO_NODE
+        return ScopeGuard {
+            node_idx: NO_NODE,
+            prev_parent,
+            prev_last_child: v.cur_last_child,
+            prev_key_hash,
+            prev_slot,
+        }
+    }
+    let idx_u64 = v.decl.nodes.len()
+    let idx = idx_u64.to_u32()
+    let tag = warm_key_tag(kh, kind)
+    let ks = if idx_u64 < v.decl.prev_warm_keys.len() && v.decl.prev_warm_keys[idx_u64] == tag {
+        StrSpan {}
+    } else {
+        v.decl.warm_keys_dirty = true
+        push_str_span(mut v.decl.text_pool, key)
+    }
+    let fl = if def_exp { FLAG_DEFAULT | FLAG_HEXPAND | FLAG_VEXPAND } else { FLAG_DEFAULT }
+    v.decl.nodes.push(DeclNode {
+        kind,
+        child_slot: prev_slot,
+        flags: fl,
+        parent: prev_parent,
+        first_child: NO_NODE,
+        next_sibling: NO_NODE,
+        int1,
+        key_hash: kh,
+        key_span: ks,
+        str1: StrSpan {},
+        rev: 0u64,
+        xalign: -1.0f32,
+        extra_idx: NO_NODE,
+    })
+    v.link_node(idx)
+    v.cur_parent = idx
+    v.cur_last_child = NO_NODE
+    v.cur_key_hash = kh
+    v.cur_slot = .Main
+    ScopeGuard {
+        node_idx: idx,
+        prev_parent,
+        prev_last_child: idx,
+        prev_key_hash,
+        prev_slot,
+    }
+}
+
+/// Fast zero-`DeclExtra` scope opener for `ToolbarView` (packs subtitle span into `dn.rev`).
+@inline
+@overflow(wrap)
+priv fn View.open_toolbar_scope<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    title: str,
+    subtitle: str,
+) -> ScopeGuard {
+    let prev_parent = v.cur_parent
+    let prev_key_hash = v.cur_key_hash
+    let prev_slot = v.cur_slot
+    let kh = mix_key_hash(prev_key_hash, key)
+    if v.decl.probing {
+        v.cur_key_hash = kh
+        v.cur_slot = .Main
+        v.last_node = NO_NODE
+        return ScopeGuard {
+            node_idx: NO_NODE,
+            prev_parent,
+            prev_last_child: v.cur_last_child,
+            prev_key_hash,
+            prev_slot,
+        }
+    }
+    let idx_u64 = v.decl.nodes.len()
+    let idx = idx_u64.to_u32()
+    let tag = warm_key_tag(kh, .ToolbarView)
+    let ks = if idx_u64 < v.decl.prev_warm_keys.len() && v.decl.prev_warm_keys[idx_u64] == tag {
+        StrSpan {}
+    } else {
+        v.decl.warm_keys_dirty = true
+        push_str_span(mut v.decl.text_pool, key)
+    }
+    let tb: [u8] = title
+    let sb: [u8] = subtitle
+    let fl = FLAG_DEFAULT | FLAG_HEXPAND | FLAG_VEXPAND
+    let int1: i32 = 0i32
+    let sp1 = StrSpan {}
+    let rev_val: u64 = 0u64
+    if tb.len() <= 16u64 && sb.len() == 0u64 {
+        let (lo, hi) = pack_short_text(tb)
+        fl = fl | FLAG_INLINE_TEXT
+        int1 = tb.len().to_i32()
+        rev_val = lo
+        sp1 = StrSpan { off: hi.to_u32(), len: (hi >> 32u64).to_u32() }
+    } else {
+        sp1 = push_str_span(mut v.decl.text_pool, title)
+        let sp2 = push_str_span(mut v.decl.text_pool, subtitle)
+        rev_val = sp2.off.to_u64() | (sp2.len.to_u64() << 32u64)
+    }
+    v.decl.nodes.push(DeclNode {
+        kind: .ToolbarView,
+        child_slot: prev_slot,
+        flags: fl,
+        parent: prev_parent,
+        first_child: NO_NODE,
+        next_sibling: NO_NODE,
+        int1,
+        key_hash: kh,
+        key_span: ks,
+        str1: sp1,
+        rev: rev_val,
+        xalign: -1.0f32,
+        extra_idx: NO_NODE,
+    })
+    v.link_node(idx)
+    v.cur_parent = idx
+    v.cur_last_child = NO_NODE
+    v.cur_key_hash = kh
+    v.cur_slot = .Main
+    ScopeGuard {
+        node_idx: idx,
+        prev_parent,
+        prev_last_child: idx,
+        prev_key_hash,
+        prev_slot,
+    }
 }
 
 // ============================================================================
@@ -577,49 +892,49 @@ priv fn View.close_scope<Msg>(mut v: View<Msg>, g: ScopeGuard) {
 
 /// Vertical `GtkBox` container with `spacing` pixels between children.
 pub fn View.vbox<Msg>(mut v: View<Msg>, key: str, spacing: i32, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.VBox, key, false, "", "", "", spacing, .Vertical, .None, 0u64, false)
+    let g = v.open_fast_scope(.VBox, key, spacing, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Horizontal `GtkBox` container with `spacing` pixels between children.
 pub fn View.hbox<Msg>(mut v: View<Msg>, key: str, spacing: i32, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.HBox, key, false, "", "", "", spacing, .Horizontal, .None, 0u64, false)
+    let g = v.open_fast_scope(.HBox, key, spacing, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Libadwaita `AdwClamp` constraining child width to `max_size` pixels.
 pub fn View.clamp<Msg>(mut v: View<Msg>, key: str, max_size: i32, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.Clamp, key, false, "", "", "", max_size, .Horizontal, .None, 0u64, false)
+    let g = v.open_fast_scope(.Clamp, key, max_size, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// GTK4 `GtkScrolledWindow` with automatic scrollbars.
 pub fn View.scroll<Msg>(mut v: View<Msg>, key: str, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.Scroll, key, false, "", "", "", 0i32, .Vertical, .None, 0u64, false)
+    let g = v.open_fast_scope(.Scroll, key, 0i32, true)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Libadwaita `AdwPreferencesPage` hosting `prefs_group` sections.
 pub fn View.prefs_page<Msg>(mut v: View<Msg>, key: str, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.PrefsPage, key, false, "", "", "", 0i32, .Vertical, .None, 0u64, false)
+    let g = v.open_scope(.PrefsPage, key, false, "", "", "", 0i32, .Horizontal, .None, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Libadwaita `AdwPreferencesGroup` hosting `action_row`, `switch_row`, `entry_row`, etc.
 pub fn View.prefs_group<Msg>(mut v: View<Msg>, key: str, title: str, desc: str, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.PrefsGroup, key, false, title, desc, "", 0i32, .Vertical, .None, 0u64, false)
+    let g = v.open_scope(.PrefsGroup, key, false, title, desc, "", 0i32, .Horizontal, .None, 0u64, false)
     defer v.close_scope(g)
     body(mut v)
 }
 
 /// Libadwaita `AdwToolbarView` with a built-in `AdwHeaderBar` and `AdwWindowTitle`.
 pub fn View.toolbar_view<Msg>(mut v: View<Msg>, key: str, title: str, subtitle: str, body: (mut View<Msg>) -> ()) {
-    let g = v.open_scope(.ToolbarView, key, false, title, subtitle, "", 0i32, .Vertical, .None, 0u64, false)
+    let g = v.open_toolbar_scope(key, title, subtitle)
     defer v.close_scope(g)
     body(mut v)
 }
@@ -711,7 +1026,7 @@ pub fn View.expander_row<Msg>(
     body: (mut View<Msg>) -> (),
 ) {
     if v.match_probe(key, gobject.EV_EXPANDED) {
-        v.decl.probe_resolved = .Some(on_toggle(v.decl.probe_a != 0i64))
+        v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
         return
     }
     let g = v.open_scope(
@@ -731,7 +1046,7 @@ pub fn View.bottom_sheet<Msg>(
     body: (mut View<Msg>) -> (),
 ) {
     if v.match_probe(key, gobject.EV_EXPANDED) {
-        v.decl.probe_resolved = .Some(on_toggle(v.decl.probe_a != 0i64))
+        v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
         return
     }
     let g = v.open_scope(
@@ -752,9 +1067,9 @@ pub fn View.view_stack<Msg: std.Storable>(
     body: (mut View<Msg>) -> (),
 ) {
     if v.match_probe(key, gobject.EV_VIEW_CHANGED) {
-        let name = v.decl.probe_text.clone()
+        let name = v.decl.cold[0u64].probe_text.clone()
         let m = on_change(name)
-        v.decl.probe_resolved = .Some(move m)
+        v.decl.cold[0u64].probe_resolved = .Some(move m)
         return
     }
     let g = v.open_scope(
@@ -792,8 +1107,8 @@ pub fn View.listbox<Msg>(
     body: (mut View<Msg>) -> (),
 ) {
     if v.match_probe(key, gobject.EV_SELECTED) {
-        let sel = v.decl.probe_a.to_i32()
-        v.decl.probe_resolved = .Some(on_select(sel))
+        let sel = v.decl.cold[0u64].probe_a.to_i32()
+        v.decl.cold[0u64].probe_resolved = .Some(on_select(sel))
         return
     }
     let g = v.open_scope(.ListBox, key, false, "", "", "", selected_idx, .Vertical, mode, 0u64, true)
@@ -813,31 +1128,69 @@ pub fn View.listbox_static<Msg>(
     body(mut v)
 }
 
+@inline(always)
+@overflow(wrap)
+priv fn View.push_memo_hit<Msg>(mut v: View<Msg>, kh: u64, rev: u64) {
+    let idx = v.decl.nodes.len().to_u32()
+    v.decl.nodes.push(DeclNode {
+        kind: .Memo,
+        child_slot: v.cur_slot,
+        flags: FLAG_DEFAULT | FLAG_MEMO_HIT,
+        parent: v.cur_parent,
+        first_child: NO_NODE,
+        next_sibling: NO_NODE,
+        int1: 0i32,
+        key_hash: kh,
+        key_span: StrSpan {},
+        str1: StrSpan {},
+        rev,
+        xalign: -1.0f32,
+        extra_idx: NO_NODE,
+    })
+    v.link_node(idx)
+}
+
+@inline(never)
+priv fn View.memo_lookup_slow<Msg>(mut v: View<Msg>, kh: u64, rev: u64) -> bool {
+    v.decl.memo_order_valid = false
+    if v.decl.memo_prev.lookup(kh) is .Some(prev_rev) {
+        if prev_rev == rev {
+            return true
+        }
+    }
+    false
+}
+
 /// Transparent O(1) memoization boundary.
 /// If `key` was already committed with the exact same `rev`, `body` is NOT invoked at all
 /// and the entire retained subtree is reused in O(1) with zero widget/property diffs!
+@overflow(wrap)
 pub fn View.memo<Msg>(mut v: View<Msg>, key: str, rev: u64, body: (mut View<Msg>) -> ()) {
     if v.decl.probing {
         if v.decl.probe_done {
             return
         }
-        let g = v.open_scope(.Memo, key, false, "", "", "", 0i32, .Vertical, .None, rev, false)
-        defer v.close_scope(g)
-        body(mut v)
-        return
-    }
-    let kh = mix_key_hash(v.cur_key_hash, key)
-    if v.decl.memo_prev.lookup(kh) is .Some(prev_rev) {
-        if prev_rev == rev {
+    } else {
+        let kh = mix_key_hash(v.cur_key_hash, key)
+        let cur = v.decl.memo_cursor
+        let hit = false
+        if v.decl.memo_order_valid && cur < v.decl.memo_order.len() && !v.decl.memo_prev.is_empty() {
+            let entry = v.decl.memo_order[cur]
+            if entry.kh == kh && entry.rev == rev {
+                v.decl.memo_cursor = cur + 1u64
+                hit = true
+            }
+        }
+        if !hit {
+            hit = v.memo_lookup_slow(kh, rev)
+        }
+        if hit {
             v.decl.memo_skipped += 1u64
-            let _ = v.push_node(
-                .Memo, key, .None, "", "", "", false, "", 0i32, .Vertical, .None,
-                0.0, 0.0, 0.0, 0.0, rev, true, false, .None,
-            )
+            v.push_memo_hit(kh, rev)
             return
         }
     }
-    let g = v.open_scope(.Memo, key, false, "", "", "", 0i32, .Vertical, .None, rev, false)
+    let g = v.open_scope(.Memo, key, false, "", "", "", 0i32, .Horizontal, .None, rev, false)
     defer v.close_scope(g)
     body(mut v)
 }
@@ -855,17 +1208,18 @@ pub fn View.on_file<Msg: std.Storable>(
 ) {
     if v.decl.probing
         && !v.decl.probe_done
-        && v.decl.probe_kind == gobject.EV_FILE_CHOSEN
-        && v.decl.probe_tag == tag
+        && !v.decl.cold.is_empty()
+        && v.decl.cold[0u64].probe_kind == gobject.EV_FILE_CHOSEN
+        && v.decl.cold[0u64].probe_tag == tag
     {
         v.decl.probe_done = true
-        let chosen: Option<str> = if v.decl.probe_a != 0i64 {
-            .Some(v.decl.probe_text.clone())
+        let chosen: Option<str> = if v.decl.cold[0u64].probe_a != 0i64 {
+            .Some(v.decl.cold[0u64].probe_text.clone())
         } else {
             .None
         }
         let m = on_chosen(chosen)
-        v.decl.probe_resolved = .Some(move m)
+        v.decl.cold[0u64].probe_resolved = .Some(move m)
     }
 }
 
@@ -874,11 +1228,12 @@ pub fn View.on_file<Msg: std.Storable>(
 pub fn View.on_wake<Msg>(mut v: View<Msg>, tag: u32, on_wake: (i64) -> Msg) {
     if v.decl.probing
         && !v.decl.probe_done
-        && v.decl.probe_kind == gobject.EV_WAKE
-        && v.decl.probe_slot == tag
+        && !v.decl.cold.is_empty()
+        && v.decl.cold[0u64].probe_kind == gobject.EV_WAKE
+        && v.decl.cold[0u64].probe_slot == tag
     {
         v.decl.probe_done = true
-        v.decl.probe_resolved = .Some(on_wake(v.decl.probe_a))
+        v.decl.cold[0u64].probe_resolved = .Some(on_wake(v.decl.cold[0u64].probe_a))
     }
 }
 
@@ -886,9 +1241,13 @@ pub fn View.on_wake<Msg>(mut v: View<Msg>, tag: u32, on_wake: (i64) -> Msg) {
 /// Automatically disarms the native GTK tick callback whenever `active == false` (0% idle CPU).
 pub fn View.on_tick<Msg>(mut v: View<Msg>, active: bool, on_tick: (i64) -> Msg) {
     if v.decl.probing {
-        if active && !v.decl.probe_done && v.decl.probe_kind == gobject.EV_TICK {
+        if active
+            && !v.decl.probe_done
+            && !v.decl.cold.is_empty()
+            && v.decl.cold[0u64].probe_kind == gobject.EV_TICK
+        {
             v.decl.probe_done = true
-            v.decl.probe_resolved = .Some(on_tick(v.decl.probe_a))
+            v.decl.cold[0u64].probe_resolved = .Some(on_tick(v.decl.cold[0u64].probe_a))
         }
         return
     }
@@ -916,7 +1275,13 @@ pub fn View.shortcut<Msg>(mut v: View<Msg>, action: str, accel: str, move msg: M
 // Leaf Widgets
 // ============================================================================
 
+@inline(never)
+priv fn push_bytes_span_cold(mut pool: std.bytes.Bytes, b: [u8]) -> StrSpan {
+    push_bytes_span(mut pool, b)
+}
+
 /// Static or dynamic `GtkLabel` (accepts `str` or `std.bytes.Bytes` / `[u8]` with zero copy).
+/// Labels <= 16 UTF-8 bytes are packed inline in `DeclNode` with zero `text_pool` writes!
 @inline
 @overflow(wrap)
 pub fn View.label<Msg>(mut v: View<Msg>, key: str, text: [u8]) {
@@ -924,39 +1289,49 @@ pub fn View.label<Msg>(mut v: View<Msg>, key: str, text: [u8]) {
         v.last_node = NO_NODE
         return
     }
-    let idx = v.decl.nodes.len().to_u32()
+    let idx_u64 = v.decl.nodes.len()
+    let idx = idx_u64.to_u32()
     let kh = mix_key_hash(v.cur_key_hash, key)
-    let ks = push_str_span(mut v.decl.text_pool, key)
-    let sp1 = push_bytes_span(mut v.decl.text_pool, text)
+    let tag = warm_key_tag(kh, .Label)
+    let ks = if idx_u64 < v.decl.prev_warm_keys.len() && v.decl.prev_warm_keys[idx_u64] == tag {
+        StrSpan {}
+    } else {
+        v.decl.warm_keys_dirty = true
+        push_str_span(mut v.decl.text_pool, key)
+    }
+
+    let tlen = text.len()
+    let fl = FLAG_DEFAULT
+    let int1: i32 = 0i32
+    let rev: u64 = 0u64
+    let sp1 = StrSpan {}
+    if tlen <= 16u64 {
+        let (lo, hi) = pack_short_text(text)
+        fl = FLAG_DEFAULT | FLAG_INLINE_TEXT
+        int1 = tlen.to_i32()
+        rev = lo
+        sp1 = StrSpan { off: hi.to_u32(), len: (hi >> 32u64).to_u32() }
+    } else {
+        sp1 = push_bytes_span_cold(mut v.decl.text_pool, text)
+    }
 
     v.decl.nodes.push(DeclNode {
         kind: .Label,
         child_slot: v.cur_slot,
-        flags: FLAG_DEFAULT,
+        flags: fl,
         parent: v.cur_parent,
         first_child: NO_NODE,
-        last_child: NO_NODE,
         next_sibling: NO_NODE,
+        int1,
         key_hash: kh,
         key_span: ks,
         str1: sp1,
+        rev,
         xalign: -1.0f32,
-        int1: 0i32,
         extra_idx: NO_NODE,
     })
 
-    if v.cur_parent != NO_NODE {
-        let p = v.cur_parent.to_u64()
-        let prev_last = v.decl.nodes[p].last_child
-        if prev_last == NO_NODE {
-            v.decl.nodes[p].first_child = idx
-        } else {
-            v.decl.nodes[prev_last.to_u64()].next_sibling = idx
-        }
-        v.decl.nodes[p].last_child = idx
-    }
-
-    v.last_node = idx
+    v.link_node(idx)
 }
 
 /// Push button (`GtkButton`) emitting `msg` on click.
@@ -977,6 +1352,7 @@ pub fn View.icon_button<Msg>(mut v: View<Msg>, key: str, icon: str, tooltip: str
 
 /// Native `GtkMenuButton` backed by `GMenu`, automatically registering `app.<action>`
 /// `GSimpleAction`s and optional accelerators and routing `EV_MENU_ACTION` to `on_action`.
+@inline(never)
 pub fn View.menu_button<Msg: std.Storable>(
     mut v: View<Msg>,
     key: str,
@@ -986,23 +1362,24 @@ pub fn View.menu_button<Msg: std.Storable>(
     on_action: (str) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_MENU_ACTION) {
-        let act = v.decl.probe_text.clone()
+        let act = v.decl.cold[0u64].probe_text.clone()
         let m = on_action(act)
-        v.decl.probe_resolved = .Some(move m)
+        v.decl.cold[0u64].probe_resolved = .Some(move m)
         return
     }
     if v.decl.probing {
         v.last_node = NO_NODE
         return
     }
-    let start = v.decl.menu_items.len().to_i32()
+    v.decl.ensure_cold()
+    let start = v.decl.cold[0u64].menu_items.len().to_i32()
     let count = items.len()
     let i: u64 = 0u64
     while i < count {
         let lbl = push_str_span(mut v.decl.text_pool, items[i].label)
         let act = push_str_span(mut v.decl.text_pool, items[i].action)
         let acc = push_str_span(mut v.decl.text_pool, items[i].accel)
-        v.decl.menu_items.push(MenuItemSpan { label: lbl, action: act, accel: acc })
+        v.decl.cold[0u64].menu_items.push(MenuItemSpan { label: lbl, action: act, accel: acc })
         i += 1u64
     }
     let _ = v.push_node(
@@ -1014,7 +1391,7 @@ pub fn View.menu_button<Msg: std.Storable>(
 /// `GtkToggleButton` calling `on_toggle(active)` when toggled (plain `fn` or inline closure).
 pub fn View.toggle_button<Msg>(mut v: View<Msg>, key: str, label: str, active: bool, on_toggle: (bool) -> Msg) {
     if v.match_probe(key, gobject.EV_TOGGLED) {
-        v.decl.probe_resolved = .Some(on_toggle(v.decl.probe_a != 0i64))
+        v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
         return
     }
     let _ = v.push_node(
@@ -1026,7 +1403,7 @@ pub fn View.toggle_button<Msg>(mut v: View<Msg>, key: str, label: str, active: b
 /// `GtkSwitch` calling `on_toggle(active)` when flipped (plain `fn` or inline closure).
 pub fn View.switch<Msg>(mut v: View<Msg>, key: str, active: bool, on_toggle: (bool) -> Msg) {
     if v.match_probe(key, gobject.EV_TOGGLED) {
-        v.decl.probe_resolved = .Some(on_toggle(v.decl.probe_a != 0i64))
+        v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
         return
     }
     let _ = v.push_node(
@@ -1038,7 +1415,7 @@ pub fn View.switch<Msg>(mut v: View<Msg>, key: str, active: bool, on_toggle: (bo
 /// `GtkCheckButton` calling `on_toggle(active)` when checked/unchecked (plain `fn` or inline closure).
 pub fn View.check_button<Msg>(mut v: View<Msg>, key: str, label: str, active: bool, on_toggle: (bool) -> Msg) {
     if v.match_probe(key, gobject.EV_TOGGLED) {
-        v.decl.probe_resolved = .Some(on_toggle(v.decl.probe_a != 0i64))
+        v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
         return
     }
     let _ = v.push_node(
@@ -1056,9 +1433,9 @@ pub fn View.entry<Msg: std.Storable>(
     on_change: (str) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_TEXT_CHANGED) {
-        let txt = v.decl.probe_text.clone()
+        let txt = v.decl.cold[0u64].probe_text.clone()
         let m = on_change(txt)
-        v.decl.probe_resolved = .Some(move m)
+        v.decl.cold[0u64].probe_resolved = .Some(move m)
         return
     }
     let _ = v.push_node(
@@ -1076,9 +1453,9 @@ pub fn View.search_entry<Msg: std.Storable>(
     on_change: (str) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_TEXT_CHANGED) {
-        let txt = v.decl.probe_text.clone()
+        let txt = v.decl.cold[0u64].probe_text.clone()
         let m = on_change(txt)
-        v.decl.probe_resolved = .Some(move m)
+        v.decl.cold[0u64].probe_resolved = .Some(move m)
         return
     }
     let _ = v.push_node(
@@ -1098,8 +1475,8 @@ pub fn View.scale<Msg>(
     on_change: (f64) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_VALUE_CHANGED) {
-        let val = std.f64.from_bits(v.decl.probe_a.to_u64())
-        v.decl.probe_resolved = .Some(on_change(val))
+        let val = std.f64.from_bits(v.decl.cold[0u64].probe_a.to_u64())
+        v.decl.cold[0u64].probe_resolved = .Some(on_change(val))
         return
     }
     let _ = v.push_node(
@@ -1158,7 +1535,7 @@ pub fn View.switch_row<Msg>(
     on_toggle: (bool) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_TOGGLED) {
-        v.decl.probe_resolved = .Some(on_toggle(v.decl.probe_a != 0i64))
+        v.decl.cold[0u64].probe_resolved = .Some(on_toggle(v.decl.cold[0u64].probe_a != 0i64))
         return
     }
     let _ = v.push_node(
@@ -1176,9 +1553,9 @@ pub fn View.entry_row<Msg: std.Storable>(
     on_change: (str) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_TEXT_CHANGED) {
-        let txt = v.decl.probe_text.clone()
+        let txt = v.decl.cold[0u64].probe_text.clone()
         let m = on_change(txt)
-        v.decl.probe_resolved = .Some(move m)
+        v.decl.cold[0u64].probe_resolved = .Some(move m)
         return
     }
     let _ = v.push_node(
@@ -1198,7 +1575,7 @@ pub fn View.combo_row<Msg>(
     on_select: (u32) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_SELECTED) {
-        v.decl.probe_resolved = .Some(on_select(v.decl.probe_a.to_u32()))
+        v.decl.cold[0u64].probe_resolved = .Some(on_select(v.decl.cold[0u64].probe_a.to_u32()))
         return
     }
     let _ = v.push_node(
@@ -1221,8 +1598,8 @@ pub fn View.spin_row<Msg>(
     on_change: (f64) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_VALUE_CHANGED) {
-        let val = std.f64.from_bits(v.decl.probe_a.to_u64())
-        v.decl.probe_resolved = .Some(on_change(val))
+        let val = std.f64.from_bits(v.decl.cold[0u64].probe_a.to_u64())
+        v.decl.cold[0u64].probe_resolved = .Some(on_change(val))
         return
     }
     let _ = v.push_node(
@@ -1250,6 +1627,7 @@ pub fn View.banner<Msg>(mut v: View<Msg>, key: str, title: str, button_label: st
 
 /// Virtualized `GtkListView` accepting newline-delimited `"BADGE\tTITLE\tSUBTITLE"` rows.
 /// Rows are kept out of `Decl.text_pool`, only copied when `rev` changes, and freed right after commit.
+@inline(never)
 pub fn View.vlist<Msg>(
     mut v: View<Msg>,
     key: str,
@@ -1258,19 +1636,20 @@ pub fn View.vlist<Msg>(
     on_activate: (u32) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_ROW_ACTIVATED) {
-        v.decl.probe_resolved = .Some(on_activate(v.decl.probe_a.to_u32()))
+        v.decl.cold[0u64].probe_resolved = .Some(on_activate(v.decl.cold[0u64].probe_a.to_u32()))
         return
     }
     let payload_idx: i32 = -1i32
     if !v.decl.probing {
+        v.decl.ensure_cold()
         let kh = mix_key_hash(v.cur_key_hash, key)
-        let unchanged = match v.decl.vlist_prev_rev.lookup(kh) {
+        let unchanged = match v.decl.cold[0u64].vlist_prev_rev.lookup(kh) {
             .Some(prev) => prev == rev
             .None => false
         }
         if !unchanged {
-            payload_idx = v.decl.vlist_payloads.len().to_i32()
-            v.decl.vlist_payloads.push(rows_tsv.clone())
+            payload_idx = v.decl.cold[0u64].vlist_payloads.len().to_i32()
+            v.decl.cold[0u64].vlist_payloads.push(rows_tsv.clone())
         }
     }
     let _ = v.push_node(
@@ -1281,13 +1660,14 @@ pub fn View.vlist<Msg>(
 
 /// Command-driven virtualized `GtkListView` whose rows are uploaded zero-retention via
 /// `cmds.set_vlist_rows(key, move rows_tsv)`, avoiding duplicate copies in `State` or `Decl`.
+@inline(never)
 pub fn View.vlist_slot<Msg>(
     mut v: View<Msg>,
     key: str,
     on_activate: (u32) -> Msg,
 ) {
     if v.match_probe(key, gobject.EV_ROW_ACTIVATED) {
-        v.decl.probe_resolved = .Some(on_activate(v.decl.probe_a.to_u32()))
+        v.decl.cold[0u64].probe_resolved = .Some(on_activate(v.decl.cold[0u64].probe_a.to_u32()))
         return
     }
     let _ = v.push_node(
@@ -1298,6 +1678,7 @@ pub fn View.vlist_slot<Msg>(
 
 /// Zero-callback vector canvas (`GtkDrawingArea`) accepting a flat `[gtk.CanvasCmd]` buffer.
 /// Skips copying & uploading commands completely when `rev` matches the previously committed frame.
+@inline(never)
 pub fn View.canvas<Msg>(
     mut v: View<Msg>,
     key: str,
@@ -1310,22 +1691,23 @@ pub fn View.canvas<Msg>(
         v.last_node = NO_NODE
         return
     }
+    v.decl.ensure_cold()
     let range_idx: i32 = -1i32
     let kh = mix_key_hash(v.cur_key_hash, key)
-    let unchanged = match v.decl.canvas_prev_rev.lookup(kh) {
+    let unchanged = match v.decl.cold[0u64].canvas_prev_rev.lookup(kh) {
         .Some(prev) => prev == rev
         .None => false
     }
     if !unchanged {
-        let start = v.decl.canvas_cmd_pool.len().to_u32()
+        let start = v.decl.cold[0u64].canvas_cmd_pool.len().to_u32()
         let n = cmds.len()
         let i: u64 = 0u64
         while i < n {
-            v.decl.canvas_cmd_pool.push(cmds[i])
+            v.decl.cold[0u64].canvas_cmd_pool.push(cmds[i])
             i += 1u64
         }
-        range_idx = v.decl.canvas_ranges.len().to_i32()
-        v.decl.canvas_ranges.push((start, n.to_u32()))
+        range_idx = v.decl.cold[0u64].canvas_ranges.len().to_i32()
+        v.decl.cold[0u64].canvas_ranges.push((start, n.to_u32()))
     }
     let _ = v.push_node(
         .Canvas, key, .None, "", "", "", false, "", range_idx, .Horizontal, .None,
@@ -1338,34 +1720,35 @@ pub fn View.canvas<Msg>(
 // ============================================================================
 
 /// Add a GTK/Libadwaita CSS class (e.g. `"pill"`, `"suggested-action"`, `"title-1"`, `"card"`).
-@inline
+@inline(never)
 @overflow(wrap)
 pub fn View.css<Msg>(mut v: View<Msg>, cls: str) {
     if v.last_node == NO_NODE || cls.is_empty() { return }
+    v.decl.ensure_cold()
     let idx = v.last_node.to_u64()
     v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
     let ex = v.ensure_extra(idx)
     let span = push_str_span(mut v.decl.text_pool, cls)
-    let link_idx = v.decl.css_links.len().to_u32()
-    v.decl.css_links.push(CssLink { span, next: NO_NODE })
-    let tail = v.decl.extras[ex].css_tail
+    let link_idx = v.decl.cold[0u64].css_links.len().to_u32()
+    v.decl.cold[0u64].css_links.push(CssLink { span, next: NO_NODE })
+    let tail = v.decl.cold[0u64].extras[ex].css_tail
     if tail == NO_NODE {
-        v.decl.extras[ex].css_head = link_idx
+        v.decl.cold[0u64].extras[ex].css_head = link_idx
     } else {
-        v.decl.css_links[tail.to_u64()].next = link_idx
+        v.decl.cold[0u64].css_links[tail.to_u64()].next = link_idx
     }
-    v.decl.extras[ex].css_tail = link_idx
+    v.decl.cold[0u64].extras[ex].css_tail = link_idx
 }
 
 /// Set individual margins in pixels on the last node.
-@inline
+@inline(never)
 @overflow(wrap)
 pub fn View.margins<Msg>(mut v: View<Msg>, top: i32, bottom: i32, start: i32, end: i32) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
     v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
     let ex = v.ensure_extra(idx)
-    v.decl.extras[ex].margins = Margins { top, bottom, start, end }
+    v.decl.cold[0u64].extras[ex].margins = Margins { top, bottom, start, end }
 }
 
 /// Set uniform margins on all four sides of the last node.
@@ -1380,24 +1763,27 @@ pub fn View.margin_all<Msg>(mut v: View<Msg>, m: i32) {
 pub fn View.expand<Msg>(mut v: View<Msg>, hexpand: bool, vexpand: bool) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
-    let fl = (v.decl.nodes[idx].flags & ~(FLAG_HEXPAND | FLAG_VEXPAND)) | FLAG_HAS_COMMON_MOD
-    if hexpand { fl = fl | FLAG_HEXPAND }
-    if vexpand { fl = fl | FLAG_VEXPAND }
-    v.decl.nodes[idx].flags = fl
+    let old_fl = v.decl.nodes[idx].flags
+    let next_fl = old_fl & ~(FLAG_HEXPAND | FLAG_VEXPAND)
+    if hexpand { next_fl = next_fl | FLAG_HEXPAND }
+    if vexpand { next_fl = next_fl | FLAG_VEXPAND }
+    if next_fl != old_fl {
+        v.decl.nodes[idx].flags = next_fl | FLAG_HAS_COMMON_MOD
+    }
 }
 
 /// Set horizontal and vertical alignment (`gtk.Align`) on the last node.
-@inline
+@inline(never)
 @overflow(wrap)
 pub fn View.align<Msg>(mut v: View<Msg>, halign: gtk.Align, valign: gtk.Align) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
     v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
     let ex = v.ensure_extra(idx)
-    let old = v.decl.extras[ex].layout_packed
+    let old = v.decl.cold[0u64].extras[ex].layout_packed
     let orient = unpack_orientation(old)
     let sm = unpack_sel_mode(old)
-    v.decl.extras[ex].layout_packed = pack_layout(orient, halign, valign, sm)
+    v.decl.cold[0u64].extras[ex].layout_packed = pack_layout(orient, halign, valign, sm)
 }
 
 /// Enable or disable input sensitivity on the last node.
@@ -1406,10 +1792,10 @@ pub fn View.align<Msg>(mut v: View<Msg>, halign: gtk.Align, valign: gtk.Align) {
 pub fn View.sensitive<Msg>(mut v: View<Msg>, enabled: bool) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
-    if enabled {
-        v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_SENSITIVE | FLAG_HAS_COMMON_MOD
-    } else {
-        v.decl.nodes[idx].flags = (v.decl.nodes[idx].flags & ~FLAG_SENSITIVE) | FLAG_HAS_COMMON_MOD
+    let old_fl = v.decl.nodes[idx].flags
+    let next_fl = if enabled { old_fl | FLAG_SENSITIVE } else { old_fl & ~FLAG_SENSITIVE }
+    if next_fl != old_fl {
+        v.decl.nodes[idx].flags = next_fl | FLAG_HAS_COMMON_MOD
     }
 }
 
@@ -1419,37 +1805,37 @@ pub fn View.sensitive<Msg>(mut v: View<Msg>, enabled: bool) {
 pub fn View.visible<Msg>(mut v: View<Msg>, vis: bool) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
-    if vis {
-        v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_VISIBLE | FLAG_HAS_COMMON_MOD
-    } else {
-        v.decl.nodes[idx].flags = (v.decl.nodes[idx].flags & ~FLAG_VISIBLE) | FLAG_HAS_COMMON_MOD
+    let old_fl = v.decl.nodes[idx].flags
+    let next_fl = if vis { old_fl | FLAG_VISIBLE } else { old_fl & ~FLAG_VISIBLE }
+    if next_fl != old_fl {
+        v.decl.nodes[idx].flags = next_fl | FLAG_HAS_COMMON_MOD
     }
 }
 
 /// Set tooltip text on the last node.
-@inline
+@inline(never)
 @overflow(wrap)
 pub fn View.tooltip<Msg>(mut v: View<Msg>, text: str) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
     v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
     let ex = v.ensure_extra(idx)
-    v.decl.extras[ex].tooltip_span = push_str_span(mut v.decl.text_pool, text)
+    v.decl.cold[0u64].extras[ex].tooltip_span = push_str_span(mut v.decl.text_pool, text)
 }
 
 /// Set explicit minimum size request `(w, h)` (`-1` for natural dimension) on the last node.
-@inline
+@inline(never)
 @overflow(wrap)
 pub fn View.size_request<Msg>(mut v: View<Msg>, w: i32, h: i32) {
     if v.last_node == NO_NODE { return }
     let idx = v.last_node.to_u64()
     v.decl.nodes[idx].flags = v.decl.nodes[idx].flags | FLAG_HAS_COMMON_MOD
     let ex = v.ensure_extra(idx)
-    v.decl.extras[ex].size_req = SizeReq { w, h }
+    v.decl.cold[0u64].extras[ex].size_req = SizeReq { w, h }
 }
 
 /// Set horizontal text alignment (`0.0` = start, `0.5` = center, `1.0` = end) on a `Label`.
-@inline
+@inline(always)
 @overflow(wrap)
 pub fn View.xalign<Msg>(mut v: View<Msg>, x: f32) {
     if v.last_node == NO_NODE { return }

@@ -14,6 +14,41 @@ priv fn check_handle(raw: u64, what: str) -> u64 fails { gobject.GError } {
     raw
 }
 
+@inline(never)
+priv fn prefix_app_action(short_act: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(4u64 + short_act.len())
+    b.push_str("app.")
+    b.push_str(short_act)
+    std.text.from_utf8_slice(b.view_of()) ?? ""
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn format_screenshot_err(rc: i32) -> str {
+    let b = std.bytes.Bytes.with_capacity(48u64)
+    b.push_str("screenshot_widget failed with code ")
+    let mag: u64 = if rc < 0i32 {
+        b.push_byte(45u8)
+        (0i64 - rc.to_i64()).to_u64()
+    } else {
+        rc.to_u64()
+    }
+    let tmp: [u8; 16] = [0u8; 16]
+    let tp: u64 = 16u64
+    if mag == 0u64 {
+        tp -= 1u64
+        tmp[tp] = 48u8
+    } else {
+        while mag > 0u64 {
+            tp -= 1u64
+            tmp[tp] = 48u8 + (mag % 10u64).to_u8()
+            mag = mag / 10u64
+        }
+    }
+    b.push_bytes(tmp[tp..16u64])
+    std.text.from_utf8_slice(b.view_of()) ?? "screenshot_widget failed"
+}
+
 priv fn strip_app_prefix(action: str) -> str {
     let b: [u8] = action
     if b.len() >= 4u64 && b[0u64] == 97u8 && b[1u64] == 112u8 && b[2u64] == 112u8 && b[3u64] == 46u8 {
@@ -37,6 +72,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    @inline(never)
     fn create_window(
         app: u64,
         title: str,
@@ -58,6 +94,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         (win, overlay)
     }
 
+    @inline(never)
     fn destroy_window(win: u64, toast_overlay: u64) {
         if toast_overlay != 0u64 {
             adw.AdwSys.toast_overlay_set_child(toast_overlay, 0u64)
@@ -114,6 +151,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    @inline(never)
     fn present_alert(
         win: u64,
         heading: str,
@@ -136,6 +174,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    @inline(never)
     fn present_file_dialog(
         win: u64,
         mode: FileDialogMode,
@@ -151,6 +190,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    @inline(never)
     fn register_shortcut(app: u64, action: str, accel: str, slot: u32) {
         if app == 0u64 || action.is_empty() {
             return
@@ -161,31 +201,34 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
         let _ = gobject.GObjectSys.add_action(app, short_act, slot)
         if !accel.is_empty() {
-            gtk.GtkSys.app_set_accel(app, "app.${short_act}", accel)
+            gtk.GtkSys.app_set_accel(app, prefix_app_action(short_act), accel)
         }
     }
 
+    @inline(never)
     fn unregister_shortcut(app: u64, action: str, _slot: u32) {
         if app == 0u64 || action.is_empty() {
             return
         }
         let short_act = strip_app_prefix(action)
         if !short_act.is_empty() {
-            gtk.GtkSys.app_set_accel(app, "app.${short_act}", "")
+            gtk.GtkSys.app_set_accel(app, prefix_app_action(short_act), "")
         }
     }
 
     fn screenshot_widget(win: u64, path: str) fails { gobject.GError } {
         let rc = gtk.GtkSys.screenshot_widget(win, path)
         if rc != 0i32 {
-            fail gobject.GError.IoFailed { detail: "screenshot_widget failed with code ${rc}" }
+            fail gobject.GError.IoFailed { detail: format_screenshot_err(rc) }
         }
     }
 
+    @inline(always)
     fn begin_batch() {
         gobject.GObjectSys.begin_batch()
     }
 
+    @inline(always)
     fn end_batch() {
         gobject.GObjectSys.end_batch()
     }
@@ -228,6 +271,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    @inline(never)
     fn create_widget(
         kind: NodeKind,
         _key: str,
@@ -455,6 +499,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    @inline(never)
     fn destroy_widget(kind: NodeKind, handles: WidgetHandles) {
         if handles.main != 0u64 && handles.handler_id != 0u64 {
             gobject.GObjectSys.signal_disconnect(handles.main, handles.handler_id)
@@ -519,10 +564,12 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         gtk.GtkSys.box_set_spacing(h, spacing)
     }
 
+    @inline(always)
     fn set_label_text(h: u64, text: [u8]) {
         gtk.GtkSys.label_set_text(h, text)
     }
 
+    @inline(always)
     fn set_label_xalign(h: u64, xalign: f32) {
         gtk.GtkSys.label_set_xalign(h, xalign)
     }
@@ -634,6 +681,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         gtk.GtkSys.menu_button_set_icon(h, icon)
     }
 
+    @inline(never)
     fn set_menu_button_items(app: u64, _mb: u64, menu: u64, slot: u32, items: [MenuItem]) {
         if menu == 0u64 {
             return
@@ -642,7 +690,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         let i: u64 = 0u64
         while i < items.len() {
             let short_act = strip_app_prefix(items[i].action)
-            let detailed = if short_act.is_empty() { "" } else { "app.${short_act}" }
+            let detailed = if short_act.is_empty() { "" } else { prefix_app_action(short_act) }
             gobject.GObjectSys.menu_append(menu, items[i].label, detailed)
             if app != 0u64 && !short_act.is_empty() {
                 let _ = gobject.GObjectSys.add_action(app, short_act, slot)
@@ -708,6 +756,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    @inline(never)
     fn container_attach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
         if child == 0u64 { return }
         match parent_kind {
@@ -747,6 +796,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    @inline(never)
     fn container_detach(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
         if child == 0u64 { return }
         match parent_kind {
@@ -778,6 +828,7 @@ pub layer LiveBackend: Backend needs { gobject.GObjectSys, gtk.GtkSys, adw.AdwSy
         }
     }
 
+    @inline(never)
     fn container_clear(parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot) {
         match parent_kind {
             .VBox | .HBox | .ViewPage => gtk.GtkSys.box_clear(parent.main)

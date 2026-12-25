@@ -1606,3 +1606,383 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 }
+
+// ============================================================================
+// Reconciler O(1) Lazy Memo, Nested Memo, Sweep & Flat-Path Unit Tests
+// ============================================================================
+
+@derive(Copy, Eq)
+priv enum RecOptMsg {
+    Noop
+}
+
+priv struct LazyMemoState {
+    show_before: bool = true
+    show_after: bool = true
+    show_memo: bool = true
+    show_c2: bool = true
+    hdr: str = "H0"
+    memo_rev: u64 = 1u64
+    c1_text: str = "C1-v1"
+    body_calls: std.sync.Atomic<u64>
+}
+
+priv fn draw_lazy_memo(s: LazyMemoState, mut v: View<RecOptMsg>) {
+    v.vbox("root", 4i32) { mut v =>
+        v.label("hdr", s.hdr)
+        if s.show_before {
+            v.label("sib_before", "before")
+        }
+        if s.show_memo {
+            v.memo("memo_blk", s.memo_rev) { mut v =>
+                let _ = s.body_calls.fetch_add(1u64, .Relaxed)
+                v.label("m_c0", "C0")
+                v.label("m_c1", s.c1_text)
+                if s.show_c2 {
+                    v.label("m_c2", "C2")
+                }
+                v.vbox("m_box", 2i32) { mut v =>
+                    v.label("m_c3", "C3")
+                }
+            }
+        }
+        if s.show_after {
+            v.label("sib_after", "after")
+        }
+    }
+}
+
+priv struct NestedMemoState {
+    show_root_tail: bool = true
+    show_root_hdr: bool = true
+    show_outer: bool = true
+    show_outer_tail: bool = true
+    rev_outer: u64 = 1u64
+    rev_inner: u64 = 1u64
+    root_hdr_text: str = "R0"
+    outer_text: str = "O1"
+    inner_text: str = "I1"
+    outer_calls: std.sync.Atomic<u64>
+    inner_calls: std.sync.Atomic<u64>
+}
+
+priv fn draw_nested_memo(s: NestedMemoState, mut v: View<RecOptMsg>) {
+    v.vbox("n_root", 4i32) { mut v =>
+        if s.show_root_hdr {
+            v.label("r_hdr", s.root_hdr_text)
+        }
+        if s.show_outer {
+            v.memo("outer_m", s.rev_outer) { mut v =>
+                let _ = s.outer_calls.fetch_add(1u64, .Relaxed)
+                v.label("o_hdr", s.outer_text)
+                v.memo("inner_m", s.rev_inner) { mut v =>
+                    let _ = s.inner_calls.fetch_add(1u64, .Relaxed)
+                    v.label("in_a", s.inner_text)
+                    v.vbox("in_box", 2i32) { mut v =>
+                        v.label("in_b", "IB")
+                    }
+                }
+                if s.show_outer_tail {
+                    v.label("o_tail", "OT")
+                }
+            }
+        }
+        if s.show_root_tail {
+            v.label("r_tail", "RT")
+        }
+    }
+}
+
+priv struct FlatPathState {
+    title: str = "Short"
+    subtitle: str = ""
+    spacing: i32 = 4i32
+    lbl_text: str = "A"
+    xalign: f32 = 0.0f32
+    wrap: bool = false
+    selectable: bool = false
+    add_css: bool = false
+    extra_lbl: bool = false
+}
+
+priv fn draw_flat_path(s: FlatPathState, mut v: View<RecOptMsg>) {
+    v.toolbar_view("tv", s.title, s.subtitle) { mut v =>
+        v.scroll("sc") { mut v =>
+            v.vbox("bx", s.spacing) { mut v =>
+                v.label("lbl", s.lbl_text)
+                v.xalign(s.xalign)
+                v.wrap(s.wrap)
+                v.selectable(s.selectable)
+                if s.add_css {
+                    v.css("accent")
+                }
+                if s.extra_lbl {
+                    v.label("lbl2", "extra")
+                }
+            }
+        }
+    }
+}
+
+priv fn require_widget(key: str) -> TestWidget needs { TestControl } fails { gobject.GError } {
+    match TestControl.find_key(key) {
+        .Some(w) => w
+        .None => fail gobject.GError.NullObject { what: key.clone() }
+    }
+}
+
+test "lazy_memo_skip_outside_sibling_removal_and_rev_change" {
+    provide { TestBackend } {
+        let st = LazyMemoState { body_calls: std.sync.Atomic.new<u64>(0u64) }
+        let app = TestRunner.open<LazyMemoState, RecOptMsg>(RunConfig {}, move st)?
+
+        // Frame 1: initial mount (root + hdr + sib_before + m_c0 + m_c1 + m_c2 + m_box + m_c3 + sib_after = 9 widgets)
+        let s1 = app.render(draw_lazy_memo)?
+        assert app.state.body_calls.load(.Relaxed) == 1u64
+        assert s1.nodes_memo_skipped == 0u64
+        assert TestControl.counters().live_widgets == 9u64
+
+        // Frame 2 & 3: steady frames (frame 2 populates flat_meta; frame 3 runs try_commit_flat!)
+        app.state.hdr = "H1"
+        let s2 = app.render(draw_lazy_memo)?
+        assert app.state.body_calls.load(.Relaxed) == 1u64
+        assert s2.nodes_memo_skipped == 1u64
+        assert s2.prop_mutations == 1u64
+        assert s2.widgets_created == 0u64 && s2.widgets_removed == 0u64
+
+        app.state.hdr = "H2"
+        let s3 = app.render(draw_lazy_memo)?
+        assert app.state.body_calls.load(.Relaxed) == 1u64
+        assert s3.nodes_memo_skipped == 1u64
+        assert s3.prop_mutations == 1u64
+        assert require_widget("hdr")?.text == "H2"
+
+        // Frame 4: remove sibling AFTER memo while memo STILL HITS!
+        // Dead-node sweep MUST flush skipped_memos first so all 5 memo descendants survive!
+        app.state.show_after = false
+        let s4 = app.render(draw_lazy_memo)?
+        assert app.state.body_calls.load(.Relaxed) == 1u64
+        assert s4.nodes_memo_skipped == 1u64
+        assert s4.widgets_removed == 1u64
+        assert TestControl.counters().live_widgets == 8u64
+        assert TestControl.find_key("sib_after").is_none()
+        assert require_widget("m_c0")?.text == "C0"
+        assert require_widget("m_c1")?.text == "C1-v1"
+        assert require_widget("m_c2")?.text == "C2"
+        assert require_widget("m_c3")?.text == "C3"
+
+        // Frame 5: remove sibling BEFORE memo (shifts memo's positional index!) while memo STILL HITS!
+        app.state.show_before = false
+        let s5 = app.render(draw_lazy_memo)?
+        assert app.state.body_calls.load(.Relaxed) == 1u64
+        assert s5.nodes_memo_skipped == 1u64
+        assert s5.widgets_removed == 1u64
+        assert TestControl.counters().live_widgets == 7u64
+        assert TestControl.find_key("sib_before").is_none()
+        assert require_widget("m_c3")?.text == "C3"
+
+        // Frame 6: bump memo_rev -> update m_c1 and drop m_c2 inside memo
+        app.state.memo_rev = 2u64
+        app.state.c1_text = "C1-v2"
+        app.state.show_c2 = false
+        let s6 = app.render(draw_lazy_memo)?
+        assert app.state.body_calls.load(.Relaxed) == 2u64
+        assert s6.nodes_memo_skipped == 0u64
+        assert s6.widgets_created == 0u64
+        assert s6.widgets_removed == 1u64
+        assert TestControl.counters().live_widgets == 6u64
+        assert TestControl.find_key("m_c2").is_none()
+        assert require_widget("m_c1")?.text == "C1-v2"
+
+        // Frame 7: steady hit after rev bump + re-add sib_after, then drop sib_after again (checks updated desc_count!)
+        app.state.show_after = true
+        let s7 = app.render(draw_lazy_memo)?
+        assert app.state.body_calls.load(.Relaxed) == 2u64
+        assert s7.nodes_memo_skipped == 1u64
+        assert TestControl.counters().live_widgets == 7u64
+
+        app.state.show_after = false
+        let s8 = app.render(draw_lazy_memo)?
+        assert app.state.body_calls.load(.Relaxed) == 2u64
+        assert s8.nodes_memo_skipped == 1u64
+        assert s8.widgets_removed == 1u64
+        assert TestControl.counters().live_widgets == 6u64
+        assert require_widget("m_c3")?.text == "C3"
+
+        // Frame 9: remove entire memo block -> all 4 remaining memoized widgets destroyed cleanly
+        app.state.show_memo = false
+        let s9 = app.render(draw_lazy_memo)?
+        assert s9.widgets_removed == 4u64
+        assert TestControl.counters().live_widgets == 2u64 // root + hdr
+        assert TestControl.find_key("m_c0").is_none()
+        assert TestControl.find_key("m_c3").is_none()
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+test "nested_memo_lazy_skip_sweep_and_partial_invalidation" {
+    provide { TestBackend } {
+        let st = NestedMemoState {
+            outer_calls: std.sync.Atomic.new<u64>(0u64),
+            inner_calls: std.sync.Atomic.new<u64>(0u64),
+        }
+        let app = TestRunner.open<NestedMemoState, RecOptMsg>(RunConfig {}, move st)?
+
+        // Frame 1: mount (n_root + r_hdr + o_hdr + in_a + in_box + in_b + o_tail + r_tail = 8 real widgets)
+        let _ = app.render(draw_nested_memo)?
+        assert app.state.outer_calls.load(.Relaxed) == 1u64
+        assert app.state.inner_calls.load(.Relaxed) == 1u64
+        assert TestControl.counters().live_widgets == 8u64
+
+        // Frame 2 & 3: steady frames (outer memo skips inner completely, zero double-counting of desc_count!)
+        app.state.root_hdr_text = "R1"
+        let s2 = app.render(draw_nested_memo)?
+        assert app.state.outer_calls.load(.Relaxed) == 1u64
+        assert app.state.inner_calls.load(.Relaxed) == 1u64
+        assert s2.nodes_memo_skipped == 1u64
+        assert s2.widgets_removed == 0u64
+
+        app.state.root_hdr_text = "R2"
+        let s3 = app.render(draw_nested_memo)?
+        assert app.state.outer_calls.load(.Relaxed) == 1u64
+        assert app.state.inner_calls.load(.Relaxed) == 1u64
+        assert s3.nodes_memo_skipped == 1u64
+        assert require_widget("r_hdr")?.text == "R2"
+
+        // Frame 4: remove r_tail OUTSIDE outer_memo while outer_memo HITS!
+        // Must flush transitive descendants of outer_memo (including inner_memo + in_a + in_box + in_b)!
+        app.state.show_root_tail = false
+        let s4 = app.render(draw_nested_memo)?
+        assert app.state.outer_calls.load(.Relaxed) == 1u64
+        assert app.state.inner_calls.load(.Relaxed) == 1u64
+        assert s4.widgets_removed == 1u64
+        assert TestControl.counters().live_widgets == 7u64
+        assert TestControl.find_key("r_tail").is_none()
+        assert require_widget("o_hdr")?.text == "O1"
+        assert require_widget("in_a")?.text == "I1"
+        assert require_widget("in_b")?.text == "IB"
+        assert require_widget("o_tail")?.text == "OT"
+
+        // Frame 5: bump rev_outer and drop o_tail, while rev_inner STAYS UNCHANGED!
+        // outer_memo re-runs (outer_calls == 2), inner_memo HITS (inner_calls == 1), o_tail swept!
+        app.state.rev_outer = 2u64
+        app.state.outer_text = "O2"
+        app.state.show_outer_tail = false
+        let s5 = app.render(draw_nested_memo)?
+        assert app.state.outer_calls.load(.Relaxed) == 2u64
+        assert app.state.inner_calls.load(.Relaxed) == 1u64
+        assert s5.nodes_memo_skipped == 1u64
+        assert s5.widgets_removed == 1u64
+        assert TestControl.counters().live_widgets == 6u64
+        assert TestControl.find_key("o_tail").is_none()
+        assert require_widget("o_hdr")?.text == "O2"
+        assert require_widget("in_a")?.text == "I1"
+        assert require_widget("in_b")?.text == "IB"
+
+        // Frame 6: steady hit on outer_memo, then remove r_hdr outside outer_memo!
+        // Proves outer_memo's rebuilt desc_count after inner hit + o_tail drop is 100% exact!
+        let s6 = app.render(draw_nested_memo)?
+        assert s6.nodes_memo_skipped == 1u64
+        assert s6.widgets_removed == 0u64
+
+        app.state.show_root_hdr = false
+        let s7 = app.render(draw_nested_memo)?
+        assert app.state.outer_calls.load(.Relaxed) == 2u64
+        assert app.state.inner_calls.load(.Relaxed) == 1u64
+        assert s7.widgets_removed == 1u64
+        assert TestControl.counters().live_widgets == 5u64
+        assert TestControl.find_key("r_hdr").is_none()
+        assert require_widget("in_a")?.text == "I1"
+        assert require_widget("in_b")?.text == "IB"
+
+        // Frame 8: remove outer_memo completely -> destroys o_hdr + in_a + in_box + in_b (4 real widgets)
+        app.state.show_outer = false
+        let s8 = app.render(draw_nested_memo)?
+        assert s8.widgets_removed == 4u64
+        assert TestControl.counters().live_widgets == 1u64 // only n_root remains
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+test "flat_path_inline_lengths_toolbar_and_abort_idempotency" {
+    provide { TestBackend } {
+        let app = TestRunner.open<FlatPathState, RecOptMsg>(RunConfig {}, FlatPathState {})?
+
+        // Mount + warm up flat path
+        let _ = app.render(draw_flat_path)?
+        let _ = app.render(draw_flat_path)?
+        assert require_widget("tv")?.title == "Short"
+        assert require_widget("lbl")?.text == "A"
+
+        // Exercise every inline short-text boundary (0, 1, 2, 3, 4, 7, 8, 15, 16) + spill >16B + back to <=16B
+        let samples: Vec<str> = [
+            "",
+            "X",
+            "XY",
+            "XYZ",
+            "ABCD",
+            "1234567",
+            "12345678",
+            "123456789012345",
+            "1234567890123456",
+            "12345678901234567-spilled-long-label",
+            "back-short",
+            "another-very-long-label-over-sixteen-bytes",
+            "ok",
+        ]
+        let i: u64 = 0u64
+        while i < samples.len() {
+            app.state.lbl_text = samples[i].clone()
+            let st = app.render(draw_flat_path)?
+            assert st.prop_mutations == 1u64
+            assert require_widget("lbl")?.text == samples[i]
+            // Repeated identical frame must emit 0 mutations
+            let st_noop = app.render(draw_flat_path)?
+            assert st_noop.prop_mutations == 0u64
+            i += 1u64
+        }
+
+        // Mutate ToolbarView title (inline -> spilled with subtitle -> inline), VBox spacing, xalign, wrap, selectable
+        app.state.title = "Title2"
+        app.state.spacing = 12i32
+        app.state.xalign = 0.5f32
+        let sm1 = app.render(draw_flat_path)?
+        assert sm1.prop_mutations == 3u64
+        assert require_widget("tv")?.title == "Title2"
+        assert require_widget("bx")?.spacing == 12i32
+        assert require_widget("lbl")?.xalign == 0.5f32
+
+        app.state.title = "Very Long Toolbar Title > 16 Bytes"
+        app.state.subtitle = "Sub"
+        app.state.wrap = true
+        app.state.selectable = true
+        let sm2 = app.render(draw_flat_path)?
+        assert sm2.prop_mutations == 3u64
+        assert require_widget("tv")?.title == "Very Long Toolbar Title > 16 Bytes"
+        assert require_widget("tv")?.subtitle == "Sub"
+        assert require_widget("lbl")?.wrap
+        assert require_widget("lbl")?.selectable
+
+        // Steady frame with spilled ToolbarView title+subtitle must emit 0 mutations
+        let sm3 = app.render(draw_flat_path)?
+        assert sm3.prop_mutations == 0u64
+
+        // Mid-frame flat abort idempotency: mutate spacing + lbl_text AND trigger CSS modifier / structural add!
+        app.state.spacing = 20i32
+        app.state.lbl_text = "AfterAbort"
+        app.state.add_css = true
+        app.state.extra_lbl = true
+        let _ = app.render(draw_flat_path)?
+        assert require_widget("bx")?.spacing == 20i32
+        assert require_widget("lbl")?.text == "AfterAbort"
+        assert require_widget("lbl")?.css_classes.contains("accent")
+        assert require_widget("lbl2")?.text == "extra"
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}

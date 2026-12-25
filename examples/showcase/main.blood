@@ -541,7 +541,7 @@ priv fn draw_about(mut v: adw.app.View<Msg>) {
         "about_sp",
         "applications-engineering-symbolic",
         "blood-gtk",
-        "Native GTK4 + Libadwaita desktop applications in Blood.\nDeclarative Elm/TEA reconciler · 404 direct GIR methods · Zero std.Unsafe.",
+        "Native GTK4 + Libadwaita desktop applications in Blood.\nDeclarative Elm/TEA reconciler · 2,416 direct GIR methods · Zero std.Unsafe.",
     )
 }
 
