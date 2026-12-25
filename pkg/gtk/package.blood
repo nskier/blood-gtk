@@ -2,7 +2,7 @@ Package {
     name: "gtk"
     caps: []
     deps: [
-        Dep { name: "gobject" }
+        Dep { name: "gobject", allow_ffi: true }
     ]
     ffi: Ffi {
         symbols: ["blood_gtk_*"]

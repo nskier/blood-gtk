@@ -2,8 +2,8 @@ Package {
     name: "adw"
     caps: []
     deps: [
-        Dep { name: "gobject" },
-        Dep { name: "gtk" },
+        Dep { name: "gobject", allow_ffi: true },
+        Dep { name: "gtk", allow_ffi: true },
     ]
     ffi: Ffi {
         symbols: ["blood_adw_*"]
