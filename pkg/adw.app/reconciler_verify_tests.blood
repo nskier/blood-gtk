@@ -1,0 +1,685 @@
+/// Randomized differential & property-based verification tests for `adw.app.Reconciler`.
+///
+/// Uses Blood 0.0.24's built-in seeded `std.Tape` (`test "..." (seed: u64)`) to hammer
+/// the optimized SoA + flat-path + lazy-memo reconciler against simple reference oracles
+/// across hundreds of randomized structural mutations, kind swaps, memo hits/misses,
+/// controlled-input rejections, and steady-frame flat-path transitions.
+namespace adw.app
+
+@derive(Copy, Eq, Show)
+priv enum DiffKind {
+    Label
+    Button
+    CheckButton
+    Switch
+    Entry
+    Scale
+    Separator
+}
+
+priv fn diff_kind_from_u64(v: u64) -> DiffKind {
+    match v % 7u64 {
+        0u64 => .Label
+        1u64 => .Button
+        2u64 => .CheckButton
+        3u64 => .Switch
+        4u64 => .Entry
+        5u64 => .Scale
+        _ => .Separator
+    }
+}
+
+priv fn diff_node_kind(k: DiffKind) -> NodeKind {
+    match k {
+        .Label => .Label
+        .Button => .Button
+        .CheckButton => .CheckButton
+        .Switch => .Switch
+        .Entry => .Entry
+        .Scale => .Scale
+        .Separator => .Separator
+    }
+}
+
+priv fn pick_text(mut t: std.Tape) -> str {
+    // Biased across every inline short-text boundary (0..16 bytes) and >16B spilled pool text.
+    match t.pick(12u64) {
+        0u64 => ""
+        1u64 => "A"
+        2u64 => "XY"
+        3u64 => "123"
+        4u64 => "ABCD"
+        5u64 => "1234567"
+        6u64 => "12345678"
+        7u64 => "0123456789abcde"
+        8u64 => "0123456789abcdef"
+        9u64 => "spilled-text-exceeding-sixteen-bytes"
+        10u64 => "unicode-✓-payload-longer-than-16B"
+        _ => "ok"
+    }
+}
+
+priv struct DiffItem {
+    id: u64
+    kind: DiffKind
+    text: str
+    active: bool
+    val: f64
+    max_val: f64
+    step: f64
+    xalign: f32 // < 0 means unset (defaults to 0.5f32)
+    wrap: bool
+    selectable: bool
+    sensitive: bool
+    visible: bool
+    accent: bool
+    vertical: bool
+}
+
+priv fn make_diff_item(mut t: std.Tape, id: u64) -> DiffItem {
+    let xa_pick = t.pick(4u64)
+    let xa: f32 = if xa_pick == 0u64 { -1.0f32 } else if xa_pick == 1u64 { 0.0f32 } else if xa_pick == 2u64 { 0.5f32 } else { 1.0f32 }
+    let max_v = if t.pick(2u64) == 0u64 { 100.0 } else { 200.0 }
+    let step = if t.pick(2u64) == 0u64 { 1.0 } else { 5.0 }
+    let val = (t.pick(11u64) * 10u64).to_f64()
+    DiffItem {
+        id,
+        kind: diff_kind_from_u64(t.pick(7u64)),
+        text: pick_text(mut t),
+        active: t.pick(2u64) == 1u64,
+        val,
+        max_val: max_v,
+        step,
+        xalign: xa,
+        wrap: t.pick(2u64) == 1u64,
+        selectable: t.pick(2u64) == 1u64,
+        sensitive: t.pick(4u64) != 0u64,
+        visible: t.pick(4u64) != 0u64,
+        accent: t.pick(2u64) == 1u64,
+        vertical: t.pick(2u64) == 1u64,
+    }
+}
+
+@derive(Eq, Show)
+priv enum DiffMsg {
+    Click { id: u64 }
+    Toggle { id: u64, on: bool }
+    Text { id: u64, text: str }
+    Val { id: u64, val: f64 }
+    MenuAct { name: str }
+    Tab { name: str }
+    Tick { us: i64 }
+}
+
+priv struct DiffState {
+    tv_title: str = "Title"
+    tv_sub: str = ""
+    spacing: i32 = 4i32
+    items: Vec<DiffItem> = []
+    next_id: u64 = 1u64
+    // Nested memo state
+    show_outer_memo: bool = true
+    outer_rev: u64 = 1u64
+    outer_text: str = "Outer-1"
+    show_inner_memo: bool = true
+    inner_rev: u64 = 1u64
+    inner_text: str = "Inner-1"
+    memo_tick_active: bool = false
+    // PrefsPage groups
+    groups: Vec<u64> = [1u64, 2u64]
+    // ViewStack pages
+    p1_title: str = "Tab One"
+    p1_icon: str = "go-home-symbolic"
+    show_p2: bool = true
+    // MenuButton
+    show_menu: bool = true
+    menu_alt: bool = false
+    // Controlled-input rejection gate
+    reject_inputs: bool = true
+    rejected_count: u64 = 0u64
+    ticks_seen: u64 = 0u64
+}
+
+priv fn draw_diff_state(s: DiffState, mut v: View<DiffMsg>) {
+    v.toolbar_view("d_tv", s.tv_title, s.tv_sub) { mut v =>
+        if s.show_menu {
+            let items: Vec<MenuItem> = if s.menu_alt {
+                [MenuItem { label: "Alt", action: "m_alt", accel: "<Control>a" }]
+            } else {
+                [
+                    MenuItem { label: "Primary", action: "m_one", accel: "<Control>1" },
+                    MenuItem { label: "Second", action: "m_two" },
+                ]
+            }
+            v.header_end { mut v =>
+                v.menu_button("d_menu", "open-menu-symbolic", "Menu", items.view_of(), { a =>
+                    .MenuAct { name: a.clone() }
+                })
+            }
+        }
+        v.vbox("d_root", 6i32) { mut v =>
+            v.vbox("d_list", s.spacing) { mut v =>
+                let i: u64 = 0u64
+                while i < s.items.len() {
+                    let it = s.items[i]
+                    let k = "it_${it.id}"
+                    let id = it.id
+                    match it.kind {
+                        .Label => {
+                            v.label(k, it.text)
+                            if it.xalign >= 0.0f32 {
+                                v.xalign(it.xalign)
+                            }
+                            v.wrap(it.wrap)
+                            v.selectable(it.selectable)
+                        }
+                        .Button => v.button(k, it.text, .Click { id })
+                        .CheckButton => v.check_button(k, it.text, it.active, { b => .Toggle { id, on: b } })
+                        .Switch => v.switch(k, it.active, { b => .Toggle { id, on: b } })
+                        .Entry => v.entry(k, "ph", it.text, { txt => .Text { id, text: txt.clone() } })
+                        .Scale => v.scale(k, it.val, Range { min: 0.0, max: it.max_val, step: it.step }, { x =>
+                            .Val { id, val: x }
+                        })
+                        .Separator => v.separator(k, if it.vertical { .Vertical } else { .Horizontal })
+                    }
+                    v.sensitive(it.sensitive)
+                    v.visible(it.visible)
+                    if it.accent {
+                        v.css("accent")
+                    }
+                    i += 1u64
+                }
+            }
+            if s.show_outer_memo {
+                v.memo("d_outer_memo", s.outer_rev) { mut v =>
+                    v.label("d_om_lbl", s.outer_text)
+                    if s.show_inner_memo {
+                        v.memo("d_inner_memo", s.inner_rev) { mut v =>
+                            v.on_tick(s.memo_tick_active, { us => .Tick { us } })
+                            v.label("d_im_lbl", s.inner_text)
+                        }
+                    }
+                }
+            }
+            v.prefs_page("d_pp") { mut v =>
+                let gi: u64 = 0u64
+                while gi < s.groups.len() {
+                    let gid = s.groups[gi]
+                    v.prefs_group("d_grp_${gid}", "Group ${gid}", "") { _ => {} }
+                    gi += 1u64
+                }
+            }
+            v.view_stack("d_vs", "p1", true, { name => .Tab { name: name.clone() } }) { mut v =>
+                v.view_page("p1", s.p1_title, s.p1_icon) { mut v =>
+                    v.label("d_p1_l", "P1")
+                }
+                if s.show_p2 {
+                    v.view_page("p2", "Tab Two", "system-run-symbolic") { mut v =>
+                        v.label("d_p2_l", "P2")
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn on_diff_state(mut s: DiffState, move msg: DiffMsg, mut _cmds: Cmds<DiffMsg>) {
+    match move msg {
+        .Tick { us: _ } => s.ticks_seen += 1u64
+        .Click { id: _ } | .MenuAct { name: _ } | .Tab { name: _ } => {}
+        .Toggle { id, on } => {
+            if s.reject_inputs {
+                s.rejected_count += 1u64
+                return
+            }
+            let i: u64 = 0u64
+            while i < s.items.len() {
+                if s.items[i].id == id { s.items[i].active = on; return }
+                i += 1u64
+            }
+        }
+        .Text { id, text } => {
+            if s.reject_inputs {
+                s.rejected_count += 1u64
+                return
+            }
+            let i: u64 = 0u64
+            while i < s.items.len() {
+                if s.items[i].id == id { s.items[i].text = move text; return }
+                i += 1u64
+            }
+        }
+        .Val { id, val } => {
+            if s.reject_inputs {
+                s.rejected_count += 1u64
+                return
+            }
+            let i: u64 = 0u64
+            while i < s.items.len() {
+                if s.items[i].id == id { s.items[i].val = val; return }
+                i += 1u64
+            }
+        }
+    }
+}
+
+priv fn req_w(key: str) -> TestWidget needs { TestControl } fails { std.NotFound } {
+    match TestControl.find_key(key) {
+        .Some(w) => w
+        .None => fail std.NotFound {}
+    }
+}
+
+/// Pure reference oracle: computes exact expected live widget count, hierarchy, and every property.
+priv fn assert_matches_oracle(s: DiffState, committed_outer: str, committed_inner: str, committed_tick: bool) needs { TestControl } fails { std.NotFound } {
+    // 1. Exact live widget count
+    // Fixed: d_tv + d_root + d_list + d_pp + d_vs + p1 + d_p1_l = 7
+    let expected_live: u64 = 7u64
+    if s.show_menu { expected_live += 1u64 }
+    expected_live += s.items.len()
+    if s.show_outer_memo {
+        expected_live += 1u64 // d_om_lbl
+        if s.show_inner_memo {
+            expected_live += 1u64 // d_im_lbl
+        }
+    }
+    expected_live += s.groups.len()
+    if s.show_p2 { expected_live += 2u64 } // p2 + d_p2_l
+    assert TestControl.counters().live_widgets == expected_live
+
+    // 2. ToolbarView & VBox spacing
+    let tv = req_w("d_tv")?
+    assert tv.title == s.tv_title
+    assert tv.subtitle == s.tv_sub
+    let list_w = req_w("d_list")?
+    assert list_w.spacing == s.spacing
+    assert list_w.children.len() == s.items.len()
+
+    // 3. Every dynamic item's exact kind, handle order, and properties
+    let i: u64 = 0u64
+    while i < s.items.len() {
+        let it = s.items[i]
+        let w = req_w("it_${it.id}")?
+        assert w.handle == list_w.children[i]
+        assert w.kind == diff_node_kind(it.kind)
+        assert w.sensitive == it.sensitive
+        assert w.visible == it.visible
+        assert w.css_classes.contains("accent") == it.accent
+        match it.kind {
+            .Label => {
+                assert w.text == it.text
+                let want_xa: f32 = if it.xalign >= 0.0f32 { it.xalign } else { 0.5f32 }
+                assert w.xalign == want_xa
+                assert w.wrap == it.wrap
+                assert w.selectable == it.selectable
+            }
+            .Button | .Entry => assert w.text == it.text
+            .CheckButton => {
+                assert w.text == it.text
+                assert w.active == it.active
+            }
+            .Switch => assert w.active == it.active
+            .Scale => {
+                assert w.value == it.val
+                assert w.max_val == it.max_val
+                assert w.step == it.step
+            }
+            .Separator => {
+                let want_o: gtk.Orientation = if it.vertical { .Vertical } else { .Horizontal }
+                assert w.orientation == want_o
+            }
+        }
+        i += 1u64
+    }
+
+    // 4. Nested memo content & tick arming
+    if s.show_outer_memo {
+        assert req_w("d_om_lbl")?.text == committed_outer
+        if s.show_inner_memo {
+            assert req_w("d_im_lbl")?.text == committed_inner
+            assert TestControl.tick_active() == committed_tick
+        } else {
+            assert TestControl.find_key("d_im_lbl").is_none()
+            assert !TestControl.tick_active()
+        }
+    } else {
+        assert TestControl.find_key("d_om_lbl").is_none()
+        assert TestControl.find_key("d_im_lbl").is_none()
+        assert !TestControl.tick_active()
+    }
+
+    // 5. PrefsPage exact group children
+    let pp = req_w("d_pp")?
+    assert pp.children.len() == s.groups.len()
+    let gi: u64 = 0u64
+    while gi < s.groups.len() {
+        assert pp.children[gi] == req_w("d_grp_${s.groups[gi]}")?.handle
+        gi += 1u64
+    }
+
+    // 6. ViewStack exact page titles & icons
+    let vs = req_w("d_vs")?
+    assert vs.page_titles[0u64] == s.p1_title
+    assert vs.page_icons[0u64] == s.p1_icon
+    assert vs.page_names.len() == if s.show_p2 { 2u64 } else { 1u64 }
+
+    // 7. MenuButton actions clean
+    if !s.show_menu {
+        assert TestControl.find_key("d_menu").is_none()
+        assert TestControl.shortcuts().is_empty()
+    }
+}
+
+test "reconciler_differential_oracle" (seed: u64) {
+    let tape = std.tape.fresh_biased(seed)
+    provide { TestBackend } {
+        let app = TestRunner.open<DiffState, DiffMsg>(RunConfig { title: "Oracle" }, DiffState {})?
+        defer app.close()
+
+        let committed_outer = app.state.outer_text.clone()
+        let committed_inner = app.state.inner_text.clone()
+        let committed_tick = app.state.memo_tick_active
+        let committed_show_inner = app.state.show_inner_memo
+
+        let s0 = app.render(draw_diff_state)?
+        assert s0.duplicate_keys == 0u64
+        let pp_handle0 = req_w("d_pp")?.handle
+        assert_matches_oracle(app.state, committed_outer, committed_inner, committed_tick)?
+
+        let step: u64 = 0u64
+        while step < 60u64 {
+            // Snapshot existing handles & kinds for surviving items before mutating state
+            let prev_ids: Vec<u64> = []
+            let prev_kinds: Vec<DiffKind> = []
+            let prev_handles: Vec<u64> = []
+            let pi: u64 = 0u64
+            while pi < app.state.items.len() {
+                let it = app.state.items[pi]
+                prev_ids.push(it.id)
+                prev_kinds.push(it.kind)
+                prev_handles.push(req_w("it_${it.id}")?.handle)
+                pi += 1u64
+            }
+
+            let op = tape.pick(12u64)
+            if op == 0u64 {
+                // Identical frame: verify ZERO mutations, ZERO widget churn!
+                let st_noop = app.render(draw_diff_state)?
+                assert st_noop.duplicate_keys == 0u64
+                assert st_noop.prop_mutations == 0u64
+                assert st_noop.widgets_created == 0u64
+                assert st_noop.widgets_removed == 0u64
+                step += 1u64
+                continue
+            } else if op == 1u64 && app.state.items.len() < 8u64 {
+                // Insert new random item at random position
+                let id = app.state.next_id
+                app.state.next_id += 1u64
+                let fresh = make_diff_item(mut tape, id)
+                app.state.items.push(move fresh)
+            } else if op == 2u64 && !app.state.items.is_empty() {
+                // Delete random item
+                let idx = tape.pick(app.state.items.len())
+                let _ = app.state.items.remove(idx)?
+            } else if op == 3u64 && app.state.items.len() >= 2u64 {
+                // Swap/reorder two random items
+                let a = tape.pick(app.state.items.len())
+                let b = tape.pick(app.state.items.len())
+                if a != b {
+                    let tmp = app.state.items[a].clone()
+                    app.state.items[a] = app.state.items[b].clone()
+                    app.state.items[b] = move tmp
+                }
+            } else if op == 4u64 && !app.state.items.is_empty() {
+                // Mutate properties OR morph widget kind of an existing item
+                let idx = tape.pick(app.state.items.len())
+                let id = app.state.items[idx].id
+                app.state.items[idx] = make_diff_item(mut tape, id)
+            } else if op == 5u64 {
+                // Mutate ToolbarView title/subtitle & VBox spacing
+                app.state.tv_title = pick_text(mut tape)
+                app.state.tv_sub = if tape.pick(2u64) == 0u64 { "" } else { pick_text(mut tape) }
+                app.state.spacing = (tape.pick(5u64) * 4u64).to_i32()
+            } else if op == 6u64 {
+                // Mutate nested memos (sometimes bumping rev, sometimes hiding/showing!)
+                let sub = tape.pick(4u64)
+                if sub == 0u64 {
+                    app.state.show_outer_memo = !app.state.show_outer_memo
+                    if app.state.show_outer_memo {
+                        committed_outer = app.state.outer_text.clone()
+                        committed_show_inner = app.state.show_inner_memo
+                        if committed_show_inner {
+                            committed_inner = app.state.inner_text.clone()
+                            committed_tick = app.state.memo_tick_active
+                        }
+                    }
+                } else if sub == 1u64 && app.state.show_outer_memo {
+                    app.state.outer_rev += 1u64
+                    app.state.outer_text = pick_text(mut tape)
+                    app.state.show_inner_memo = tape.pick(3u64) != 0u64
+                    committed_outer = app.state.outer_text.clone()
+                    if app.state.show_inner_memo && !committed_show_inner {
+                        committed_inner = app.state.inner_text.clone()
+                        committed_tick = app.state.memo_tick_active
+                    }
+                    committed_show_inner = app.state.show_inner_memo
+                } else if sub == 2u64 && app.state.show_outer_memo && app.state.show_inner_memo {
+                    app.state.outer_rev += 1u64
+                    app.state.inner_rev += 1u64
+                    app.state.inner_text = pick_text(mut tape)
+                    app.state.memo_tick_active = tape.pick(2u64) == 1u64
+                    committed_outer = app.state.outer_text.clone()
+                    committed_inner = app.state.inner_text.clone()
+                    committed_tick = app.state.memo_tick_active
+                }
+            } else if op == 7u64 {
+                // Mutate PrefsPage groups (add / remove middle / reorder) — PrefsPage must NEVER rebuild!
+                let gmode = tape.pick(4u64)
+                if gmode == 0u64 { app.state.groups = [1u64, 2u64, 3u64] }
+                else if gmode == 1u64 { app.state.groups = [1u64, 3u64] }
+                else if gmode == 2u64 { app.state.groups = [3u64, 1u64] }
+                else { app.state.groups = [2u64] }
+            } else if op == 8u64 {
+                // Mutate ViewStack page title/icon or toggle page 2
+                app.state.p1_title = pick_text(mut tape)
+                app.state.p1_icon = if tape.pick(2u64) == 0u64 { "go-home-symbolic" } else { "view-grid-symbolic" }
+                app.state.show_p2 = tape.pick(2u64) == 1u64
+            } else if op == 9u64 {
+                // Toggle MenuButton presence or swap menu items
+                if tape.pick(2u64) == 0u64 {
+                    app.state.show_menu = !app.state.show_menu
+                } else {
+                    app.state.menu_alt = !app.state.menu_alt
+                }
+            } else if !app.state.items.is_empty() {
+                // Controlled-input rejection stress: mutate a random interactive widget natively,
+                // reject it in `on_diff_state`, and verify pump reconciles it back to authoritative state!
+                let idx = tape.pick(app.state.items.len())
+                let it = app.state.items[idx]
+                let k = "it_${it.id}"
+                let pushed = match it.kind {
+                    .CheckButton | .Switch => TestControl.push_toggle(k, !it.active)
+                    .Entry => TestControl.push_text(k, "REJECTED-USER-EDIT")
+                    .Scale => TestControl.push_value(k, if it.val == 42.0 { 77.0 } else { 42.0 })
+                    _ => false
+                }
+                if pushed {
+                    let before_rej = app.state.rejected_count
+                    let handled = app.pump(draw_diff_state, on_diff_state)?
+                    assert handled == 1u64
+                    assert app.state.rejected_count == before_rej + 1u64
+                    assert_matches_oracle(app.state, committed_outer, committed_inner, committed_tick)?
+                    step += 1u64
+                    continue
+                }
+            }
+
+            let st = app.render(draw_diff_state)?
+            assert st.duplicate_keys == 0u64
+            // PrefsPage handle MUST stay stable (detached via adw_preferences_page_remove, never rebuilt!)
+            assert req_w("d_pp")?.handle == pp_handle0
+
+            // Surviving items whose kind didn't change MUST preserve their exact GTK widget handle!
+            let ci: u64 = 0u64
+            while ci < prev_ids.len() {
+                let target_id = prev_ids[ci]
+                let old_k = prev_kinds[ci]
+                let old_h = prev_handles[ci]
+                let cur_i: u64 = 0u64
+                while cur_i < app.state.items.len() {
+                    if app.state.items[cur_i].id == target_id {
+                        let new_h = req_w("it_${target_id}")?.handle
+                        if app.state.items[cur_i].kind == old_k {
+                            assert new_h == old_h
+                        } else {
+                            assert new_h != old_h
+                        }
+                        break
+                    }
+                    cur_i += 1u64
+                }
+                ci += 1u64
+            }
+
+            assert_matches_oracle(app.state, committed_outer, committed_inner, committed_tick)?
+            step += 1u64
+        }
+
+        app.close()
+        let c = TestControl.counters()
+        assert c.live_widgets == 0u64
+        assert c.widgets_created == c.widgets_destroyed
+        assert c.batch_depth == 0i32
+        assert TestControl.shortcuts().is_empty()
+    }
+}
+
+// ============================================================================
+// Flat-Path vs Fresh-Cold-Render Differential Equivalence Test
+// ============================================================================
+
+priv struct FlatDiffState {
+    title: str = "Init"
+    subtitle: str = ""
+    spacing: i32 = 4i32
+    lbl0: str = "A"
+    lbl1: str = "B"
+    xa0: f32 = -1.0f32
+    wrap0: bool = false
+    sel0: bool = false
+    css0: bool = false
+    memo_rev: u64 = 1u64
+    memo_lbl: str = "M0"
+    extra: bool = false
+}
+
+@derive(Copy, Eq)
+priv enum FlatDiffMsg { Noop }
+
+priv fn draw_flat_diff(s: FlatDiffState, mut v: View<FlatDiffMsg>) {
+    v.toolbar_view("ftv", s.title, s.subtitle) { mut v =>
+        v.scroll("fsc") { mut v =>
+            v.vbox("fbx", s.spacing) { mut v =>
+                v.label("fl0", s.lbl0)
+                if s.xa0 >= 0.0f32 { v.xalign(s.xa0) }
+                v.wrap(s.wrap0)
+                v.selectable(s.sel0)
+                if s.css0 { v.css("accent") }
+                v.label("fl1", s.lbl1)
+                v.memo("fm", s.memo_rev) { mut v =>
+                    v.label("fml", s.memo_lbl)
+                }
+                if s.extra {
+                    v.label("flextra", "X")
+                }
+            }
+        }
+    }
+}
+
+@derive(Eq, Show)
+priv struct FlatSnapshot {
+    title: str
+    subtitle: str
+    spacing: i32
+    lbl0: str
+    xa0: f32
+    wrap0: bool
+    sel0: bool
+    accent0: bool
+    lbl1: str
+    memo_lbl: str
+    has_extra: bool
+}
+
+priv fn snapshot_flat_state() -> FlatSnapshot needs { TestControl } fails { std.NotFound } {
+    let tv = req_w("ftv")?
+    let bx = req_w("fbx")?
+    let l0 = req_w("fl0")?
+    let l1 = req_w("fl1")?
+    let ml = req_w("fml")?
+    let has_ex = TestControl.find_key("flextra").is_some()
+    FlatSnapshot {
+        title: tv.title,
+        subtitle: tv.subtitle,
+        spacing: bx.spacing,
+        lbl0: l0.text,
+        xa0: l0.xalign,
+        wrap0: l0.wrap,
+        sel0: l0.selectable,
+        accent0: l0.css_classes.contains("accent"),
+        lbl1: l1.text,
+        memo_lbl: ml.text,
+        has_extra: has_ex,
+    }
+}
+
+test "flat_path_matches_cold_render_oracle" (seed: u64) {
+    let tape = std.tape.fresh_biased(seed)
+    provide { TestBackend } {
+        let warm = TestRunner.open<FlatDiffState, FlatDiffMsg>(RunConfig { title: "Warm" }, FlatDiffState {})?
+        defer warm.close()
+
+        let _ = warm.render(draw_flat_diff)?
+        let _ = warm.render(draw_flat_diff)? // warms flat_meta -> try_commit_flat active!
+
+        let step: u64 = 0u64
+        while step < 50u64 {
+            // Mutate random flat-path and flat-abort properties
+            warm.state.title = pick_text(mut tape)
+            warm.state.subtitle = if tape.pick(3u64) == 0u64 { pick_text(mut tape) } else { "" }
+            warm.state.spacing = (tape.pick(5u64) * 4u64).to_i32()
+            warm.state.lbl0 = pick_text(mut tape)
+            warm.state.lbl1 = pick_text(mut tape)
+            let xp = tape.pick(4u64)
+            warm.state.xa0 = if xp == 0u64 { -1.0f32 } else if xp == 1u64 { 0.0f32 } else if xp == 2u64 { 0.5f32 } else { 1.0f32 }
+            warm.state.wrap0 = tape.pick(2u64) == 1u64
+            warm.state.sel0 = tape.pick(2u64) == 1u64
+            warm.state.css0 = tape.pick(4u64) == 0u64
+            warm.state.extra = tape.pick(4u64) == 0u64
+            if tape.pick(4u64) == 0u64 {
+                warm.state.memo_rev += 1u64
+                warm.state.memo_lbl = pick_text(mut tape)
+            }
+
+            let st = warm.render(draw_flat_diff)?
+            assert st.duplicate_keys == 0u64
+            let warm_snap = snapshot_flat_state()?
+
+            // Compare warm flat-path result against a brand-new cold TestRunner rendering the identical state!
+            let cold_state = warm.state.clone()
+            let cold_snap = provide { TestBackend } {
+                let cold = TestRunner.open<FlatDiffState, FlatDiffMsg>(RunConfig { title: "Cold" }, move cold_state)?
+                defer cold.close()
+                let _ = cold.render(draw_flat_diff)?
+                snapshot_flat_state()?
+            }
+
+            assert warm_snap == cold_snap
+            step += 1u64
+        }
+
+        warm.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
