@@ -80,10 +80,10 @@ Package {
     name: "my_app"
     entry: "my_app.main"
     deps: [
-        Dep { name: "gobject", source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.1.0", path: "pkg/gobject" }, allow_ffi: true },
-        Dep { name: "gtk",     source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.1.0", path: "pkg/gtk" },     allow_ffi: true },
-        Dep { name: "adw",     source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.1.0", path: "pkg/adw" },     allow_ffi: true },
-        Dep { name: "adw.app", source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.1.0", path: "pkg/adw.app" }, allow_ffi: true },
+        Dep { name: "gobject", source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.2.0", path: "pkg/gobject" }, allow_ffi: true },
+        Dep { name: "gtk",     source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.2.0", path: "pkg/gtk" },     allow_ffi: true },
+        Dep { name: "adw",     source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.2.0", path: "pkg/adw" },     allow_ffi: true },
+        Dep { name: "adw.app", source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.2.0", path: "pkg/adw.app" }, allow_ffi: true },
     ]
 }
 ```
