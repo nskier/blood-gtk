@@ -95,6 +95,12 @@ pub fn View.center_row<Msg>(mut v: View<Msg>, spacing: i32, body: (mut View<Msg>
     v.align(.Center, .Center)
 }
 
+/// Auto-keyed `AdwPreferencesPage` container.
+pub fn View.prefs<Msg>(mut v: View<Msg>, body: (mut View<Msg>) -> ()) {
+    let k = v.next_tagged_key("prefs")
+    v.prefs_page(k, body)
+}
+
 /// Auto-keyed `AdwPreferencesGroup` section with title and optional description.
 pub fn View.section<Msg>(
     mut v: View<Msg>,
@@ -230,14 +236,145 @@ pub fn View.action<Msg>(mut v: View<Msg>, title: str, subtitle: str, move on_act
 /// Auto-keyed read-only key/value `AdwActionRow`.
 pub fn View.kv_row<Msg>(mut v: View<Msg>, title: str, subtitle: str, value: str) {
     let k = v.next_tagged_key("kv")
-    v.info_row(k, title, subtitle, value)
+    v.info_row(k, InfoOptions {
+        title: title.clone(),
+        subtitle: subtitle.clone(),
+        value: value.clone(),
+    })
+}
+
+/// Auto-keyed read-only `AdwActionRow` accepting `InfoOptions`.
+pub fn View.info<Msg>(mut v: View<Msg>, options: InfoOptions) {
+    let k = v.next_tagged_key("info")
+    v.info_row(k, options)
+}
+
+/// Auto-keyed `GtkCheckButton`.
+pub fn View.check<Msg>(mut v: View<Msg>, label: str, active: bool, on_toggle: bool -> Msg) {
+    let k = v.next_tagged_key("chk")
+    v.check_button(k, label, active, on_toggle)
+}
+
+/// Auto-keyed `GtkToggleButton`.
+pub fn View.toggle<Msg>(mut v: View<Msg>, label: str, active: bool, on_toggle: bool -> Msg) {
+    let k = v.next_tagged_key("tog")
+    v.toggle_button(k, label, active, on_toggle)
+}
+
+/// Auto-keyed `GtkSwitch`.
+pub fn View.switch_btn<Msg>(mut v: View<Msg>, active: bool, on_toggle: bool -> Msg) {
+    let k = v.next_tagged_key("swb")
+    v.switch(k, active, on_toggle)
+}
+
+/// Auto-keyed `GtkEntry` (value first, then placeholder).
+pub fn View.entry_box<Msg: std.Storable>(
+    mut v: View<Msg>,
+    value: str,
+    placeholder: str,
+    on_change: str -> Msg,
+) {
+    let k = v.next_tagged_key("ent")
+    v.entry(k, placeholder, value, on_change)
+}
+
+/// Auto-keyed `GtkSearchEntry` (value first, then placeholder).
+pub fn View.search<Msg: std.Storable>(
+    mut v: View<Msg>,
+    value: str,
+    placeholder: str,
+    on_change: str -> Msg,
+) {
+    let k = v.next_tagged_key("srch")
+    v.search_entry(k, placeholder, value, on_change)
+}
+
+/// Auto-keyed `AdwComboRow` dropdown selector.
+pub fn View.combo<Msg>(
+    mut v: View<Msg>,
+    title: str,
+    subtitle: str,
+    items: [str],
+    selected: u32,
+    on_select: u32 -> Msg,
+) {
+    let k = v.next_tagged_key("cmb")
+    v.combo_row(k, title, subtitle, items, selected, on_select)
+}
+
+/// Auto-keyed `AdwSpinRow` numeric stepper.
+pub fn View.spin<Msg>(
+    mut v: View<Msg>,
+    title: str,
+    subtitle: str,
+    value: f64,
+    range: Range,
+    on_change: f64 -> Msg,
+) {
+    let k = v.next_tagged_key("spn")
+    v.spin_row(k, title, subtitle, value, range, on_change)
+}
+
+/// Auto-keyed horizontal `GtkScale` slider.
+pub fn View.slider<Msg>(mut v: View<Msg>, value: f64, range: Range, on_change: f64 -> Msg) {
+    let k = v.next_tagged_key("sld")
+    v.scale(k, value, range, on_change)
+}
+
+/// Auto-keyed `GtkProgressBar`.
+pub fn View.progress<Msg>(mut v: View<Msg>, fraction: f64, text: str) {
+    let k = v.next_tagged_key("prg")
+    v.progress_bar(k, fraction, text)
+}
+
+/// Auto-keyed `AdwStatusPage`.
+pub fn View.status<Msg>(mut v: View<Msg>, options: StatusOptions) {
+    let k = v.next_tagged_key("st")
+    v.status_page(k, options)
+}
+
+/// Auto-keyed `AdwBanner`.
+pub fn View.banner_bar<Msg>(
+    mut v: View<Msg>,
+    title: str,
+    button_label: str,
+    revealed: bool,
+    move on_click: Msg,
+) {
+    let k = v.next_tagged_key("bnr")
+    v.banner(k, title, button_label, revealed, move on_click)
+}
+
+/// Auto-keyed `AdwExpanderRow`.
+pub fn View.expander<Msg>(
+    mut v: View<Msg>,
+    title: str,
+    subtitle: str,
+    expanded: bool,
+    on_toggle: bool -> Msg,
+    body: (mut View<Msg>) -> (),
+) {
+    let k = v.next_tagged_key("exp")
+    v.expander_row(k, title, subtitle, expanded, on_toggle, body)
+}
+
+/// Auto-keyed `GtkImage` theme icon.
+pub fn View.icon<Msg>(mut v: View<Msg>, icon_name: str, pixel_size: i32) {
+    let k = v.next_tagged_key("ic")
+    v.image(k, icon_name, pixel_size)
+}
+
+/// Auto-keyed horizontal `GtkSeparator`.
+pub fn View.divider<Msg>(mut v: View<Msg>) {
+    let k = v.next_tagged_key("sep")
+    v.separator(k, .Horizontal)
 }
 
 /// Auto-keyed flexible spacer (`GtkBox` expanding in both axes).
 pub fn View.spacer<Msg>(mut v: View<Msg>) {
     let k = v.next_tagged_key("sp")
     v.vbox(k, 0i32) { _ => {} }
-    v.expand(true, true)
+    v.expand(.Both)
 }
 
 // ============================================================================

@@ -59,21 +59,29 @@ pub fn TestRunner.open<S, Msg: std.Storable + std.Clone>(
     if !config.css.is_empty() {
         Backend.apply_css(config.css)
     }
-    let (win_handle, toast_overlay) = Backend.create_window(
-        app_handle,
-        config.title,
-        config.width,
-        config.height,
-        config.resizable,
-        WINDOW_CLOSE_SLOT,
-    )?
+    let win_pair = try {
+        Backend.create_window(
+            app_handle,
+            config.title,
+            config.width,
+            config.height,
+            config.resizable,
+            WINDOW_CLOSE_SLOT,
+        )?
+    } catch {
+        e => {
+            Backend.release_app(app_handle)
+            fail e
+        }
+    }
+    let (win_handle, toast_overlay) = win_pair
 
     let ev_buf: Vec<gobject.RawEvent> = Vec.with_capacity<gobject.RawEvent>(256u64)
     for _ in 0..256u64 {
         ev_buf.push(gobject.RawEvent {})
     }
-    let text_buf: Vec<u8> = Vec.with_capacity<u8>(16384u64)
-    for _ in 0..16384u64 {
+    let text_buf: Vec<u8> = Vec.with_capacity<u8>(65536u64)
+    for _ in 0..65536u64 {
         text_buf.push(0u8)
     }
 
@@ -314,20 +322,24 @@ priv fn TestRunner.poll_and_process<S, Msg: std.Storable + std.Clone>(
         }
 
         if ev.kind == gobject.EV_MENU_ACTION {
-            if resolve_slot_msg<Msg>(r.view.decl, ev.slot) is .Some(msg) {
-                r.dispatch(move msg, on)
-                handled += 1u64
-                continue
-            }
             let act = if ev.text_len > 0u32 {
                 let text_slice = r.text_buf.view_of()[0u64..text_written]
                 gobject.event_text(ev, text_slice)
             } else {
                 ""
             }
-            if r.probe_payload_event(ev, act, "", draw) is .Some(msg) {
-                r.dispatch(move msg, on)
-                handled += 1u64
+            if r.reconciler.is_shortcut_slot(ev.slot, act) {
+                if resolve_slot_msg<Msg>(r.view.decl, ev.slot) is .Some(msg) {
+                    r.dispatch(move msg, on)
+                    handled += 1u64
+                }
+                continue
+            }
+            if r.reconciler.is_menu_action_slot(ev.slot, act) {
+                if r.probe_payload_event(ev, act, "", draw) is .Some(msg) {
+                    r.dispatch(move msg, on)
+                    handled += 1u64
+                }
             }
             continue
         }
@@ -346,6 +358,7 @@ priv fn TestRunner.poll_and_process<S, Msg: std.Storable + std.Clone>(
         } else {
             ""
         }
+        r.reconciler.note_native_event(ev, txt)
         if r.probe_payload_event(ev, txt, "", draw) is .Some(msg) {
             r.dispatch(move msg, on)
             handled += 1u64

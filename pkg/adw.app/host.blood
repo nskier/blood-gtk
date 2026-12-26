@@ -31,6 +31,57 @@ pub enum FileDialogMode {
     SelectFolder
 }
 
+/// Outcome of an async native `GtkFileDialog` (`Cmds.open_file`, `save_file`, `select_folder`).
+@derive(Eq, Show)
+pub enum FileResult {
+    Chosen { path: str }
+    Cancelled
+    Failed { message: str }
+}
+
+/// Expansion axes for `View.expand`.
+@derive(Copy, Eq, Hash, Show)
+pub enum Expand {
+    None
+    Horizontal
+    Vertical
+    Both
+}
+
+/// Numeric bounds and increment for `View.scale`, `View.spin_row`, `View.slider`, and `View.spin`.
+@derive(Copy, Eq, Show)
+pub struct Range {
+    pub min: f64 = 0.0
+    pub max: f64 = 100.0
+    pub step: f64 = 1.0
+}
+
+/// Options for presenting a native `AdwAlertDialog` via `Cmds.alert`.
+@derive(Eq, Show)
+pub struct AlertOptions {
+    pub heading: str
+    pub body: str = ""
+    pub cancel_label: str = "Cancel"
+    pub confirm_label: str = "Confirm"
+    pub appearance: adw.ResponseAppearance = .Default
+}
+
+/// Content for a read-only `AdwActionRow` (`View.info_row` / `View.info`).
+@derive(Eq, Show)
+pub struct InfoOptions {
+    pub title: str
+    pub subtitle: str = ""
+    pub value: str = ""
+}
+
+/// Content for an `AdwStatusPage` (`View.status_page` / `View.status`).
+@derive(Eq, Show)
+pub struct StatusOptions {
+    pub icon: str = ""
+    pub title: str
+    pub description: str = ""
+}
+
 /// Discriminant for every declarative node kind supported by `View<Msg>`.
 @derive(Copy, Eq, Hash, Show)
 pub enum NodeKind {
@@ -130,12 +181,14 @@ pub enum PropOp {
     ExpanderRowExpanded
     BottomSheetOpen
     ViewStackSwitcher
+    SplitViewShowContent
 
     // String props (`set_str_prop`)
     AddCssClass
     RemoveCssClass
     Tooltip
     ButtonLabel
+    CheckButtonLabel
     ButtonIcon
     EntryPlaceholder
     SearchEntryPlaceholder
@@ -169,6 +222,7 @@ pub enum PropOp {
     ListBoxSelection
     ComboRowSelected
     CanvasSize
+    Orientation
 
     // Float props (`set_f64_prop`)
     ScaleValue
@@ -198,6 +252,7 @@ pub struct ReconcileStats {
     pub widgets_created: u64 = 0u64
     pub widgets_removed: u64 = 0u64
     pub prop_mutations: u64 = 0u64
+    pub duplicate_keys: u64 = 0u64
 }
 
 /// Abstract UI backend implemented by `LiveBackend` (GTK4/Libadwaita) and `TestBackend` (in-memory).
@@ -277,10 +332,12 @@ pub service Backend {
     fn set_str_prop(op: PropOp, h: u64, s: str)
     fn set_i32_prop(op: PropOp, h: u64, a: i32, b: i32)
     fn set_f64_prop(op: PropOp, h: u64, val: f64)
+    fn set_range_prop(kind: NodeKind, h: u64, min_val: f64, max_val: f64, step: f64)
     fn set_margins(h: u64, top: i32, bottom: i32, start: i32, end: i32)
     fn set_vlist_rows(h: u64, rows_tsv: str)
     fn set_menu_button_items(app: u64, mb: u64, menu: u64, slot: u32, items: [MenuItem])
     fn view_stack_add_page(handles: WidgetHandles, child: u64, name: str, title: str, icon: str)
+    fn view_stack_update_page(handles: WidgetHandles, child: u64, title: str, icon: str)
     fn set_canvas_cmds(h: u64, cmds: [gtk.CanvasCmd])
 
     // Container operations (`CONTAINER_ATTACH`, `CONTAINER_DETACH`, `CONTAINER_CLEAR`)

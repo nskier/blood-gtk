@@ -42,6 +42,7 @@ pub enum Msg {
 
 pub struct State {
     pub page: Page = .Overview
+    pub show_content: bool = false
     pub dark: bool = false
     pub scheme_preset: u32 = 1u32 // 0=System, 1=Light, 2=Dark
     pub banner_revealed: bool = true
@@ -339,7 +340,7 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
             s.greeting,
             "Toast",
             s.banner_revealed,
-            Msg.ShowToast { text: "Banner action triggered from Blood!" },
+            .ShowToast { text: "Banner action triggered from Blood!" },
         )
 
         v.prefs_page("ov_prefs") { mut v =>
@@ -355,7 +356,7 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
                         v.align(.Center, .Center)
                         let pct = s.progress.to_i64()
                         v.progress_bar("ov_pbar", s.progress / 100.0, "${pct}% Target Throughput")
-                        v.scale("ov_scale", 0.0, 100.0, 1.0, s.progress, { val => Msg.SetProgress { val } })
+                        v.scale("ov_scale", s.progress, adw.app.Range { min: 0.0, max: 100.0, step: 1.0 }, { val => .SetProgress { val } })
                     }
                     v.margins(14i32, 12i32, 16i32, 16i32)
                 }
@@ -367,45 +368,48 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
                 "Appearance & Libadwaita v2 Controls",
                 "Native ComboRow, SpinRow, EntryRow, and ExpanderRow",
             ) { mut v =>
+                let schemes: [str; 3] = ["System Default", "Adwaita Light", "Adwaita Dark"]
                 v.combo_row(
                     "cmb_scheme",
                     "Color Scheme Preset",
                     "Native AdwComboRow backed by GtkStringList",
-                    "System Default\nAdwaita Light\nAdwaita Dark",
+                    schemes[..],
                     s.scheme_preset,
-                    { idx => Msg.SetSchemePreset { index: idx } },
+                    { idx => .SetSchemePreset { index: idx } },
                 )
                 v.spin_row(
                     "spin_progress",
                     "Target Throughput (%)",
                     "Native AdwSpinRow driving the spring gauge above",
-                    0.0,
-                    100.0,
-                    5.0,
                     s.progress,
-                    { val => Msg.SetProgress { val } },
+                    adw.app.Range { min: 0.0, max: 100.0, step: 5.0 },
+                    { val => .SetProgress { val } },
                 )
                 v.entry_row(
                     "ent_greeting",
                     "Banner Greeting",
                     s.greeting,
-                    { txt => Msg.SetGreeting { text: txt.clone() } },
+                    { txt => .SetGreeting { text: txt.clone() } },
                 )
                 v.expander_row(
                     "exp_advanced",
                     "Advanced UI Options",
                     "Expandable AdwExpanderRow with nested controls",
                     s.advanced_expanded,
-                    { exp => Msg.SetAdvancedExpanded { expanded: exp } },
+                    { exp => .SetAdvancedExpanded { expanded: exp } },
                 ) { mut v =>
                     v.switch_row(
                         "sw_banner",
                         "Reveal Top Banner",
                         "Toggles AdwBanner cleanly",
                         s.banner_revealed,
-                        { on => Msg.SetBanner { revealed: on } },
+                        { on => .SetBanner { revealed: on } },
                     )
-                    v.info_row("info_file", "Last Opened File", "Selected via native GtkFileDialog", s.last_file)
+                    v.info_row("info_file", adw.app.InfoOptions {
+                        title: "Last Opened File",
+                        subtitle: "Selected via native GtkFileDialog",
+                        value: s.last_file.clone(),
+                    })
                 }
             }
 
@@ -418,24 +422,24 @@ priv fn draw_overview(s: State, mut v: adw.app.View<Msg>) {
                     "act_open_file",
                     "Open File…",
                     "Launches async native GtkFileDialog (Ctrl+O)",
-                    Msg.OpenFileDialog,
+                    .OpenFileDialog,
                 )
                 v.action_row(
                     "act_sheet",
                     "Open Bottom Inspector Sheet",
                     "Opens native AdwBottomSheet overlay (Ctrl+B)",
-                    Msg.SetSheetOpen { open: true },
+                    .SetSheetOpen { open: true },
                 )
                 v.action_row(
                     "act_reset",
                     "Reset Showcase State…",
                     "Opens a native AdwAlertDialog confirmation sheet",
-                    Msg.AskReset,
+                    .AskReset,
                 )
             }
         }
     }
-    v.expand(true, true)
+    v.expand(.Both)
 }
 
 priv fn draw_logs(s: State, mut v: adw.app.View<Msg>) {
@@ -445,17 +449,17 @@ priv fn draw_logs(s: State, mut v: adw.app.View<Msg>) {
                 "logs_search",
                 "Filter 100,000 rows (e.g. vulkan, memo, gir, ERR)…",
                 s.log_query,
-                { q => Msg.SetLogQuery { query: q.clone() } },
+                { q => .SetLogQuery { query: q.clone() } },
             )
-            v.expand(true, false)
+            v.expand(.Horizontal)
 
-            v.button("flt_all", "All", Msg.SetLogLevel { level: "ALL" })
+            v.button("flt_all", "All", .SetLogLevel { level: "ALL" })
             if s.log_level == "ALL" { v.css("suggested-action") }
-            v.button("flt_perf", "PERF", Msg.SetLogLevel { level: "PERF" })
+            v.button("flt_perf", "PERF", .SetLogLevel { level: "PERF" })
             if s.log_level == "PERF" { v.css("suggested-action") }
-            v.button("flt_warn", "WARN", Msg.SetLogLevel { level: "WARN" })
+            v.button("flt_warn", "WARN", .SetLogLevel { level: "WARN" })
             if s.log_level == "WARN" { v.css("suggested-action") }
-            v.button("flt_err", "ERR", Msg.SetLogLevel { level: "ERR" })
+            v.button("flt_err", "ERR", .SetLogLevel { level: "ERR" })
             if s.log_level == "ERR" { v.css("destructive-action") }
         }
         v.margins(14i32, 0i32, 16i32, 16i32)
@@ -477,12 +481,12 @@ priv fn draw_logs(s: State, mut v: adw.app.View<Msg>) {
                 "logs_vlist",
                 s.log_rows_tsv,
                 s.log_rev,
-                { pos => Msg.ActivateLogRow { pos } },
+                { pos => .ActivateLogRow { pos } },
             )
         }
-        v.expand(true, true)
+        v.expand(.Both)
     }
-    v.expand(true, true)
+    v.expand(.Both)
 }
 
 priv fn draw_architecture(s: State, mut v: adw.app.View<Msg>) {
@@ -497,10 +501,26 @@ priv fn draw_architecture(s: State, mut v: adw.app.View<Msg>) {
             "Runtime & Safety Guarantees",
             "Live process metrics and compile-time invariants",
         ) { mut v =>
-            v.info_row("m_rss", "Process Resident Memory (RSS)", "Shares GTK4's system GSK renderer directly", "${rss_mb} MiB")
-            v.info_row("m_unsafe", "std.Unsafe Usages in Blood", "Enforced across gobject, gtk, adw, adw.app, blood-gir", "0")
-            v.info_row("m_cb", "Required allow_callbacks", "Pull-mode GLib event ring buffer", "0")
-            v.info_row("m_gir", "GIR-Generated Bindings", "Parsed Gtk-4.0.gir + Adw-1.gir (10.7 MB) in 89 ms", "404 methods · 48 classes · 20 enums")
+            v.info_row("m_rss", adw.app.InfoOptions {
+                title: "Process Resident Memory (RSS)",
+                subtitle: "Shares GTK4's system GSK renderer directly",
+                value: "${rss_mb} MiB",
+            })
+            v.info_row("m_unsafe", adw.app.InfoOptions {
+                title: "std.Unsafe Usages in Blood",
+                subtitle: "Enforced across gobject, gtk, adw, adw.app, blood-gir",
+                value: "0",
+            })
+            v.info_row("m_cb", adw.app.InfoOptions {
+                title: "Required allow_callbacks",
+                subtitle: "Pull-mode GLib event ring buffer",
+                value: "0",
+            })
+            v.info_row("m_gir", adw.app.InfoOptions {
+                title: "GIR-Generated Bindings",
+                subtitle: "Parsed Gtk-4.0.gir + Adw-1.gir directly in Blood",
+                value: "2,416 methods",
+            })
         }
 
         v.prefs_group(
@@ -512,13 +532,13 @@ priv fn draw_architecture(s: State, mut v: adw.app.View<Msg>) {
                 "btn_fast_cnt",
                 "Fast State Update (Memo Hit)",
                 "Count = ${s.fast_clicks} — memoized group below is not rebuilt or diffed",
-                Msg.BumpFastCounter,
+                .BumpFastCounter,
             )
             v.action_row(
                 "btn_memo_rev",
                 "Invalidate Memo Revision",
                 "Current memo_rev = ${s.memo_rev} — forces subtree refresh",
-                Msg.BumpMemoRev,
+                .BumpMemoRev,
             )
         }
 
@@ -528,34 +548,45 @@ priv fn draw_architecture(s: State, mut v: adw.app.View<Msg>) {
                 "Memoized Subtree (rev ${s.memo_rev})",
                 "Skipped in O(1) unless memo_rev changes",
             ) { mut v =>
-                v.info_row("memo_r1", "Headerless C23 Shims", "Zero distro-dependent glibconfig.h include paths", "Fedora / Debian / Arch / Nix")
-                v.info_row("memo_r2", "Linear GObject Ownership", "g_object_ref_sink -> linear struct Owned<T>", "Compile-time leak check")
-                v.info_row("memo_r3", "Headless Testing", "service Backend with TestBackend in-memory double", "Zero X11/Wayland in CI")
+                v.info_row("memo_r1", adw.app.InfoOptions {
+                    title: "Headerless C23 Shims",
+                    subtitle: "Zero distro-dependent glibconfig.h include paths",
+                    value: "Fedora / Debian / Arch / Nix",
+                })
+                v.info_row("memo_r2", adw.app.InfoOptions {
+                    title: "Linear GObject Ownership",
+                    subtitle: "g_object_ref_sink -> linear struct Owned<T>",
+                    value: "Compile-time leak check",
+                })
+                v.info_row("memo_r3", adw.app.InfoOptions {
+                    title: "Headless Testing",
+                    subtitle: "service Backend with TestBackend in-memory double",
+                    value: "Zero X11/Wayland in CI",
+                })
             }
         }
     }
 }
 
 priv fn draw_about(mut v: adw.app.View<Msg>) {
-    v.status_page(
-        "about_sp",
-        "applications-engineering-symbolic",
-        "blood-gtk",
-        "Native GTK4 + Libadwaita desktop applications in Blood.\nDeclarative Elm/TEA reconciler · 2,416 direct GIR methods · Zero std.Unsafe.",
-    )
+    v.status_page("about_sp", adw.app.StatusOptions {
+        icon: "applications-engineering-symbolic",
+        title: "blood-gtk",
+        description: "Native GTK4 + Libadwaita desktop applications in Blood.\nDeclarative Elm/TEA reconciler · 2,416 direct GIR methods · Zero std.Unsafe.",
+    })
 }
 
 pub fn draw(s: State, mut v: adw.app.View<Msg>) {
     let theme_icon = if s.dark { "weather-clear-symbolic" } else { "weather-clear-night-symbolic" }
     let theme_tip = if s.dark { "Switch to Light Mode (Ctrl+D)" } else { "Switch to Dark Mode (Ctrl+D)" }
 
-    v.on_file("open", { path => Msg.FileChosen { path: path.clone() } })
-    v.on_wake(1u32, { payload => Msg.WakeReceived { payload } })
-    v.on_tick(s.gauge_spring.is_moving(), { us => Msg.Tick { frame_us: us } })
-    v.shortcut("toggle_dark", "<Control>d", Msg.SetDark { enabled: !s.dark })
-    v.shortcut("open_file", "<Control>o", Msg.OpenFileDialog)
-    v.shortcut("toggle_sheet", "<Control>b", Msg.SetSheetOpen { open: !s.sheet_open })
-    v.shortcut("quit_app", "<Control>q", Msg.QuitApp)
+    v.on_file("open", { path => .FileChosen { path: path.clone() } })
+    v.on_wake(1u32, { payload => .WakeReceived { payload } })
+    v.on_tick(s.gauge_spring.is_moving(), { us => .Tick { frame_us: us } })
+    v.shortcut("toggle_dark", "<Control>d", .SetDark { enabled: !s.dark })
+    v.shortcut("open_file", "<Control>o", .OpenFileDialog)
+    v.shortcut("toggle_sheet", "<Control>b", .SetSheetOpen { open: !s.sheet_open })
+    v.shortcut("quit_app", "<Control>q", .QuitApp)
 
     let menu_items: Vec<adw.app.MenuItem> = [
         adw.app.MenuItem { label: "Open File…", action: "menu_open" },
@@ -564,7 +595,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
         adw.app.MenuItem { label: "Quit", action: "menu_quit" },
     ]
 
-    v.bottom_sheet("root_sheet", s.sheet_open, { open => Msg.SetSheetOpen { open } }) { mut v =>
+    v.bottom_sheet("root_sheet", s.sheet_open, { open => .SetSheetOpen { open } }) { mut v =>
         v.content { mut v =>
             v.split_view("split", "blood-gtk", page_title(s.page), 620i32) { mut v =>
                 v.sidebar { mut v =>
@@ -574,7 +605,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                                 "sb_nav",
                                 .Single,
                                 page_index(s.page),
-                                { idx => Msg.SelectPage { index: idx } },
+                                { idx => .SelectPage { index: idx } },
                             ) { mut v =>
                                 draw_sidebar_row(mut v, "nav_ov", "preferences-system-symbolic", "Overview & Controls")
                                 draw_sidebar_row(mut v, "nav_logs", "utilities-terminal-symbolic", "100K Log Viewer")
@@ -589,13 +620,13 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                 v.content { mut v =>
                     v.toolbar_view("ct_tv", page_title(s.page), "Zero-unsafe Blood bindings") { mut v =>
                         v.header_end { mut v =>
-                            v.icon_button("ct_theme", theme_icon, theme_tip, Msg.SetDark { enabled: !s.dark })
+                            v.icon_button("ct_theme", theme_icon, theme_tip, .SetDark { enabled: !s.dark })
                             v.menu_button(
                                 "ct_menu",
                                 "open-menu-symbolic",
                                 "Main Menu",
                                 menu_items.view_of(),
-                                { act => Msg.MenuAction { action: act.clone() } },
+                                { act => .MenuAction { action: act.clone() } },
                             )
                         }
 
@@ -608,6 +639,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                     }
                 }
             }
+            v.show_content(s.show_content)
         }
 
         v.sheet { mut v =>
@@ -622,12 +654,24 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                 v.wrap(true)
 
                 v.prefs_group("sheet_grp", "Session Snapshot", "") { mut v =>
-                    v.info_row("sh_page", "Active View", "Current navigation pane", page_title(s.page))
-                    v.info_row("sh_rows", "Filtered Log Rows", "100K virtualized dataset", "${s.log_matched} / ${s.log_total}")
-                    v.info_row("sh_wakes", "Async Wakeups", "Delivered via g_idle_add", "${s.wake_count}")
+                    v.info_row("sh_page", adw.app.InfoOptions {
+                        title: "Active View",
+                        subtitle: "Current navigation pane",
+                        value: page_title(s.page),
+                    })
+                    v.info_row("sh_rows", adw.app.InfoOptions {
+                        title: "Filtered Log Rows",
+                        subtitle: "100K virtualized dataset",
+                        value: "${s.log_matched} / ${s.log_total}",
+                    })
+                    v.info_row("sh_wakes", adw.app.InfoOptions {
+                        title: "Async Wakeups",
+                        subtitle: "Delivered via g_idle_add",
+                        value: "${s.wake_count}",
+                    })
                 }
 
-                v.button("sheet_close_btn", "Close Sheet", Msg.SetSheetOpen { open: false })
+                v.button("sheet_close_btn", "Close Sheet", .SetSheetOpen { open: false })
                 v.css("pill")
                 v.css("suggested-action")
                 v.align(.Center, .Center)
@@ -642,6 +686,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
         .SelectPage { index } => {
             if index >= 0i32 {
                 s.page = page_from_index(index)
+                s.show_content = true
             }
         }
         .SetDark { enabled } => {
@@ -683,7 +728,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
             } else if action == "menu_sheet" {
                 s.sheet_open = !s.sheet_open
             } else if action == "menu_reset" {
-                cmds.send(Msg.AskReset)
+                cmds.send(.AskReset)
             } else if action == "menu_quit" {
                 cmds.quit()
             }
@@ -705,12 +750,14 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>) {
         .ShowToast { text } => cmds.toast(text, 3u32)
         .AskReset => {
             cmds.alert(
-                "Reset Showcase State?",
-                "This restores the greeting, slider, filters, and counters to defaults.",
-                "Cancel",
-                "Reset",
-                .Destructive,
-                Msg.ConfirmReset,
+                adw.app.AlertOptions {
+                    heading: "Reset Showcase State?",
+                    body: "This restores the greeting, slider, filters, and counters to defaults.",
+                    cancel_label: "Cancel",
+                    confirm_label: "Reset",
+                    appearance: .Destructive,
+                },
+                .ConfirmReset,
             )
         }
         .ConfirmReset => {
@@ -854,7 +901,7 @@ test "showcase_v2_headless_navigation_widgets_dialogs_and_wake" {
         assert adw.app.TestControl.push_select("cmb_scheme", 2i32)
         let _ = runner.pump(draw, on)?
         assert runner.state.dark
-        assert adw.app.TestControl.color_scheme() == adw.ColorScheme.ForceDark
+        assert adw.app.TestControl.color_scheme() == .ForceDark
 
         // Test SpinRow value change -> syncs progress & arms GdkFrameClock spring animation!
         assert adw.app.TestControl.push_value("spin_progress", 85.0)
@@ -908,7 +955,7 @@ test "showcase_v2_headless_navigation_widgets_dialogs_and_wake" {
         assert adw.app.TestControl.push_select("sb_nav", 2i32)
         let _ = runner.pump(draw, on)?
         assert runner.state.page == .Architecture
-        let stats = runner.send(Msg.BumpFastCounter, draw, on)?
+        let stats = runner.send(.BumpFastCounter, draw, on)?
         assert stats.nodes_memo_skipped > 0u64
     }
 }

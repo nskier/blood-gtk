@@ -64,21 +64,13 @@ pub fn Cmds.toast<Msg>(mut c: Cmds<Msg>, title: str, timeout_sec: u32) {
 }
 
 /// Present a native Libadwaita `AdwAlertDialog` sheet; dispatches `on_confirm` if confirmed.
-pub fn Cmds.alert<Msg>(
-    mut c: Cmds<Msg>,
-    heading: str,
-    body: str,
-    cancel_label: str,
-    confirm_label: str,
-    appearance: adw.ResponseAppearance,
-    move on_confirm: Msg,
-) {
+pub fn Cmds.alert<Msg>(mut c: Cmds<Msg>, options: AlertOptions, move on_confirm: Msg) {
     c.items.push(.Alert {
-        heading: heading.clone(),
-        body: body.clone(),
-        cancel_label: cancel_label.clone(),
-        confirm_label: confirm_label.clone(),
-        appearance,
+        heading: options.heading.clone(),
+        body: options.body.clone(),
+        cancel_label: options.cancel_label.clone(),
+        confirm_label: options.confirm_label.clone(),
+        appearance: options.appearance,
         on_confirm,
     })
 }

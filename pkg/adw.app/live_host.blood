@@ -15,7 +15,7 @@ priv fn bool_i32(b: bool) -> i32 {
 @inline(never)
 priv fn check_handle(raw: u64) -> u64 fails { gobject.GError } {
     if raw == 0u64 {
-        fail gobject.GError.NullObject { what: "widget" }
+        fail .NullObject { what: "widget" }
     }
     raw
 }
@@ -208,6 +208,7 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
                 gtk.Sys.app_set_accel(app, "app.${short_act}", accel)
             }
         } else {
+            gobject.Sys.remove_action(app, short_act)
             gtk.Sys.app_set_accel(app, "app.${short_act}", "")
         }
     }
@@ -215,7 +216,7 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
     fn screenshot_widget(win: u64, path: str) fails { gobject.GError } {
         let rc = gtk.Sys.screenshot_widget(win, path)
         if rc != 0i32 {
-            fail gobject.GError.IoFailed { detail: format_screenshot_err(rc) }
+            fail .IoFailed { detail: format_screenshot_err(rc) }
         }
     }
 
@@ -459,6 +460,7 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
             .BannerRevealed => adw.Sys.banner_set_revealed(h, v)
             .ExpanderRowExpanded => adw.Sys.expander_row_set_expanded(h, v)
             .BottomSheetOpen => adw.Sys.bottom_sheet_set_open(h, v)
+            .SplitViewShowContent => adw.Sys.split_view_set_show_content(h, v)
             _ => {}
         }
     }
@@ -487,6 +489,7 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
             .RemoveCssClass => if !s.is_empty() { gtk.Sys.widget_remove_css_class_raw(h, raw) }
             .Tooltip => gtk.Sys.widget_set_tooltip_raw(h, opt)
             .ButtonLabel => gtk.Sys.button_set_label_raw(h, raw)
+            .CheckButtonLabel => gtk.Sys.check_button_set_label_raw(h, raw)
             .ButtonIcon => gtk.Sys.button_set_icon_name_raw(h, raw)
             .EntryPlaceholder => gtk.Sys.entry_set_placeholder_raw(h, raw)
             .SearchEntryPlaceholder => gtk.Sys.search_entry_set_placeholder_raw(h, raw)
@@ -530,10 +533,15 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
             .ClampMaxSize => adw.Sys.clamp_set_max_size(h, a)
             .ListBoxSelection => {
                 gtk.Sys.listbox_set_selection_mode(h, a)
-                if b >= 0i32 { gtk.listbox_select_index(h, b) }
+                if b >= 0i32 {
+                    gtk.listbox_select_index(h, b)
+                } else {
+                    gtk.Sys.listbox_unselect_all(h)
+                }
             }
             .ComboRowSelected => adw.Sys.combo_row_set_selected(h, a.to_u32())
             .CanvasSize => gtk.canvas_set_size(h, a, b)
+            .Orientation => gtk.Sys.orientable_set_orientation(h, a)
             _ => {}
         }
     }
@@ -546,6 +554,25 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
             .ProgressFraction => gtk.Sys.progress_bar_set_fraction(h, val)
             .SpinRowValue => adw.Sys.spin_row_set_value(h, val)
             _ => {}
+        }
+    }
+
+    @inline(never)
+    fn set_range_prop(kind: NodeKind, h: u64, min_val: f64, max_val: f64, step: f64) {
+        if h == 0u64 { return }
+        if kind == .Scale {
+            gtk.Sys.scale_set_range(h, min_val, max_val)
+            if step > 0.0 {
+                gtk.Sys.scale_set_increments(h, step, step * 10.0)
+            }
+        } else if kind == .SpinRow {
+            adw.Sys.spin_row_set_range(h, min_val, max_val)
+            if step > 0.0 {
+                let adj = adw.Sys.spin_row_get_adjustment(h)
+                if adj != 0u64 {
+                    gtk.Sys.adjustment_set_step_increment(adj, step)
+                }
+            }
         }
     }
 
@@ -581,6 +608,18 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
 
     fn view_stack_add_page(handles: WidgetHandles, child: u64, name: str, title: str, icon: str) {
         adw.view_stack_add_page(handles.aux1, child, name, title, icon)
+    }
+
+    @inline(never)
+    fn view_stack_update_page(handles: WidgetHandles, child: u64, title: str, icon: str) {
+        if handles.aux1 == 0u64 || child == 0u64 { return }
+        let page = adw.Sys.view_stack_get_page(handles.aux1, child)
+        if page == 0u64 { return }
+        let tbuf = gtk.to_cstr_bytes(title, false)
+        adw.Sys.view_stack_page_set_title_raw(page, tbuf.view_of())
+        let ibuf = gtk.to_cstr_bytes(icon, false)
+        let opt_icon: Option<[u8]> = if icon.is_empty() { .None } else { .Some(ibuf.view_of()) }
+        adw.Sys.view_stack_page_set_icon_raw(page, opt_icon)
     }
 
     fn set_canvas_cmds(h: u64, cmds: [gtk.CanvasCmd]) {
@@ -626,7 +665,10 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
                 .Sheet => adw.Sys.bottom_sheet_set_sheet(parent.main, ch)
                 _ => adw.Sys.bottom_sheet_set_content(parent.main, ch)
             }
-            .PrefsPage => if op == CONTAINER_ATTACH { adw.Sys.prefs_page_add(parent.main, child) }
+            .PrefsPage => {
+                if op == CONTAINER_ATTACH { adw.Sys.prefs_page_add(parent.main, child) }
+                else if op == CONTAINER_DETACH { adw.Sys.prefs_page_remove(parent.main, child) }
+            }
             .PrefsGroup => {
                 if op == CONTAINER_ATTACH { adw.Sys.prefs_group_add(parent.main, child) }
                 else if op == CONTAINER_DETACH { adw.Sys.prefs_group_remove(parent.main, child) }

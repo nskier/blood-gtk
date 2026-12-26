@@ -340,10 +340,14 @@ pub fn draw_rich(s: RichState, mut v: View<RichMsg>) {
                             v.switch_row("dark_row", "Dark Style", "Use dark theme", s.dark, on_dark_toggle)
                             v.entry_row("host_row", "Hostname", s.hostname, on_hostname_change)
                             v.action_row("act_row", "Run Action", "Click to trigger", .ActionClicked)
-                            v.info_row("info_row", "Volume", "Current gain", "${s.volume.to_i64()}%")
+                            v.info_row("info_row", InfoOptions {
+                                title: "Volume",
+                                subtitle: "Current gain",
+                                value: "${s.volume.to_i64()}%",
+                            })
                         }
                     }
-                    v.scale("vol_scale", 0.0, 100.0, 1.0, s.volume, on_vol_change)
+                    v.scale("vol_scale", s.volume, Range { min: 0.0, max: 100.0, step: 1.0 }, on_vol_change)
                     v.progress_bar("vol_bar", s.volume / 100.0, "Gain")
                     v.hbox("misc_row", 8i32) { mut v =>
                         v.image("app_icon", "applications-system-symbolic", 24i32)
@@ -352,7 +356,11 @@ pub fn draw_rich(s: RichState, mut v: View<RichMsg>) {
                         v.check_button("cb", "Enabled", s.dark, on_dark_toggle)
                         v.entry("plain_ed", "Notes", s.query, on_query_change)
                     }
-                    v.status_page("hero", "emblem-ok-symbolic", "Ready", "All systems nominal")
+                    v.status_page("hero", StatusOptions {
+                        icon: "emblem-ok-symbolic",
+                        title: "Ready",
+                        description: "All systems nominal",
+                    })
                     v.scroll("vscroll") { mut v =>
                         v.vlist("big_list", s.vlist_data, s.vlist_rev, on_vlist_row)
                     }
@@ -376,11 +384,13 @@ pub fn on_rich(mut s: RichState, move msg: RichMsg, mut cmds: Cmds<RichMsg>) {
         .BannerAction => s.banner_shown = false
         .AskConfirm => {
             cmds.alert(
-                "Delete Workspace?",
-                "This cannot be undone.",
-                "Cancel",
-                "Delete",
-                .Destructive,
+                AlertOptions {
+                    heading: "Delete Workspace?",
+                    body: "This cannot be undone.",
+                    cancel_label: "Cancel",
+                    confirm_label: "Delete",
+                    appearance: .Destructive,
+                },
                 .Confirmed,
             )
         }
@@ -529,11 +539,11 @@ pub fn draw_dyn(s: DynState, mut v: View<DynMsg>) {
         }
         v.prefs_page("pp") { mut v =>
             v.prefs_group("g1", "Group 1", "") { mut v =>
-                v.info_row("r1", "Row 1", "", "ok")
+                v.info_row("r1", InfoOptions { title: "Row 1", value: "ok" })
             }
             if s.show_second_group {
                 v.prefs_group("g2", "Group 2", "") { mut v =>
-                    v.info_row("r2", "Row 2", "", "ok")
+                    v.info_row("r2", InfoOptions { title: "Row 2", value: "ok" })
                 }
             }
         }
@@ -958,7 +968,7 @@ pub enum V2Msg {
 }
 
 pub struct V2State {
-    pub combo_items: str = "System\nLight\nDark"
+    pub combo_items: Vec<str> = ["System", "Light", "Dark"]
     pub combo_sel: u32 = 1u32
     pub spin_val: f64 = 16.0
     pub expanded: bool = false
@@ -978,10 +988,10 @@ pub fn draw_v2_widgets(s: V2State, mut v: View<V2Msg>) {
                 v.view_page("overview", "Overview", "go-home-symbolic") { mut v =>
                     v.prefs_page("v2_prefs") { mut v =>
                         v.prefs_group("v2_grp", "Controls", "v2 Libadwaita widgets") { mut v =>
-                            v.combo_row("theme_combo", "Theme", "Color scheme", s.combo_items, s.combo_sel, { p =>
+                            v.combo_row("theme_combo", "Theme", "Color scheme", s.combo_items.view_of(), s.combo_sel, { p =>
                                 .ComboPicked { pos: p }
                             })
-                            v.spin_row("font_spin", "Font Size", "Editor points", 8.0, 48.0, 1.0, s.spin_val, { val =>
+                            v.spin_row("font_spin", "Font Size", "Editor points", s.spin_val, Range { min: 8.0, max: 48.0, step: 1.0 }, { val =>
                                 .SpinChanged { val }
                             })
                             v.expander_row("adv_exp", "Advanced", "Nested options", s.expanded, { b =>
@@ -989,7 +999,7 @@ pub fn draw_v2_widgets(s: V2State, mut v: View<V2Msg>) {
                             }) { mut v =>
                                 v.action_row("nested_act", "Clear Cache", "Purge temp files", .NestedAction)
                                 if s.show_extra_nested {
-                                    v.info_row("nested_info", "Cache Size", "", "12 MB")
+                                    v.info_row("nested_info", InfoOptions { title: "Cache Size", value: "12 MB" })
                                 }
                             }
                         }
@@ -1291,6 +1301,415 @@ test "canvas_and_spring_frame_clock_tick_auto_disarms" {
         assert app.state.spring.value == 100.0
         assert !app.state.spring.is_moving()
         assert TestControl.counters().canvas_uploads == 1u64 + steps
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+// ============================================================================
+// Test 13: Controlled-Input Rejection & Normalization (Native -> Reject -> Reconcile Back)
+// ============================================================================
+
+@derive(Eq, Show)
+pub enum ControlledMsg {
+    TryToggle { on: bool }
+    TryText { text: str }
+    TryRowText { text: str }
+    TryVal { val: f64 }
+    TryCombo { pos: u32 }
+    TryExpand { open: bool }
+    TryTab { name: str }
+}
+
+pub struct ControlledState {
+    pub locked: bool = false
+    pub text: str = "valid"
+    pub row_text: str = "host-1"
+    pub val: f64 = 50.0
+    pub combo_sel: u32 = 0u32
+    pub expanded: bool = false
+    pub tab: str = "home"
+    pub rejected_events: u64 = 0u64
+}
+
+pub fn draw_controlled(s: ControlledState, mut v: View<ControlledMsg>) {
+    let opts: [str; 3] = ["One", "Two", "Three"]
+    v.vbox("ctrl_root", 8i32) { mut v =>
+        v.switch("ctrl_sw", s.locked, { b => .TryToggle { on: b } })
+        v.check_button("ctrl_chk", "Allow edits", s.locked, { b => .TryToggle { on: b } })
+        v.entry("ctrl_ent", "Text", s.text, { t => .TryText { text: t.clone() } })
+        v.entry_row("ctrl_erow", "Host", s.row_text, { t => .TryRowText { text: t.clone() } })
+        v.scale("ctrl_scale", s.val, Range { min: 0.0, max: 100.0, step: 1.0 }, { x => .TryVal { val: x } })
+        v.combo_row("ctrl_combo", "Mode", "", opts[..], s.combo_sel, { p => .TryCombo { pos: p } })
+        v.expander_row("ctrl_exp", "Details", "", s.expanded, { b => .TryExpand { open: b } }) { mut v =>
+            v.label("ctrl_inner", "Body")
+        }
+        v.view_stack("ctrl_tabs", s.tab, true, { name => .TryTab { name: name.clone() } }) { mut v =>
+            v.view_page("home", "Home", "go-home-symbolic") { mut v => v.label("t_h", "H") }
+            v.view_page("locked", "Locked", "changes-prevent-symbolic") { mut v => v.label("t_l", "L") }
+        }
+    }
+}
+
+pub fn on_controlled(mut s: ControlledState, move msg: ControlledMsg, mut _cmds: Cmds<ControlledMsg>) {
+    // Reject every user mutation so authoritative Blood state must win on next render!
+    let _ = msg
+    s.rejected_events += 1u64
+}
+
+test "controlled_inputs_reconcile_back_on_rejection" {
+    provide { TestBackend } {
+        let app = TestRunner.open<ControlledState, ControlledMsg>(RunConfig { title: "Ctrl" }, ControlledState {})?
+        let _ = app.render(draw_controlled)?
+
+        // Verify CheckButton label was set via CheckButtonLabel (NOT ButtonLabel!)
+        assert must_widget("ctrl_chk")?.text == "Allow edits"
+
+        // Mutate every controlled widget natively, then reject in `on`
+        assert TestControl.push_toggle("ctrl_sw", true)
+        assert TestControl.push_toggle("ctrl_chk", true)
+        assert TestControl.push_text("ctrl_ent", "REJECTED")
+        assert TestControl.push_text("ctrl_erow", "BAD-HOST")
+        assert TestControl.push_value("ctrl_scale", 99.0)
+        assert TestControl.push_select("ctrl_combo", 2i32)
+        assert TestControl.push_toggle("ctrl_exp", true)
+        assert TestControl.push_view_changed("ctrl_tabs", "locked")
+
+        // Before pump, simulated native widgets hold the user's tentative edits
+        assert must_widget("ctrl_sw")?.active
+        assert must_widget("ctrl_ent")?.text == "REJECTED"
+        assert must_widget("ctrl_scale")?.value == 99.0
+        assert must_widget("ctrl_tabs")?.visible_page == "locked"
+
+        // Pump dispatches & reconciles -> authoritative Blood state MUST be written back!
+        assert app.pump(draw_controlled, on_controlled)? == 8u64
+        assert app.state.rejected_events == 8u64
+        assert !must_widget("ctrl_sw")?.active
+        assert !must_widget("ctrl_chk")?.active
+        assert must_widget("ctrl_ent")?.text == "valid"
+        assert must_widget("ctrl_erow")?.text == "host-1"
+        assert must_widget("ctrl_scale")?.value == 50.0
+        assert must_widget("ctrl_combo")?.selected_u32 == 0u32
+        assert !must_widget("ctrl_exp")?.expanded
+        assert must_widget("ctrl_tabs")?.visible_page == "home"
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+// ============================================================================
+// Test 14: Stale MenuButton Actions & Recycled Slot Isolation
+// ============================================================================
+
+@derive(Eq, Show)
+pub enum StaleMenuMsg {
+    MenuAct { name: str }
+    RecycledButtonClicked
+}
+
+@derive(Copy)
+pub struct StaleMenuState {
+    pub show_menu: bool = true
+    pub show_btn: bool = false
+    pub menu_hits: u64 = 0u64
+    pub btn_hits: u64 = 0u64
+}
+
+pub fn draw_stale_menu(s: StaleMenuState, mut v: View<StaleMenuMsg>) {
+    v.vbox("sm_root", 8i32) { mut v =>
+        if s.show_menu {
+            let items: Vec<MenuItem> = [
+                MenuItem { label: "Delete All", action: "danger_wipe", accel: "<Control>Delete" },
+            ]
+            v.menu_button("sm_menu", "open-menu-symbolic", "Menu", items.view_of(), { a =>
+                .MenuAct { name: a.clone() }
+            })
+        }
+        if s.show_btn {
+            v.button("sm_new_btn", "Safe Action", .RecycledButtonClicked)
+        }
+    }
+}
+
+pub fn on_stale_menu(mut s: StaleMenuState, move msg: StaleMenuMsg, mut _cmds: Cmds<StaleMenuMsg>) {
+    match msg {
+        .MenuAct { name: _ } => s.menu_hits += 1u64
+        .RecycledButtonClicked => s.btn_hits += 1u64
+    }
+}
+
+test "stale_menu_actions_removed_and_recycled_slot_isolated" {
+    provide { TestBackend } {
+        let app = TestRunner.open<StaleMenuState, StaleMenuMsg>(RunConfig { title: "Stale" }, StaleMenuState {})?
+        let _ = app.render(draw_stale_menu)?
+        let menu_slot = must_widget("sm_menu")?.slot
+        assert menu_slot != 0u32
+
+        // Frame 2: remove MenuButton -> frees menu_slot into slot_free
+        app.state.show_menu = false
+        let _ = app.render(draw_stale_menu)?
+
+        // Frame 3: mount a new Button -> recycles menu_slot from slot_free!
+        app.state.show_btn = true
+        let _ = app.render(draw_stale_menu)?
+        let btn_slot = must_widget("sm_new_btn")?.slot
+        assert btn_slot == menu_slot
+
+        // Old action must no longer exist in backend action map
+        assert !TestControl.push_menu_action("danger_wipe")
+
+        // Even if a stale EV_MENU_ACTION arrives carrying the recycled slot, it MUST NOT fire the button!
+        TestControl.push_raw_event(
+            gobject.RawEvent { kind: gobject.EV_MENU_ACTION, slot: btn_slot },
+            "danger_wipe",
+        )
+        assert app.pump(draw_stale_menu, on_stale_menu)? == 0u64
+        assert app.state.menu_hits == 0u64
+        assert app.state.btn_hits == 0u64
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+// ============================================================================
+// Test 15: `on_tick` Inside `v.memo` & `on_file_result` (`Chosen`/`Cancelled`/`Failed`)
+// ============================================================================
+
+@derive(Eq, Show)
+pub enum MemoTickMsg {
+    Tick { us: i64 }
+    Open
+    FileDone { res: FileResult }
+    FileLegacy { opt: Option<str> }
+}
+
+pub struct MemoTickState {
+    pub outer_label: str = "A"
+    pub memo_rev: u64 = 1u64
+    pub animating: bool = true
+    pub ticks: u64 = 0u64
+    pub last_res: str = ""
+    pub legacy_none: u64 = 0u64
+}
+
+pub fn draw_memo_tick(s: MemoTickState, mut v: View<MemoTickMsg>) {
+    v.on_file_result("res_dlg", { r => .FileDone { res: r.clone() } })
+    v.on_file("legacy_dlg", { o => .FileLegacy { opt: o.clone() } })
+    v.vbox("mt_root", 4i32) { mut v =>
+        v.label("mt_outer", s.outer_label)
+        v.memo("mt_memo", s.memo_rev) { mut v =>
+            v.on_tick(s.animating, { us => .Tick { us } })
+            v.label("mt_inner", "Memoized")
+        }
+    }
+}
+
+pub fn on_memo_tick(mut s: MemoTickState, move msg: MemoTickMsg, mut cmds: Cmds<MemoTickMsg>) {
+    match move msg {
+        .Tick { us: _ } => s.ticks += 1u64
+        .Open => {
+            cmds.open_file("res_dlg", "Open Res")
+            cmds.open_file("legacy_dlg", "Open Legacy")
+        }
+        .FileDone { res } => {
+            match move res {
+                .Chosen { path } => s.last_res = "ok:${path}"
+                .Cancelled => s.last_res = "cancelled"
+                .Failed { message } => s.last_res = "err:${message}"
+            }
+        }
+        .FileLegacy { opt } => {
+            if opt.is_none() {
+                s.legacy_none += 1u64
+            } else {
+                s.last_res = "BUG_ERROR_AS_PATH"
+            }
+        }
+    }
+}
+
+test "memo_preserves_on_tick_and_file_result_distinguishes_failure" {
+    provide { TestBackend } {
+        let app = TestRunner.open<MemoTickState, MemoTickMsg>(RunConfig { title: "MemoTick" }, MemoTickState {})?
+        let _ = app.render(draw_memo_tick)?
+        assert TestControl.tick_active()
+
+        // Outer label changes, memo HITS -> frame tick MUST remain armed!
+        app.state.outer_label = "B"
+        let s2 = app.render(draw_memo_tick)?
+        assert s2.nodes_memo_skipped == 1u64
+        assert TestControl.tick_active()
+
+        // Tick event resolves through probe even while memo is active
+        assert TestControl.push_tick(33333i64)
+        assert app.pump(draw_memo_tick, on_memo_tick)? == 1u64
+        assert app.state.ticks == 1u64
+        assert TestControl.tick_active()
+
+        // Disable animating & bump memo_rev -> frame tick disarms
+        app.state.animating = false
+        app.state.memo_rev = 2u64
+        let _ = app.render(draw_memo_tick)?
+        assert !TestControl.tick_active()
+
+        // FileResult.Failed vs legacy on_file
+        let _ = app.send(.Open, draw_memo_tick, on_memo_tick)?
+        assert TestControl.push_file_failed("res_dlg", "Portal unavailable")
+        assert TestControl.push_file_failed("legacy_dlg", "Portal unavailable")
+        assert app.pump(draw_memo_tick, on_memo_tick)? == 2u64
+        assert app.state.last_res == "err:Portal unavailable"
+        assert app.state.legacy_none == 1u64
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+// ============================================================================
+// Test 16: Dynamic Props, PrefsPage Detach, ViewStack Update, Duplicate Keys & Atomic Drain
+// ============================================================================
+
+@derive(Copy, Eq)
+pub enum DynPropMsg { Noop, Val { v: f64 }, Sel { i: i32 }, Tab { t: u8 } }
+
+pub struct DynPropState {
+    pub max_v: f64 = 100.0
+    pub step_v: f64 = 1.0
+    pub sep_vert: bool = false
+    pub set_xalign: bool = true
+    pub sel_idx: i32 = 1i32
+    pub interactive_lb: bool = true
+    pub show_g2: bool = true
+    pub page_title: str = "Home"
+    pub page_icon: str = "go-home-symbolic"
+    pub show_content: bool = false
+    pub dup_keys: bool = false
+}
+
+pub fn draw_dyn_props(s: DynPropState, mut v: View<DynPropMsg>) {
+    v.split_view("dp_split", "Nav", "Main", 600i32) { mut v =>
+        v.sidebar { mut v =>
+            if s.interactive_lb {
+                v.listbox("dp_lb", .Single, s.sel_idx, { i => .Sel { i } }) { mut v =>
+                    v.label("lb_0", "A")
+                    v.label("lb_1", "B")
+                }
+            } else {
+                v.listbox_static("dp_lb", .None) { mut v =>
+                    v.label("lb_0", "A")
+                    v.label("lb_1", "B")
+                }
+            }
+        }
+        v.content { mut v =>
+            v.vbox("dp_col", 6i32) { mut v =>
+                v.scale("dp_scale", 10.0, Range { min: 0.0, max: s.max_v, step: s.step_v }, { v => .Val { v } })
+                v.separator("dp_sep", if s.sep_vert { .Vertical } else { .Horizontal })
+                v.label("dp_lbl", "Aligned")
+                if s.set_xalign {
+                    v.xalign(0.0f32)
+                }
+                v.prefs_page("dp_pp") { mut v =>
+                    v.prefs_group("dp_g1", "G1", "") { _ => {} }
+                    if s.show_g2 {
+                        v.prefs_group("dp_g2", "G2", "") { _ => {} }
+                    }
+                    v.prefs_group("dp_g3", "G3", "") { _ => {} }
+                }
+                v.view_stack("dp_vs", "p1", true, { _ => .Tab { t: 0u8 } }) { mut v =>
+                    v.view_page("p1", s.page_title, s.page_icon) { mut v =>
+                        v.label("p1_l", "Page 1")
+                    }
+                }
+                if s.dup_keys {
+                    v.label("dup_k", "First")
+                    v.label("dup_k", "Second")
+                }
+            }
+        }
+    }
+    v.show_content(s.show_content)
+}
+
+test "dynamic_props_prefs_detach_view_page_update_dup_keys_and_atomic_drain" {
+    provide { TestBackend } {
+        let app = TestRunner.open<DynPropState, DynPropMsg>(RunConfig { title: "DynProps" }, DynPropState {})?
+        let _ = app.render(draw_dyn_props)?
+        let pp_handle0 = must_widget("dp_pp")?.handle
+        let g1_handle0 = must_widget("dp_g1")?.handle
+        let g3_handle0 = must_widget("dp_g3")?.handle
+        let lb_handle0 = must_widget("dp_lb")?.handle
+
+        assert must_widget("dp_scale")?.max_val == 100.0
+        assert must_widget("dp_sep")?.orientation == .Horizontal
+        assert must_widget("dp_lbl")?.xalign == 0.0f32
+        assert must_widget("dp_lb")?.selected_idx == 1i32
+        assert must_widget("dp_vs")?.page_titles == ["Home"]
+        assert !must_widget("dp_split")?.show_content
+
+        // Mutate dynamic range, separator orientation, remove xalign, clear ListBox selection,
+        // remove middle PrefsGroup g2, update ViewPage title/icon, show SplitView content!
+        app.state.max_v = 250.0
+        app.state.step_v = 5.0
+        app.state.sep_vert = true
+        app.state.set_xalign = false
+        app.state.sel_idx = -1i32
+        app.state.show_g2 = false
+        app.state.page_title = "Dashboard"
+        app.state.page_icon = "view-grid-symbolic"
+        app.state.show_content = true
+
+        let st1 = app.render(draw_dyn_props)?
+        assert st1.duplicate_keys == 0u64
+        assert must_widget("dp_scale")?.max_val == 250.0
+        assert must_widget("dp_scale")?.step == 5.0
+        assert must_widget("dp_sep")?.orientation == .Vertical
+        assert must_widget("dp_lbl")?.xalign == 0.5f32
+        assert must_widget("dp_lb")?.selected_idx == -1i32
+        // PrefsPage detached g2 cleanly WITHOUT destroying/rebuilding dp_pp!
+        assert must_widget("dp_pp")?.handle == pp_handle0
+        assert must_widget("dp_pp")?.children == [g1_handle0, g3_handle0]
+        // ViewStack updated ViewPage title & icon in-place!
+        assert must_widget("dp_vs")?.page_titles == ["Dashboard"]
+        assert must_widget("dp_vs")?.page_icons == ["view-grid-symbolic"]
+        assert must_widget("dp_split")?.show_content
+
+        // Switching interactive ListBox -> static ListBox rebuilds with clean signal wiring
+        app.state.interactive_lb = false
+        let _ = app.render(draw_dyn_props)?
+        assert must_widget("dp_lb")?.handle != lb_handle0
+        assert must_widget("dp_lb")?.slot == 0u32
+
+        // Duplicate sibling keys are surfaced immediately in ReconcileStats.duplicate_keys!
+        app.state.dup_keys = true
+        let st_dup = app.render(draw_dyn_props)?
+        assert st_dup.duplicate_keys == 1u64
+
+        // Atomic TestBackend.poll_events parity: 2 x 10KB payloads into 16KB buffer = 2 clean drains, 0 loss!
+        let big_b = std.bytes.Bytes.with_capacity(10000u64)
+        let k: u64 = 0u64
+        while k < 10000u64 { big_b.push_byte(65u8); k += 1u64 }
+        let big_s = big_b.to_str()?
+        TestControl.push_raw_event(gobject.RawEvent { kind: gobject.EV_TEXT_CHANGED, slot: 1u32 }, big_s)
+        TestControl.push_raw_event(gobject.RawEvent { kind: gobject.EV_TEXT_CHANGED, slot: 2u32 }, big_s)
+
+        let evs: Vec<gobject.RawEvent> = [gobject.RawEvent {}, gobject.RawEvent {}, gobject.RawEvent {}, gobject.RawEvent {}]
+        let tbuf: Vec<u8> = Vec.with_capacity<u8>(16384u64)
+        for _ in 0..16384u64 { tbuf.push(0u8) }
+        let tw1: u64 = 0u64
+        let n1 = Backend.poll_events(false, mut evs, mut tbuf, mut tw1)
+        assert n1 == 1u64
+        assert tw1 == 10000u64
+        assert evs[0u64].slot == 1u32 && evs[0u64].text_len == 10000u32
+
+        let tw2: u64 = 0u64
+        let n2 = Backend.poll_events(false, mut evs, mut tbuf, mut tw2)
+        assert n2 == 1u64
+        assert tw2 == 10000u64
+        assert evs[0u64].slot == 2u32 && evs[0u64].text_len == 10000u32
 
         app.close()
         assert TestControl.counters().live_widgets == 0u64

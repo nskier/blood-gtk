@@ -73,6 +73,8 @@ pub struct TestWidget {
     pub selected_u32: u32 = 0u32
     pub expanded: bool = false
     pub sheet_open: bool = false
+    pub show_content: bool = false
+    pub orientation: gtk.Orientation = .Horizontal
     pub visible_page: str = ""
     pub with_switcher: bool = false
     pub page_names: Vec<str> = []
@@ -155,13 +157,13 @@ pub struct TestCounters {
 }
 
 /// Queued synthetic event with optional text payload.
-pub struct QueuedEvent {
+priv struct QueuedEvent {
     pub ev: gobject.RawEvent
     pub text: str
 }
 
 /// Internal mutable state held inside `TestBackend`.
-pub struct TestState {
+priv struct TestState {
     pub next_handle: u64 = 100u64
     pub next_timer_id: u32 = 1u32
     pub next_tick_id: u32 = 1u32
@@ -197,7 +199,7 @@ pub struct TestState {
     pub counters: TestCounters = TestCounters {}
 }
 
-pub fn TestState.new() -> TestState {
+priv fn TestState.new() -> TestState {
     TestState {}
 }
 
@@ -252,6 +254,16 @@ priv fn remove_shortcuts_for_slot(mut xs: Vec<TestShortcut>, slot: u32) {
     while i > 0u64 {
         i -= 1u64
         if xs[i].slot == slot {
+            let _ = xs.remove(i) ?? TestShortcut {}
+        }
+    }
+}
+
+priv fn remove_shortcut_by_action(mut xs: Vec<TestShortcut>, action: str) {
+    let i: u64 = xs.len()
+    while i > 0u64 {
+        i -= 1u64
+        if xs[i].action == action {
             let _ = xs.remove(i) ?? TestShortcut {}
         }
     }
@@ -313,6 +325,7 @@ pub service TestControl {
     fn push_view_changed(key: str, page_name: str) -> bool
     fn push_alert_response(response: str) -> bool
     fn push_file_chosen(tag: str, path: Option<str>) -> bool
+    fn push_file_failed(tag: str, message: str) -> bool
     fn push_menu_action(action: str) -> bool
     fn push_wake(tag: u32, payload: i64)
     fn push_timeout(source_id: u32) -> bool
@@ -492,9 +505,15 @@ pub layer TestBackend(): Backend, TestControl {
                 upsert_shortcut_vec(mut st.shortcuts, short_act, accel, slot)
             }
         } else {
+            let short_act = test_strip_app_prefix(action)
             with_st(shared) { mut st =>
-                remove_shortcuts_for_slot(mut st.actions, slot)
-                remove_shortcuts_for_slot(mut st.shortcuts, slot)
+                if !short_act.is_empty() {
+                    remove_shortcut_by_action(mut st.actions, short_act)
+                    remove_shortcut_by_action(mut st.shortcuts, short_act)
+                } else {
+                    remove_shortcuts_for_slot(mut st.actions, slot)
+                    remove_shortcuts_for_slot(mut st.shortcuts, slot)
+                }
             }
         }
     }
@@ -536,6 +555,11 @@ pub layer TestBackend(): Backend, TestControl {
                 let q = st.events[count].ev
                 let bytes: [u8] = st.events[count].text
                 let blen = bytes.len()
+                // Match C shim atomic event+text drain semantics: stop before emitting
+                // a subsequent event whose payload would exceed out_text capacity.
+                if count > 0u64 && toff + blen > tcap {
+                    break
+                }
                 let copy_n = if toff + blen <= tcap { blen } else { tcap - toff }
                 let j: u64 = 0u64
                 while j < copy_n {
@@ -622,7 +646,7 @@ pub layer TestBackend(): Backend, TestControl {
         kind: NodeKind,
         key: str,
         slot: u32,
-        _orientation: gtk.Orientation,
+        orientation: gtk.Orientation,
         spacing: i32,
         min_val: f64,
         max_val: f64,
@@ -675,6 +699,7 @@ pub layer TestBackend(): Backend, TestControl {
                 max_val,
                 step,
                 spacing,
+                orientation,
                 hexpand: def_exp,
                 vexpand: def_exp,
                 canvas_w: if kind == .Canvas { min_val.to_i32() } else { 0i32 },
@@ -755,6 +780,7 @@ pub layer TestBackend(): Backend, TestControl {
                         st.widgets[idx].sheet_open = val
                     }
                     .ViewStackSwitcher => st.widgets[idx].with_switcher = val
+                    .SplitViewShowContent => st.widgets[idx].show_content = val
                     _ => {}
                 }
                 st.counters.prop_mutations += 1u64
@@ -782,7 +808,18 @@ pub layer TestBackend(): Backend, TestControl {
                         }
                     }
                     .Tooltip => st.widgets[idx].tooltip = s.clone()
-                    .ButtonLabel | .EditableText | .ProgressText => st.widgets[idx].text = s.clone()
+                    .ButtonLabel => {
+                        // Match GTK4 type hierarchy: GtkCheckButton does NOT inherit GtkButton!
+                        if st.widgets[idx].kind != .CheckButton {
+                            st.widgets[idx].text = s.clone()
+                        }
+                    }
+                    .CheckButtonLabel => {
+                        if st.widgets[idx].kind == .CheckButton {
+                            st.widgets[idx].text = s.clone()
+                        }
+                    }
+                    .EditableText | .ProgressText => st.widgets[idx].text = s.clone()
                     .ButtonIcon | .ImageIcon | .MenuButtonIcon | .StatusPageIcon => st.widgets[idx].icon = s.clone()
                     .EntryPlaceholder | .SearchEntryPlaceholder => st.widgets[idx].placeholder = s.clone()
                     .PrefsGroupTitle | .RowTitle | .WindowTitle | .StatusPageTitle | .BannerTitle => st.widgets[idx].title = s.clone()
@@ -836,6 +873,9 @@ pub layer TestBackend(): Backend, TestControl {
                         st.widgets[idx].canvas_w = a
                         st.widgets[idx].canvas_h = b
                     }
+                    .Orientation => {
+                        st.widgets[idx].orientation = if a == 1i32 { .Vertical } else { .Horizontal }
+                    }
                     _ => {}
                 }
                 st.counters.prop_mutations += 1u64
@@ -851,6 +891,17 @@ pub layer TestBackend(): Backend, TestControl {
                     .ProgressFraction => st.widgets[idx].fraction = val
                     _ => {}
                 }
+                st.counters.prop_mutations += 1u64
+            }
+        }
+    }
+
+    fn set_range_prop(_kind: NodeKind, h: u64, min_val: f64, max_val: f64, step: f64) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].min_val = min_val
+                st.widgets[idx].max_val = max_val
+                st.widgets[idx].step = step
                 st.counters.prop_mutations += 1u64
             }
         }
@@ -909,6 +960,23 @@ pub layer TestBackend(): Backend, TestControl {
                 st.widgets[idx].page_names.push(name.clone())
                 st.widgets[idx].page_titles.push(title.clone())
                 st.widgets[idx].page_icons.push(icon.clone())
+            }
+        }
+    }
+
+    fn view_stack_update_page(handles: WidgetHandles, child: u64, title: str, icon: str) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, handles.main) is .Some(idx) {
+                let i: u64 = 0u64
+                while i < st.widgets[idx].children.len() {
+                    if st.widgets[idx].children[i] == child {
+                        st.widgets[idx].page_titles[i] = title.clone()
+                        st.widgets[idx].page_icons[i] = icon.clone()
+                        st.counters.prop_mutations += 1u64
+                        return
+                    }
+                    i += 1u64
+                }
             }
         }
     }
@@ -1252,6 +1320,31 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
+    fn push_file_failed(tag: str, message: str) -> bool {
+        with_st(shared) { mut st =>
+            let i: u64 = st.file_dialogs.len()
+            while i > 0u64 {
+                i -= 1u64
+                if !st.file_dialogs[i].resolved && st.file_dialogs[i].tag == tag {
+                    st.file_dialogs[i].resolved = true
+                    let slot = st.file_dialogs[i].slot
+                    let mode_b: i64 = match st.file_dialogs[i].mode {
+                        .Open => 0i64
+                        .Save => 1i64
+                        .SelectFolder => 2i64
+                    }
+                    push_event_locked(
+                        mut st,
+                        gobject.RawEvent { kind: gobject.EV_FILE_CHOSEN, slot, a: -1i64, b: mode_b },
+                        message,
+                    )
+                    return true
+                }
+            }
+            false
+        }
+    }
+
     fn push_menu_action(action: str) -> bool {
         let short_act = test_strip_app_prefix(action)
         with_st(shared) { mut st =>
@@ -1466,7 +1559,7 @@ priv fn draw_flat_path(s: FlatPathState, mut v: View<RecOptMsg>) {
 priv fn require_widget(key: str) -> TestWidget needs { TestControl } fails { gobject.GError } {
     match TestControl.find_key(key) {
         .Some(w) => w
-        .None => fail gobject.GError.NullObject { what: key.clone() }
+        .None => fail .NullObject { what: key.clone() }
     }
 }
 
@@ -1749,12 +1842,12 @@ priv fn draw_sugar_app(s: SugarState, mut v: View<SugarMsg>) {
         v.title1("${s.count}")
         v.caption("Hello ${s.name}")
         v.center_row(8i32) { mut v =>
-            v.pill("-1", SugarMsg.Dec)
-            v.primary_pill("+1", SugarMsg.Inc)
+            v.pill("-1", .Dec)
+            v.primary_pill("+1", .Inc)
         }
         v.section("Options", "") { mut v =>
-            v.toggle_row("Active", "Toggle state", s.enabled, { b => SugarMsg.Toggle { on: b } })
-            v.text_row("Name", s.name, { t => SugarMsg.SetName { text: t.clone() } })
+            v.toggle_row("Active", "Toggle state", s.enabled, { b => .Toggle { on: b } })
+            v.text_row("Name", s.name, { t => .SetName { text: t.clone() } })
             v.kv_row("Status", "Computed", if s.enabled { "ON" } else { "OFF" })
         }
     }

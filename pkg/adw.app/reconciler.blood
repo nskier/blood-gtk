@@ -30,6 +30,9 @@ priv struct CommittedNode {
     int1: i32 = 0i32
     layout_packed: u32 = 0u32
     f64_1_bits: u64 = 0u64
+    f64_2_bits: u64 = 0u64
+    f64_3_bits: u64 = 0u64
+    f64_4_bits: u64 = 0u64
     rev: u64 = 0u64
     margins: Margins = Margins {}
     size_req: SizeReq = SizeReq {}
@@ -262,6 +265,118 @@ pub fn Reconciler.new() -> Reconciler {
     Reconciler {}
 }
 
+@inline(never)
+@overflow(wrap)
+priv fn strip_app_prefix_rec(action: str) -> str {
+    let b: [u8] = action
+    if b.len() >= 4u64 && b[0u64] == 97u8 && b[1u64] == 112u8 && b[2u64] == 112u8 && b[3u64] == 46u8 {
+        return std.text.from_utf8_slice(b[4u64..b.len()]) ?? action.clone()
+    }
+    action.clone()
+}
+
+/// Synchronize the reconciler's cached property state with a native user-driven event so
+/// controlled widgets whose edits are rejected or normalized by `on` reconcile back cleanly.
+@inline(never)
+@overflow(wrap)
+pub fn Reconciler.note_native_event(mut r: Reconciler, ev: gobject.RawEvent, text: str) {
+    let slot = ev.slot
+    if slot == 0u32 {
+        return
+    }
+    let i: u64 = 0u64
+    while i < r.hot.len() {
+        if r.hot[i].alive && r.nodes[i].slot == slot {
+            let k = r.hot[i].kind
+            if ev.kind == gobject.EV_TOGGLED {
+                match k {
+                    .ToggleButton | .Switch | .CheckButton | .SwitchRow => {
+                        if ev.a != 0i64 {
+                            r.hot[i].flags = r.hot[i].flags | FLAG_ACTIVE
+                        } else {
+                            r.hot[i].flags = r.hot[i].flags & ~FLAG_ACTIVE
+                        }
+                    }
+                    _ => {}
+                }
+            } else if ev.kind == gobject.EV_EXPANDED {
+                match k {
+                    .ExpanderRow | .BottomSheet => {
+                        if ev.a != 0i64 {
+                            r.hot[i].flags = r.hot[i].flags | FLAG_ACTIVE
+                        } else {
+                            r.hot[i].flags = r.hot[i].flags & ~FLAG_ACTIVE
+                        }
+                    }
+                    _ => {}
+                }
+            } else if ev.kind == gobject.EV_TEXT_CHANGED {
+                match k {
+                    .Entry | .SearchEntry => r.nodes[i].str1 = text.clone()
+                    .EntryRow => r.nodes[i].str2 = text.clone()
+                    _ => {}
+                }
+            } else if ev.kind == gobject.EV_VALUE_CHANGED {
+                match k {
+                    .Scale | .SpinRow => r.nodes[i].f64_1_bits = ev.a.to_u64()
+                    _ => {}
+                }
+            } else if ev.kind == gobject.EV_SELECTED {
+                match k {
+                    .ListBox => r.nodes[i].int1 = ev.a.to_i32()
+                    .ComboRow => r.nodes[i].rev = ev.a.to_u64()
+                    _ => {}
+                }
+            } else if ev.kind == gobject.EV_VIEW_CHANGED {
+                if k == .ViewStack {
+                    r.nodes[i].str1 = text.clone()
+                }
+            }
+            return
+        }
+        i += 1u64
+    }
+}
+
+/// Returns true iff `slot` currently belongs to a live `.Shortcut` owning `action`.
+@inline(never)
+@overflow(wrap)
+pub fn Reconciler.is_shortcut_slot(r: Reconciler, slot: u32, action: str) -> bool {
+    if slot == 0u32 { return false }
+    let short_act = strip_app_prefix_rec(action)
+    let i: u64 = 0u64
+    while i < r.hot.len() {
+        if r.hot[i].alive && r.hot[i].kind == .Shortcut && r.nodes[i].slot == slot {
+            return strip_app_prefix_rec(r.nodes[i].str1) == short_act
+        }
+        i += 1u64
+    }
+    false
+}
+
+/// Returns true iff `slot` currently belongs to a live `.MenuButton` containing `action`.
+@inline(never)
+@overflow(wrap)
+pub fn Reconciler.is_menu_action_slot(r: Reconciler, slot: u32, action: str) -> bool {
+    if slot == 0u32 { return false }
+    let short_act = strip_app_prefix_rec(action)
+    let i: u64 = 0u64
+    while i < r.hot.len() {
+        if r.hot[i].alive && r.hot[i].kind == .MenuButton && r.nodes[i].slot == slot {
+            let j: u64 = 0u64
+            while j < r.nodes[i].menu_items.len() {
+                if strip_app_prefix_rec(r.nodes[i].menu_items[j].action) == short_act {
+                    return true
+                }
+                j += 1u64
+            }
+            return false
+        }
+        i += 1u64
+    }
+    false
+}
+
 /// Look up a live committed `.VList` widget handle by its logical key.
 @inline(never)
 @overflow(wrap)
@@ -321,6 +436,9 @@ priv fn reset_dead_node(mut node: CommittedNode) {
     node.int1 = 0i32
     node.layout_packed = 0u32
     node.f64_1_bits = 0u64
+    node.f64_2_bits = 0u64
+    node.f64_3_bits = 0u64
+    node.f64_4_bits = 0u64
     node.rev = 0u64
     node.margins = Margins {}
     node.size_req = SizeReq {}
@@ -448,6 +566,15 @@ priv fn sync_menu_items_node(
         return
     }
 
+    // Remove previously registered menu actions & accelerators before replacing the menu.
+    let oi: u64 = 0u64
+    while oi < node.menu_items.len() {
+        if !node.menu_items[oi].action.is_empty() {
+            Backend.set_shortcut(app_handle, node.menu_items[oi].action, "", node.slot, false)
+        }
+        oi += 1u64
+    }
+
     let new_items: Vec<MenuItem> = []
     let i: u64 = 0u64
     while i < count {
@@ -562,6 +689,10 @@ priv fn sync_label_cold_node<Msg>(
     if new_xa >= 0.0f32 && new_xa != hn.xalign {
         Backend.set_label_xalign(h, new_xa)
         hn.xalign = new_xa
+        stats.prop_mutations += 1u64
+    } else if new_xa < 0.0f32 && hn.xalign >= 0.0f32 {
+        Backend.set_label_xalign(h, 0.5f32)
+        hn.xalign = -1.0f32
         stats.prop_mutations += 1u64
     }
     let clean_flags = dn.flags & ~FLAG_INLINE_TEXT
@@ -710,7 +841,16 @@ priv fn reconcile_props_single_borrow<Msg>(
         if new_flags != old_flags { hn.flags = new_flags }
         return
     }
-    if kind == .Scroll || kind == .PrefsPage || kind == .Separator {
+    if kind == .Scroll || kind == .PrefsPage {
+        if new_flags != old_flags { hn.flags = new_flags }
+        return
+    }
+    if kind == .Separator {
+        if !is_new && (new_lp & 255u32) != (old_lp & 255u32) {
+            Backend.set_i32_prop(.Orientation, h, (new_lp & 255u32).to_i32(), 0i32)
+            stats.prop_mutations += 1u64
+        }
+        node.layout_packed = new_lp
         if new_flags != old_flags { hn.flags = new_flags }
         return
     }
@@ -779,6 +919,10 @@ priv fn reconcile_props_single_borrow<Msg>(
                 Backend.set_str_prop(.NavPageTitle, handles.aux2, node.str2)
                 stats.prop_mutations += 1u64
             }
+            if active_changed {
+                Backend.set_bool_prop(.SplitViewShowContent, h, new_active)
+                stats.prop_mutations += 1u64
+            }
             node.int1 = new_int1
         }
         .ListBox => {
@@ -801,7 +945,8 @@ priv fn reconcile_props_single_borrow<Msg>(
             }
         }
         .ToggleButton | .CheckButton => {
-            let _ = sync_str_prop(pool, sp1, mut node.str1, .ButtonLabel, h, mut stats)
+            let lbl_op: PropOp = if kind == .CheckButton { .CheckButtonLabel } else { .ButtonLabel }
+            let _ = sync_str_prop(pool, sp1, mut node.str1, lbl_op, h, mut stats)
             if active_changed {
                 let op: PropOp = if kind == .ToggleButton { .ToggleButtonActive } else { .CheckButtonActive }
                 Backend.set_bool_prop(op, h, new_active)
@@ -827,6 +972,20 @@ priv fn reconcile_props_single_borrow<Msg>(
             let _ = sync_str_prop(pool, sp1, mut node.str1, .EditableText, h, mut stats)
         }
         .Scale | .SpinRow => {
+            let b2 = std.f64.to_bits(ex.f64_2)
+            let b3 = std.f64.to_bits(ex.f64_3)
+            let b4 = std.f64.to_bits(ex.f64_4)
+            if is_new {
+                node.f64_2_bits = b2
+                node.f64_3_bits = b3
+                node.f64_4_bits = b4
+            } else if b2 != node.f64_2_bits || b3 != node.f64_3_bits || b4 != node.f64_4_bits {
+                Backend.set_range_prop(kind, h, ex.f64_2, ex.f64_3, ex.f64_4)
+                node.f64_2_bits = b2
+                node.f64_3_bits = b3
+                node.f64_4_bits = b4
+                stats.prop_mutations += 1u64
+            }
             if is_new || new_f1_bits != node.f64_1_bits {
                 let op: PropOp = if kind == .Scale { .ScaleValue } else { .SpinRowValue }
                 Backend.set_f64_prop(op, h, new_f1)
@@ -887,8 +1046,9 @@ priv fn reconcile_props_single_borrow<Msg>(
         }
         .ViewPage => {
             let _ = sync_str_if_changed(pool, sp1, mut node.str1)
-            let _ = sync_str_if_changed(pool, sp2, mut node.str2)
-            let _ = sync_str_if_changed(pool, sp3, mut node.str3)
+            let t_diff = sync_str_if_changed(pool, sp2, mut node.str2)
+            let i_diff = sync_str_if_changed(pool, sp3, mut node.str3)
+            hn.text_lo = if !is_new && (t_diff || i_diff) { 1u64 } else { 0u64 }
         }
         .StatusPage => {
             let t_diff = sync_str_if_changed(pool, sp1, mut node.str1)
@@ -981,10 +1141,7 @@ priv fn sync_child_list(
         }
         return false
     }
-    if kind == .PrefsPage {
-        return true
-    }
-    if kind == .PrefsGroup || kind == .ExpanderRow {
+    if kind == .PrefsPage || kind == .PrefsGroup || kind == .ExpanderRow {
         let i: u64 = 0u64
         while i < old_list.len() {
             Backend.container_op(CONTAINER_DETACH, kind, handles, slot_role, old_list[i])
@@ -1052,6 +1209,15 @@ priv fn teardown_slot_inner(
     if k == .Shortcut {
         Backend.set_shortcut(app_handle, node.str1, "", old_slot, false)
     } else if !k.is_virtual() {
+        if k == .MenuButton {
+            let mi: u64 = 0u64
+            while mi < node.menu_items.len() {
+                if !node.menu_items[mi].action.is_empty() {
+                    Backend.set_shortcut(app_handle, node.menu_items[mi].action, "", old_slot, false)
+                }
+                mi += 1u64
+            }
+        }
         Backend.destroy_widget(k, node.handles)
         stats.widgets_removed += 1u64
     }
@@ -1074,6 +1240,7 @@ priv fn Reconciler.teardown_node<Msg>(
     let _ = r.key_to_idx.remove(kh)
     if k == .Memo {
         let _ = decl.memo_prev.remove(kh)
+        if !decl.memo_tick.is_empty() { let _ = decl.memo_tick.remove(kh) }
     } else if k == .VList {
         if !decl.cold.is_empty() { let _ = decl.cold[0u64].vlist_prev_rev.remove(kh) }
         remove_vlist_node(mut r.vlist_nodes, idx)
@@ -1245,7 +1412,7 @@ priv fn Reconciler.sync_children_slow<Msg>(
     is_multi: bool,
     is_new: bool,
     mut stats: ReconcileStats,
-) needs { Backend } fails { gobject.GError } {
+) needs { Backend } {
     let base = r.handle_scratch.len()
     let vers: Vec<u64> = []
     let ch = dn.first_child
@@ -1280,22 +1447,9 @@ priv fn Reconciler.sync_children_slow<Msg>(
         return
     }
     let end = r.handle_scratch.len()
-    let (needs_rebuild, old_handles) = sync_single_slot_commit(
+    let (_, _) = sync_single_slot_commit(
         kind, mut r.nodes[c_idx], move vers, r.handle_scratch.view_of()[base..end], is_new,
     )
-    if needs_rebuild && kind == .PrefsPage {
-        Backend.destroy_widget(.PrefsPage, old_handles)
-        stats.widgets_removed += 1u64
-        let key_s = span_to_str(decl.text_pool, dn.key_span)
-        let rebuilt = Backend.create_widget(.PrefsPage, key_s, 0u32, .Vertical, 0i32, 0.0, 0.0, 0.0)?
-        stats.widgets_created += 1u64
-        let ver = r.alloc_ver()
-        r.hot[c_idx].main_handle = rebuilt.main
-        r.hot[c_idx].handle_ver = ver
-        r.nodes[c_idx].handles = rebuilt
-        r.nodes[c_idx].attached_main.clear()
-        let _ = sync_child_list(.PrefsPage, rebuilt, .Main, mut r.nodes[c_idx].attached_main, r.handle_scratch.view_of()[base..end])
-    }
     r.handle_scratch.truncate(base)
 }
 
@@ -1355,13 +1509,14 @@ priv fn Reconciler.reconcile_view_stack_children<Msg>(
             attach_from = base + r.nodes[c_idx].attached_main.len()
         } else {
             attach_from = base
-            Backend.destroy_widget(.ViewStack, handles)
-            stats.widgets_removed += 1u64
             let key_s = span_to_str(decl.text_pool, dn.key_span)
+            // Create replacement stack BEFORE destroying old stack so allocation failure stays atomic.
             target_h = Backend.create_widget(
                 .ViewStack, key_s, r.nodes[c_idx].slot, .Vertical, 0i32, 0.0, 0.0, 0.0,
             )?
             stats.widgets_created += 1u64
+            Backend.destroy_widget(.ViewStack, handles)
+            stats.widgets_removed += 1u64
             Backend.set_bool_prop(.ViewStackSwitcher, target_h.aux2, (r.hot[c_idx].flags & FLAG_ACTIVE) != 0u32)
             let ver = r.alloc_ver()
             r.hot[c_idx].main_handle = target_h.main
@@ -1376,9 +1531,24 @@ priv fn Reconciler.reconcile_view_stack_children<Msg>(
                 Backend.view_stack_add_page(
                     target_h, ch_h, r.nodes[p_idx].str1, r.nodes[p_idx].str2, r.nodes[p_idx].str3,
                 )
+                r.hot[p_idx].text_lo = 0u64
             }
             k += 1u64
         }
+    }
+    // Synchronize updated title/icon on already-attached ViewPages.
+    let active_h = r.nodes[c_idx].handles
+    let u = base
+    while u < attach_from {
+        let ch_h = r.handle_scratch[u]
+        if r.find_node_by_handle(ch_h) is .Some(p_idx) {
+            if r.hot[p_idx].text_lo != 0u64 {
+                Backend.view_stack_update_page(active_h, ch_h, r.nodes[p_idx].str2, r.nodes[p_idx].str3)
+                r.hot[p_idx].text_lo = 0u64
+                stats.prop_mutations += 1u64
+            }
+        }
+        u += 1u64
     }
     view_stack_finish_slot(
         decl.text_pool,
@@ -1522,7 +1692,7 @@ priv fn Reconciler.reconcile_container_children<Msg>(
         ch = ch_next
     }
     if !vers_match || pos != old_vlen {
-        r.sync_children_slow(decl, c_idx, dn, kind, is_multi, is_new, mut stats)?
+        r.sync_children_slow(decl, c_idx, dn, kind, is_multi, is_new, mut stats)
     }
 }
 
@@ -1564,6 +1734,8 @@ priv fn Reconciler.reconcile_node<Msg>(
                 if mark_visited(mut r.hot[hit_idx], gen) {
                     r.visited_in_gen += 1u64 + mh.text_hi
                     r.skipped_memos.push(hit_idx)
+                } else {
+                    stats.duplicate_keys += 1u64
                 }
                 if r.memo_depth > 0u32 {
                     r.push_memo_desc_to_scratch(hit_idx)
@@ -1578,14 +1750,16 @@ priv fn Reconciler.reconcile_node<Msg>(
     let is_new = false
 
     if found_idx != NO_C_IDX {
-        if r.hot[found_idx].kind == kind {
+        let new_slot = if dn.extra_idx != NO_NODE && !decl.cold.is_empty() {
+            decl.cold[0u64].extras[dn.extra_idx.to_u64()].node_slot
+        } else {
+            0u32
+        }
+        let listbox_wiring_changed = kind == .ListBox
+            && (r.nodes[found_idx].slot == 0u32) != (new_slot == 0u32)
+        if r.hot[found_idx].kind == kind && !listbox_wiring_changed {
             c_idx = found_idx
         } else {
-            let new_slot = if dn.extra_idx != NO_NODE && !decl.cold.is_empty() {
-                decl.cold[0u64].extras[dn.extra_idx.to_u64()].node_slot
-            } else {
-                0u32
-            }
             r.teardown_node(mut decl, found_idx, new_slot, mut stats)
             if !decl.prev_warm_keys.is_empty() { decl.prev_warm_keys.clear() }
             is_new = true
@@ -1601,6 +1775,8 @@ priv fn Reconciler.reconcile_node<Msg>(
     r.record_order(d_idx, c_idx)
     if mark_visited(mut r.hot[c_idx], gen) {
         r.visited_in_gen += 1u64
+    } else {
+        stats.duplicate_keys += 1u64
     }
 
     if kind == .Memo {
@@ -1627,7 +1803,7 @@ priv fn clear_container_node(k: NodeKind, node: CommittedNode) needs { Backend }
         return
     }
     let h = node.handles
-    if k == .PrefsGroup || k == .ExpanderRow {
+    if k == .PrefsPage || k == .PrefsGroup || k == .ExpanderRow {
         let ci: u64 = 0u64
         while ci < node.attached_main.len() {
             Backend.container_op(CONTAINER_DETACH, k, h, .Main, node.attached_main[ci])
@@ -1643,7 +1819,7 @@ priv fn clear_container_node(k: NodeKind, node: CommittedNode) needs { Backend }
     } else if k == .BottomSheet {
         Backend.container_op(CONTAINER_CLEAR, .BottomSheet, h, .Content, 0u64)
         Backend.container_op(CONTAINER_CLEAR, .BottomSheet, h, .Sheet, 0u64)
-    } else if k != .PrefsPage && k != .ViewStack {
+    } else if k != .ViewStack {
         Backend.container_op(CONTAINER_CLEAR, k, h, .Main, 0u64)
     }
 }
@@ -1774,6 +1950,10 @@ priv fn step_flat_hot(
             if xa >= 0.0f32 && xa != hn.xalign {
                 Backend.set_label_xalign(hn.main_handle, xa)
                 hn.xalign = xa
+                stats.prop_mutations += 1u64
+            } else if xa < 0.0f32 && hn.xalign >= 0.0f32 {
+                Backend.set_label_xalign(hn.main_handle, 0.5f32)
+                hn.xalign = -1.0f32
                 stats.prop_mutations += 1u64
             }
             if (((dflags & ~FLAG_INLINE_TEXT) ^ hn.flags) & (FLAG_WRAP | FLAG_SELECTABLE)) != 0u32 {
@@ -2029,7 +2209,7 @@ pub fn Reconciler.commit<Msg>(
 }
 
 /// Resolve a direct slot message (`Button`, `ActionRow`, `Banner`, `Shortcut`) in O(1).
-pub fn resolve_slot_msg<Msg: std.Storable + std.Clone>(
+priv fn resolve_slot_msg<Msg: std.Storable + std.Clone>(
     decl: Decl<Msg>,
     slot: u32,
 ) -> Option<Msg> {
@@ -2044,7 +2224,7 @@ pub fn resolve_slot_msg<Msg: std.Storable + std.Clone>(
 }
 
 /// Resolve a direct click/banner `RawEvent` into a typed `Option<Msg>` in O(1) via `decl.slot_msgs`.
-pub fn resolve_click_event<Msg: std.Storable + std.Clone>(
+priv fn resolve_click_event<Msg: std.Storable + std.Clone>(
     decl: Decl<Msg>,
     ev: gobject.RawEvent,
 ) -> Option<Msg> {

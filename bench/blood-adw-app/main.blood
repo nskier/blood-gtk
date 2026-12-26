@@ -708,15 +708,15 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                         }
                     }
                 }
-                v.expand(true, false)
+                v.expand(.Horizontal)
                 v.size_request(-1i32, 180i32)
 
                 v.scroll("sc_vlist") { mut v =>
                     v.vlist_slot("logs_vlist", { pos => Msg.ActivateRow { pos } })
                 }
-                v.expand(true, true)
+                v.expand(.Both)
             }
-            v.expand(true, true)
+            v.expand(.Both)
         } else {
             v.scroll("sc_main") { mut v =>
                 v.vbox("lbl_box", 4i32) { mut v =>
@@ -749,7 +749,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                     }
                 }
             }
-            v.expand(true, true)
+            v.expand(.Both)
         }
     }
 }
