@@ -10,5 +10,10 @@ Workspace {
         "examples/showcase",
         "examples/plain-gtk",
         "examples/gir-gallery",
+        "skills/blood-gtk/examples/counter",
+        "skills/blood-gtk/examples/form_validation",
+        "skills/blood-gtk/examples/list_detail",
+        "skills/blood-gtk/examples/non_copy_msg",
+        "skills/blood-gtk/examples/plain_gtk",
     ]
 }

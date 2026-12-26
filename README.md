@@ -2,7 +2,7 @@
 
 GTK4 and Libadwaita bindings for [Blood](https://github.com/anomalyco/blood), along with a pure-Blood GIR/`.ui` code generator and an Elm-style declarative UI library (`adw.app`).
 
-Libadwaita is optional: plain GTK4 applications only depend on `gobject` and `gtk` and do not link `libadwaita-1`. Building only needs the system shared libraries (`libgtk-4`, `libadwaita-1`, GLib/GObject/GIO); GTK C development headers are not required.
+Libadwaita is optional: plain GTK4 applications only depend on `gobject` and `gtk` and do not link `libadwaita-1`. GTK C development headers are not required to compile the C23 shims, though distros that split unversioned `.so` linker symlinks into `-devel` / `-dev` packages still need those linker symlinks installed.
 
 ## Packages
 
@@ -31,9 +31,9 @@ fn draw(s: State, mut v: adw.app.View<Msg>) {
     v.page("Counter", "GTK4 + Libadwaita") { mut v =>
         v.title1("${s.count}")
         v.center_row(10i32) { mut v =>
-            v.pill("-1", Msg.Dec)
-            v.primary_pill("+1", Msg.Inc)
-            v.pill("Reset", Msg.Reset)
+            v.pill("-1", .Dec)
+            v.primary_pill("+1", .Inc)
+            v.pill("Reset", .Reset)
         }
     }
 }
@@ -65,8 +65,11 @@ More screenshots (`showcase`, adaptive mobile layout, 100K virtualized list, pla
 
 ## Requirements
 
-- [Blood](https://github.com/anomalyco/blood) `0.0.23` and Clang 16+
-- Runtime libraries: `libgtk-4`, `libgobject-2.0`, `libgio-2.0`, `libglib-2.0`, and `libadwaita-1` (when using `adw` or `adw.app`)
+- [Blood](https://github.com/anomalyco/blood) `0.0.24` and Clang 18+ (`-std=c23`)
+- Linkable shared libraries: `libgtk-4`, `libcairo`, `libgobject-2.0`, `libgio-2.0`, `libglib-2.0`, and `libadwaita-1` (when using `adw` or `adw.app`; on Fedora/Debian install `gtk4-devel`/`libgtk-4-dev` and `libadwaita-devel`/`libadwaita-1-dev` for link-time `.so` symlinks)
+- Tested against GTK 4.24+ and Libadwaita 1.10+ (older 4.x/1.x builds work when using APIs available in your installed library version)
+
+For coding agents authoring `blood-gtk` apps, see [`skills/blood-gtk/SKILL.md`](skills/blood-gtk/SKILL.md).
 
 ## Usage
 
@@ -101,7 +104,7 @@ blood test --release
 
 ## Benchmarks
 
-Comparison against C23, C23 + `.ui` (`GtkBuilder`), Rust `gtk4-rs`, and Rust `Relm4` on Fedora 45 (Ryzen 7 5700X, Wayland, GTK 4.24.2, Libadwaita 1.10.0) with full LTO and native CPU tuning on all stacks. Full methodology, compiler flags, and raw data are in [`bench/RESULTS.md`](bench/RESULTS.md).
+Historical baseline measured on **Blood `0.0.22`** against C23, C23 + `.ui` (`GtkBuilder`), Rust `gtk4-rs`, and Rust `Relm4` on Fedora 45 (Ryzen 7 5700X, Wayland, GTK 4.24.2, Libadwaita 1.10.0) with full LTO and native CPU tuning on all stacks. The 100K list and declarative rows compare each stack's idiomatic optimized approach (Blood uses `BloodVListModel` and direct reconciler steps; C/Rust use `GtkStringList` and `Relm4` uses `GMainContext` dispatch). Full methodology, compiler flags, caveats, and raw data are in [`bench/RESULTS.md`](bench/RESULTS.md).
 
 | Metric | C23 | C23 + `.ui` | Rust `gtk4-rs` | Rust `Relm4` | Blood `direct` | Blood `adw.app` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -112,7 +115,7 @@ Comparison against C23, C23 + `.ui` (`GtkBuilder`), Rust `gtk4-rs`, and Rust `Re
 | Startup Vulkan (20x interleaved) | 361.2 ms | 362.8 ms | 359.8 ms | 360.5 ms | **356.7 ms** | 358.9 ms |
 | RAM 100K total (Cairo / Vulkan) | 90.0 / 191.4 MB | 90.0 / 191.6 MB | 90.2 / 191.8 MB | 90.6 / 191.7 MB | **71.7 / 170.4 MB** | 72.1 / 170.6 MB |
 | Net 100K dirty delta (Cairo / Vulk) | +27.9 / +28.8 MB | +27.8 / +28.8 MB | +27.9 / +29.8 MB | +28.1 / +29.8 MB | **+9.3 / +9.5 MB** | +9.4 / **+9.5 MB** |
-| `update-single` (1/50 labels) | 0.529 µs | 0.540 µs | 0.488 µs | 7.254 µs | **0.435 µs** | 0.743 µs |
+| `update-single` (1/50 labels) | 0.529 µs | 0.540 µs | 0.488 µs | 7.254 µs | **0.435 µs** | 0.743 µs (memo) / 1.511 µs |
 | `update-batch50` (50/50 labels) | 27.68 µs | 28.69 µs | 26.28 µs | 30.94 µs | **22.51 µs** | 24.22 µs |
 | 100K filter compute (`ERR` / `vulkan`) | 5.11 / 3.17 ms | 5.09 / 3.16 ms | 2.59 / 2.27 ms | 2.63 / 2.22 ms | **0.86 / 0.96 ms** | 0.87 / 0.97 ms |
 | 100K filter + `GtkListView` refresh | 29.17 / 27.65 ms | 29.06 / 27.75 ms | 25.52 / 24.53 ms | 26.39 / 26.32 ms | **1.25 / 1.40 ms** | 1.36 / 1.66 ms |

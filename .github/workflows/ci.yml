@@ -12,22 +12,23 @@ jobs:
     container:
       image: fedora:45
     steps:
-      - name: Install system toolchain, GTK4, Libadwaita, and GIR metadata
+      - name: Install system toolchain, GTK4, Libadwaita, Xvfb, and GIR metadata
         run: |
           dnf install -y --setopt=install_weak_deps=False \
-            git clang lld curl tar gzip diffutils grep \
+            git clang lld curl tar gzip diffutils grep pkgconf-pkg-config \
+            compiler-rt xorg-x11-server-Xvfb \
             gtk4-devel libadwaita-devel
 
       - uses: actions/checkout@v4
 
-      - name: Install Blood 0.0.23 toolchain
+      - name: Install Blood 0.0.24 toolchain
         run: |
-          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh | sh -s -- --version 0.0.23
+          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh | sh -s -- --version 0.0.24
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
 
       - name: Verify zero std.Unsafe in Blood packages
         run: |
-          ! grep -rn "std\.Unsafe" pkg/ tools/ examples/ | grep -v '///' | grep -v 'assert ' | grep -v '"'
+          ! grep -rn "std\.Unsafe" pkg/ tools/ examples/ skills/ | grep -v '///' | grep -v 'assert ' | grep -v '"'
 
       - name: Blood check
         run: blood check
@@ -35,8 +36,14 @@ jobs:
       - name: Headless Blood tests (release, zero display server)
         run: blood test --release
 
-      - name: Blood lint
-        run: blood lint
+      - name: Blood lint (zero advices outside upstream GTK GIR)
+        run: |
+          LINT_OUT=$(blood lint)
+          echo "$LINT_OUT"
+          if echo "$LINT_OUT" | grep -q 'pkg/adw\.app/\|skills/\|examples/'; then
+            echo "FAIL: unexpected lint advice in adw.app, examples, or skills" >&2
+            exit 1
+          fi
 
       - name: Build examples & verify plain-gtk has zero libadwaita linkage
         run: |
@@ -47,6 +54,12 @@ jobs:
           blood build gir_gallery.main --release -o target/gir-gallery
           ldd target/plain-gtk | grep -q libgtk-4
           ! ldd target/plain-gtk | grep -q libadwaita
+
+      - name: Native C23 -Werror, official header ABI, ASan/UBSan & live GTK4 Xvfb checks
+        run: ./tests/run_native_checks.sh
+
+      - name: Skill anti-drift & recipe verification
+        run: ./tests/check_skill_drift.sh
 
       - name: Verify blood_gir determinism
         run: |
@@ -62,7 +75,7 @@ jobs:
           REPO_URL="file://$PWD"
           rm -rf /tmp/ext-ci
           mkdir -p /tmp/ext-ci/app /tmp/ext-ci/plain
-          printf 'Workspace {\n    toolchain: "0.0.23"\n    members: ["app", "plain"]\n}\n' > /tmp/ext-ci/workspace.blood
+          printf 'Workspace {\n    toolchain: "0.0.24"\n    members: ["app", "plain"]\n}\n' > /tmp/ext-ci/workspace.blood
           cat > /tmp/ext-ci/app/package.blood << EOF
           Package {
               name: "app"
