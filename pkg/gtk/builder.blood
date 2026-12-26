@@ -2,14 +2,69 @@
 /// `gobject.Owned<T>` handles with zero `std.Unsafe`.
 namespace gtk
 
+/// Strip `<signal .../>` and `<signal ...>...</signal>` elements before passing XML
+/// to `gtk_builder_add_from_string`, because Blood connects signals explicitly after load
+/// (no C symbol table / `GtkBuilderScope` auto-resolution).
+pub fn strip_ui_signals(ui_xml: str) -> str {
+    if !ui_xml.contains("<signal") {
+        return ui_xml.clone()
+    }
+    let out = std.bytes.Bytes.with_capacity(ui_xml.len())
+    let n = ui_xml.len()
+    let i: u64 = 0u64
+    while i < n {
+        if i + 7u64 <= n && ui_xml.byte(i) == '<' && ui_xml[i..i + 7u64] == "<signal" {
+            let next_b = if i + 7u64 < n { ui_xml.byte(i + 7u64) } else { 0u8 }
+            let is_tag = next_b == ' ' || next_b == '\t' || next_b == '\n' || next_b == '\r' || next_b == '/' || next_b == '>'
+            if is_tag {
+                // Skip to end of opening tag `>` (respecting quoted attribute values).
+                let j = i + 7u64
+                let quote: u8 = 0u8
+                let self_close = false
+                while j < n {
+                    let b = ui_xml.byte(j)
+                    if quote != 0u8 {
+                        if b == quote { quote = 0u8 }
+                    } else if b == '"' || b == '\'' {
+                        quote = b
+                    } else if b == '>' {
+                        self_close = j > i && ui_xml.byte(j - 1u64) == '/'
+                        j += 1u64
+                        break
+                    }
+                    j += 1u64
+                }
+                if !self_close {
+                    // Skip until matching `</signal>` if present.
+                    let k = j
+                    while k + 9u64 <= n {
+                        if ui_xml.byte(k) == '<' && ui_xml[k..k + 9u64] == "</signal>" {
+                            j = k + 9u64
+                            break
+                        }
+                        k += 1u64
+                    }
+                }
+                i = j
+                continue
+            }
+        }
+        out.push_byte(ui_xml.byte(i))
+        i += 1u64
+    }
+    try { out.to_str()? } catch { std.Malformed { .. } => ui_xml.clone() }
+}
+
 /// Loaded `GtkBuilder` template backed by a linear `Owned<Builder>` handle.
 pub linear struct Template {
     priv builder: gobject.Owned<Builder>
 }
 
 /// Parse a GtkBuilder `.ui` XML document (including compiled Blueprint `.blp` output).
+/// Automatically strips `<signal>` elements and uses recoverable `gtk_builder_add_from_string`.
 pub fn Template.from_xml(ui_xml: str) -> Template needs { Sys } fails { gobject.GError } {
-    let builder = builder_from_string(ui_xml)?
+    let clean = strip_ui_signals(ui_xml)
+    let builder = builder_from_string(clean)?
     Template { builder: move builder }
 }
 
@@ -19,20 +74,46 @@ pub fn Template.get<T>(t: Template, id: str) -> gobject.Owned<T> needs { Sys } f
     gobject.adopt_full<T>(raw, id)?
 }
 
-pub fn Template.get_widget(t: Template, id: str) -> gobject.Owned<Widget> needs { Sys } fails { gobject.GError } {
-    t.get<Widget>(id)?
+/// Look up a widget by `id` and verify its runtime GType matches `expected_gtype`
+/// (e.g. `"GtkButton"`, `"AdwSwitchRow"`), releasing the handle cleanly on mismatch.
+pub fn Template.get_checked<T>(
+    t: Template,
+    id: str,
+    expected_gtype: str,
+) -> gobject.Owned<T> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let raw = Sys.builder_get_object(gobject.as_handle(t.builder).raw(), id)
+    if raw == 0u64 {
+        fail .NullObject { what: id.clone() }
+    }
+    if !expected_gtype.is_empty() && gobject.Sys.is_a(raw, expected_gtype) == 0i32 {
+        gobject.Sys.unref(raw)
+        fail .InvalidArgument { detail: "GtkBuilder object '${id}' is not a ${expected_gtype}" }
+    }
+    gobject.adopt_full<T>(raw, id)?
 }
 
-pub fn Template.get_label(t: Template, id: str) -> gobject.Owned<Label> needs { Sys } fails { gobject.GError } {
-    t.get<Label>(id)?
+pub fn Template.get_widget(t: Template, id: str) -> gobject.Owned<Widget> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    t.get_checked<Widget>(id, "GtkWidget")?
 }
 
-pub fn Template.get_button(t: Template, id: str) -> gobject.Owned<Button> needs { Sys } fails { gobject.GError } {
-    t.get<Button>(id)?
+pub fn Template.get_label(t: Template, id: str) -> gobject.Owned<Label> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    t.get_checked<Label>(id, "GtkLabel")?
+}
+
+pub fn Template.get_button(t: Template, id: str) -> gobject.Owned<Button> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    t.get_checked<Button>(id, "GtkButton")?
 }
 
 /// Release the underlying `GtkBuilder` cleanly.
 pub fn Template.close(move t: Template) needs { gobject.Sys } {
     let Template { builder } = t
     gobject.unref(move builder)
+}
+
+test "strip_ui_signals removes self-closing and paired signal tags while preserving XML" {
+    let xml = "<interface><object class=\"GtkButton\" id=\"ok\"><property name=\"label\">OK</property><signal name=\"clicked\" handler=\"on_ok\"/><signal name=\"activate\" handler=\"on_act\"></signal></object></interface>"
+    let stripped = strip_ui_signals(xml)
+    assert !stripped.contains("<signal")
+    assert stripped.contains("<object class=\"GtkButton\" id=\"ok\">")
+    assert stripped.contains("<property name=\"label\">OK</property>")
 }

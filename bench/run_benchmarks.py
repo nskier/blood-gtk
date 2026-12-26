@@ -262,7 +262,7 @@ def build_blood(name: str, subdir: str, entry: str, bin_name: str, include_adw_a
 
     members_lines = ",\n".join([f'        "pkg/{p}"' for p in pkgs] + [f'        "{subdir}"'])
     (ws_dir / "workspace.blood").write_text(
-        f'Workspace {{\n    toolchain: "0.0.23"\n    members: [\n{members_lines},\n    ]\n}}\n',
+        f'Workspace {{\n    toolchain: "0.0.24"\n    members: [\n{members_lines},\n    ]\n}}\n',
         encoding="utf-8",
     )
 

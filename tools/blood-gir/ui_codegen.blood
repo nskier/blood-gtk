@@ -448,9 +448,45 @@ pub fn parse_ui_signals(data: [u8]) -> Vec<UiSignal> {
     parse_ui_template(data).signals
 }
 
+/// Returns true only for signals known to have the exact `void (*cb)(GObject*, gpointer)`
+/// C ABI compatible with `gobject.Sys.connect_void`. Signals with extra parameters (such as
+/// `notify::*` taking `GParamSpec*`) or boolean returns (`close-request`, `state-set`) are
+/// rejected at generation time to prevent ABI corruption.
+priv fn is_safe_ui_void_signal(sig_name: str) -> bool {
+    if sig_name.starts_with("notify::") || sig_name == "notify" {
+        return false
+    }
+    sig_name == "clicked"
+        || sig_name == "activate"
+        || sig_name == "activated"
+        || sig_name == "toggled"
+        || sig_name == "changed"
+        || sig_name == "search-changed"
+        || sig_name == "stop-search"
+        || sig_name == "day-selected"
+        || sig_name == "next-month"
+        || sig_name == "prev-month"
+        || sig_name == "next-year"
+        || sig_name == "prev-year"
+        || sig_name == "button-clicked"
+        || sig_name == "close-attempt"
+        || sig_name == "closed"
+        || sig_name == "apply"
+        || sig_name == "value-changed"
+        || sig_name == "show"
+        || sig_name == "hide"
+        || sig_name == "map"
+        || sig_name == "unmap"
+        || sig_name == "realize"
+        || sig_name == "unrealize"
+        || sig_name == "destroy"
+        || sig_name == "grab-focus"
+        || sig_name == "editing-done"
+}
+
 /// Generate a typed `pub linear struct <struct_name>` wrapper over `gtk.Template`
 /// from a GtkBuilder / compiled Blueprint `.ui` XML document, including `SIGNAL_*`
-/// constants and `connect_<handler>` helpers for declared `<signal>` elements.
+/// constants and ABI-validated `connect_<handler>` helpers for void `<signal>` elements.
 pub fn generate_ui_template(
     data: [u8],
     ui_filename: str,
@@ -496,6 +532,12 @@ pub fn generate_ui_template(
     while i < objects.len() {
         let obj = objects[i]
         let lit_id = escape_blood_str_literal(obj.id)
+        let expected_gtype = if obj.blood_type == "gtk.Widget" && obj.class_name != "GtkWidget" {
+            "GtkWidget"
+        } else {
+            obj.class_name.clone()
+        }
+        let lit_gtype = escape_blood_str_literal(expected_gtype)
         out.push_str("\n/// `<object class=\"")
         out.push_str(obj.class_name)
         out.push_str("\" id=\"")
@@ -509,15 +551,18 @@ pub fn generate_ui_template(
         out.push_str(clean_struct)
         out.push_str(") -> gobject.Owned<")
         out.push_str(obj.blood_type)
-        out.push_str("> needs { gtk.Sys } fails { gobject.GError } {\n")
-        out.push_str("    t.template.get<")
+        out.push_str("> needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {\n")
+        out.push_str("    t.template.get_checked<")
         out.push_str(obj.blood_type)
         out.push_str(">(\"")
         out.push_str(lit_id)
+        out.push_str("\", \"")
+        out.push_str(lit_gtype)
         out.push_str("\")?\n}\n")
         i = i + 1u64
     }
 
+    let helpers_emitted: u64 = 0u64
     let s: u64 = 0u64
     while s < signals.len() {
         let sig = signals[s]
@@ -536,20 +581,27 @@ pub fn generate_ui_template(
         out.push_str(": str = \"")
         out.push_str(lit_sig)
         out.push_str("\"\n")
-        out.push_str("pub fn ")
-        out.push_str(clean_struct)
-        out.push_str(".")
-        out.push_str(sig.connect_fn_name)
-        out.push_str("(t: ")
-        out.push_str(clean_struct)
-        out.push_str(", slot: u32) -> u64 needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {\n")
-        out.push_str("    let w = t.")
-        out.push_str(sig.object_getter)
-        out.push_str("()?\n")
-        out.push_str("    defer gobject.unref(move w)\n")
-        out.push_str("    gobject.Sys.connect_void(gobject.as_handle(w).raw(), \"")
-        out.push_str(lit_sig)
-        out.push_str("\", slot)\n}\n")
+        if is_safe_ui_void_signal(sig.signal_name) {
+            out.push_str("pub fn ")
+            out.push_str(clean_struct)
+            out.push_str(".")
+            out.push_str(sig.connect_fn_name)
+            out.push_str("(t: ")
+            out.push_str(clean_struct)
+            out.push_str(", slot: u32) -> u64 needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {\n")
+            out.push_str("    let w = t.")
+            out.push_str(sig.object_getter)
+            out.push_str("()?\n")
+            out.push_str("    defer gobject.unref(move w)\n")
+            out.push_str("    gobject.Sys.connect_void(gobject.as_handle(w).raw(), \"")
+            out.push_str(lit_sig)
+            out.push_str("\", slot)\n}\n")
+            helpers_emitted = helpers_emitted + 1u64
+        } else {
+            out.push_str("// Non-void signal `")
+            out.push_str(sig.signal_name)
+            out.push_str("`: connect via a typed `gtk.Sys`/`adw.Sys` helper rather than `connect_void`.\n")
+        }
         s = s + 1u64
     }
 
@@ -569,7 +621,7 @@ pub fn generate_ui_template(
         objects_found: objects.len(),
         getters_emitted: objects.len(),
         signals_found: signals.len(),
-        signal_helpers_emitted: signals.len(),
+        signal_helpers_emitted: helpers_emitted,
     }
     UiGenOutput { content, stats }
 }

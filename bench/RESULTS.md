@@ -1,6 +1,8 @@
 # GTK4 + Libadwaita Cross-Language 6-Way Benchmark Report
 
-A maximally optimized, scientifically fair, apples-to-apples benchmark comparing **six** GTK4 + Libadwaita implementations running the exact same workloads on live Wayland (both software Cairo GSK and hardware Vulkan GSK on an NVIDIA RTX 3060):
+> **Historical baseline note:** The dataset in [`results.json`](./results.json) was recorded on **Blood `0.0.22`** (prior to the Blood `0.0.24` upgrade and `BloodVListModel` weak-pointer identity cache). Re-run [`run_benchmarks.py`](./run_benchmarks.py) to refresh numbers on newer toolchains.
+
+A stack-optimized 6-way benchmark comparing **six** GTK4 + Libadwaita implementations running the same end-to-end workloads on live Wayland (both `GSK_RENDERER=cairo` and default Vulkan GSK on an NVIDIA RTX 3060):
 
 1. **C23 (direct GTK4 + Libadwaita)** — raw imperative C baseline (`-std=c23 -O3 -march=native -flto=full`)
 2. **C23 + `.ui` (`GtkBuilder` template)** — idiomatic GNOME C23 workflow using C23 `#embed "window.ui"` + `gtk_builder_new_from_string` (`-std=c23 -O3 -march=native -flto=full`)
@@ -26,13 +28,14 @@ Raw machine-readable data: [`results.json`](./results.json) · Automated harness
 | **Rust Toolchain** | `rustc 1.99.0` (`opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `strip = true`, `RUSTFLAGS="-C target-cpu=native"`; `gtk4 0.11.5`, `libadwaita 0.9.2`, `relm4 0.11.0`, `tracker 0.2`, `memchr 2.8.4`) |
 | **Blood Toolchain** | `blood 0.0.22` (`BLOOD_CPU=native BLOOD_USE_MOLD=1 blood build --release --opt 3 --lto full --strip-blame`, plus `strip` for stripped size) |
 
-### Fairness & Verification Controls
+### Scope, Controls & Caveats
 - **Maximum optimization on every stack**: C23 and C23 + `.ui` use `-O3 -march=native -flto=full -s` + glibc AVX2 `memmem`; Rust uses `opt-level=3`, `lto="fat"`, `codegen-units=1`, `panic="abort"`, `strip=true`, `target-cpu=native`, `#[tracker::track]`, and AVX2 `memchr::memmem::Finder`; Blood uses `BLOOD_CPU=native`, `BLOOD_USE_MOLD=1`, `--release --opt 3 --lto full --strip-blame`, single-threaded `std.simd.u8x32`/`u8x16` + SWAR `SimdFinder`, and `@overflow(wrap)`.
-- **No shortcuts on 100K filtering**: every implementation genuinely scans all 100,000 synthetic rows single-threaded and formats every matching row into the output buffer, asserting exact byte-for-byte equivalence (`matched_err == 5000`, `matched_vulkan == 16667`, `bytes_err == 618403`, `bytes_vulkan == 2101728`; Blood's `SimdFinder` is verified 36/36 edge cases against a pure-Python oracle, and LZ4 `BloodVListModel` is ASan+UBSan verified byte-for-byte across all 100,000 rows + incompressible random data).
-- **20-round interleaved startup**: both Cairo and Vulkan cold startup run 20 round-robin rounds across all 6 binaries with rotated execution order (`(round + i) % 6`) after GPU P-state warmup.
-- **Transparent RAM separation (`rss-base` vs `rss-hold` vs `rss-delta`)**: every implementation is measured BOTH as an idle 50-label window (`rss-base`, 0 list rows — exposing GTK4/Libadwaita/Vulkan/LLVM's fixed floor) AND with all 100,000 rows loaded (`rss-hold`), reporting the exact **Net 100K Workload Delta (`100K − base`)**.
+- **Stack-specific list model vs matched algorithm**: every implementation scans all 100,000 synthetic rows single-threaded and formats every matching row (`matched_err == 5000`, `matched_vulkan == 16667`, `bytes_err == 618403`, `bytes_vulkan == 2101728`). For the GTK list-view update and 100K memory rows, C and Rust use standard `GtkStringList` replacement (`gtk_string_list_splice`), whereas Blood uses its custom zero-GObject-per-row `BloodVListModel` (packed arena + LZ4 block compression above 2.5 MB). This measures each stack's idiomatic optimized list path rather than identical `GListModel` implementations.
+- **Declarative dispatch path difference**: `blood-adw-app` drives `on` + `View.reset` + `Reconciler.commit_view` directly in the loop (reported both with `v.memo` at `0.743 µs` and without `v.memo` at `1.511 µs`), whereas `Relm4` dispatches via `controller.emit` + `GMainContext::iteration` (`7.254 µs`). Both include native `gtk_label_set_text` mutation; `Relm4` also pays its standard channel + GLib context poll overhead.
+- **20-round interleaved startup**: both Cairo and Vulkan cold startup run 20 round-robin rounds across all 6 binaries with rotated execution order (`(round + i) % 6`) after GPU P-state warmup. Because all six implementations cluster within ~1.4 ms on Cairo and ~6 ms on Vulkan, cold startup is dominated (>98%) by GTK4/Libadwaita/Wayland/Vulkan initialization rather than language runtime differences.
+- **Transparent RAM separation (`rss-base` vs `rss-hold` vs `rss-delta`)**: every implementation is measured BOTH as an idle 50-label window (`rss-base`, 0 list rows — exposing GTK4/Libadwaita/Vulkan/LLVM's fixed floor) AND with all 100,000 rows loaded (`rss-hold`), reporting the **Net 100K Workload Delta (`100K − base`)**. Note that the synthetic log corpus is highly repetitive, which favors `BloodVListModel`'s LZ4 block compression in `rss-hold` (filtered `ERR`/`vulkan` payloads are below the 2.5 MB threshold and uncompressed).
 - **Median-of-3 real incremental rebuilds**: mutates an actual string literal / `.ui` title across 3 distinct edits (`v2`, `v3`, `v4`) so cached hits cannot skew results.
-- **Exact UI assertions**: every binary asserts `width == 800`, `height == 600`, `frames >= 1`, `final_text == "Tick 999"` / `"Row 49 iter 999"`, `rows == 0` (`rss-base`), and `rows == 100000` (`rss-hold`).
+- **Harness assertions**: every binary asserts `width == 800`, `height == 600`, `frames >= 1`, `final_text == "Tick 999"` / `"Row 49 iter 999"`, `rows == 0` (`rss-base`), `rows == 100000` (`rss-hold`), and matched row/byte counts. Native shim ASan+UBSan and ABI verification live separately in `tests/run_native_checks.sh`.
 
 ---
 
@@ -66,7 +69,7 @@ Measured from process entry (`CLOCK_MONOTONIC` / `Instant::now` / `std.perf.now_
 | **Blood `blood-gtk` (direct)** | 133.3 ms | 134.0 ms | 132.3–139.4 ms | **356.7 ms** | **359.1 ms** | 353.2–**367.6 ms** |
 | **Blood `adw.app` (declarative)** | 133.0 ms | 133.1 ms | 132.4–134.5 ms | **358.9 ms** | **359.8 ms** | 350.6–372.6 ms |
 
-**Takeaway**: **Blood ranks #1 (`356.7 ms`) and #2 (`358.9 ms`) on 20-round interleaved Vulkan startup** (beating C23, C23 + `.ui`, `gtk4-rs`, and `Relm4` on both median and trimmed mean!), while all six stacks sit within a **1.3 ms** band on Cairo (`132.5–133.9 ms`). Cold startup is >98% GTK4/Libadwaita/Wayland/NVIDIA Vulkan initialization; all stacks clear the 400 ms Doherty Threshold.
+**Takeaway**: All six stacks cluster tightly on cold startup — within a **1.4 ms** band on Cairo (`132.5–133.9 ms`) and **6.1 ms** on Vulkan (`356.7–362.8 ms`), with Blood `direct` (`356.7 ms`) and `adw.app` (`358.9 ms`) lowest on the 20-round Vulkan median. Cold startup is >98% GTK4/Libadwaita/Wayland/Vulkan initialization rather than language runtime overhead.
 
 ---
 
@@ -142,7 +145,7 @@ Exact deterministic 100,000-row corpus (`ERR` → **5,000 rows / 618,403 bytes**
 
 **Takeaway**:
 - **Sub-millisecond single-threaded 100K compute (`0.861 / 0.958 ms`)**: **2.3–3.0× faster than Rust `memchr` AVX2** and **3.3–5.9× faster than C23**.
-- **1.25–1.66 ms end-to-end live `GtkListView` refresh**: **15–23× faster** than C23, C23 + `.ui`, `gtk4-rs`, and `Relm4`, fitting comfortably inside a single 165 Hz (`6.0 ms`) display frame.
+- **1.25–1.66 ms end-to-end live `GtkListView` refresh** (model update + main-context drain, not including display compositor presentation): **15–23× faster** than C23, C23 + `.ui`, `gtk4-rs`, and `Relm4` using `GtkStringList`.
 
 ---
 

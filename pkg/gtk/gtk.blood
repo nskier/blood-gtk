@@ -173,6 +173,7 @@ pub extern service Sys {
     fn switch_new_raw() -> u64 = "gtk_switch_new"
     fn switch_set_active(sw: u64, active: i32) = "gtk_switch_set_active"
     fn check_button_new_raw(@ptr label: [u8]) -> u64 = "gtk_check_button_new_with_label"
+    fn check_button_set_label_raw(btn: u64, @ptr label: [u8]) = "gtk_check_button_set_label"
     fn check_button_set_active(btn: u64, active: i32) = "gtk_check_button_set_active"
     fn connect_widget(obj: u64, kind: u32, slot: u32) -> u64 = "blood_gtk_connect_widget"
 
@@ -186,7 +187,11 @@ pub extern service Sys {
     // Scale, ProgressBar, Image, Separator, ScrolledWindow, Stack, ListBox
     fn scale_new_raw(orientation: i32, min: f64, max: f64, step: f64) -> u64 = "gtk_scale_new_with_range"
     fn scale_set_value(scale: u64, val: f64) = "gtk_range_set_value"
+    fn scale_set_range(scale: u64, min: f64, max: f64) = "gtk_range_set_range"
+    fn scale_set_increments(scale: u64, step: f64, page: f64) = "gtk_range_set_increments"
     fn scale_set_draw_value(scale: u64, draw: i32) = "gtk_scale_set_draw_value"
+    fn adjustment_set_step_increment(adj: u64, step: f64) = "gtk_adjustment_set_step_increment"
+    fn orientable_set_orientation(obj: u64, orientation: i32) = "gtk_orientable_set_orientation"
     fn progress_bar_new_raw() -> u64 = "gtk_progress_bar_new"
     fn progress_bar_set_fraction(pbar: u64, frac: f64) = "gtk_progress_bar_set_fraction"
     fn progress_bar_set_show_text(pbar: u64, show: i32) = "gtk_progress_bar_set_show_text"
@@ -200,7 +205,7 @@ pub extern service Sys {
     fn scrolled_window_set_policy(sw: u64, hp: i32, vp: i32) = "gtk_scrolled_window_set_policy"
     fn scrolled_window_set_min_height(sw: u64, h: i32) = "gtk_scrolled_window_set_min_content_height"
     fn stack_new_raw() -> u64 = "gtk_stack_new"
-    fn stack_add_named_raw(stack: u64, child: u64, @ptr name: [u8]) = "gtk_stack_add_named"
+    fn stack_add_named_raw(stack: u64, child: u64, @ptr name: [u8]) -> u64 = "gtk_stack_add_named"
     fn stack_set_visible_raw(stack: u64, @ptr name: [u8]) = "gtk_stack_set_visible_child_name"
     fn stack_set_transition(stack: u64, transition_type: i32) = "gtk_stack_set_transition_type"
     fn listbox_new_raw() -> u64 = "gtk_list_box_new"
@@ -209,12 +214,13 @@ pub extern service Sys {
     fn listbox_set_selection_mode(lb: u64, mode: i32) = "gtk_list_box_set_selection_mode"
     fn listbox_get_row_at_index(lb: u64, idx: i32) -> u64 = "gtk_list_box_get_row_at_index"
     fn listbox_select_row(lb: u64, row: u64) = "gtk_list_box_select_row"
+    fn listbox_unselect_all(lb: u64) = "gtk_list_box_unselect_all"
     fn string_list_new_raw(strings: u64) -> u64 = "gtk_string_list_new"
     fn string_list_append_raw(sl: u64, @ptr s: [u8]) = "gtk_string_list_append"
 
     // CSS, Builder, Virtualized ListView, Screenshot
     fn apply_css(css: [u8]) = "blood_gtk_apply_css"
-    fn builder_from_string(ui_xml: [u8]) -> u64 = "gtk_builder_new_from_string"
+    fn builder_from_string(ui_xml: [u8]) -> u64 = "blood_gtk_builder_from_string"
     fn builder_get_object(builder: u64, name: [u8]) -> u64 = "blood_gtk_builder_get_object"
     fn vlist_new(slot: u32) -> u64 = "blood_gtk_vlist_new"
     fn vlist_set_rows(lv: u64, rows_tsv: [u8]) = "blood_gtk_vlist_set_rows"
@@ -343,7 +349,7 @@ pub fn app_new(app_id: str, flags: i32) -> gobject.Owned<Application> needs { Sy
 
 pub fn app_window_new(app: gobject.Handle) -> gobject.Owned<ApplicationWindow> needs { Sys, gobject.Sys } fails { gobject.GError } {
     if app.is_null() {
-        fail gobject.GError.NullObject { what: "GtkApplicationWindow" }
+        fail .NullObject { what: "GtkApplicationWindow" }
     }
     gobject.adopt_floating<ApplicationWindow>(Sys.app_window_new_raw(app.raw()), "GtkApplicationWindow")?
 }
@@ -389,7 +395,7 @@ pub fn scrolled_window_new() -> gobject.Owned<ScrolledWindow> needs { Sys } fail
 
 pub fn builder_from_string(ui_xml: str) -> gobject.Owned<Builder> needs { Sys } fails { gobject.GError } {
     if ui_xml.is_empty() {
-        fail gobject.GError.NullObject { what: "GtkBuilder" }
+        fail .NullObject { what: "GtkBuilder" }
     }
     gobject.adopt_full<Builder>(Sys.builder_from_string(ui_xml), "GtkBuilder")?
 }
@@ -402,6 +408,6 @@ pub fn apply_css(css: str) needs { Sys } {
 pub fn screenshot_widget(widget: gobject.Handle, path: str) needs { Sys } fails { gobject.GError } {
     let rc = Sys.screenshot_widget(widget.raw(), path)
     if rc != 0i32 {
-        fail gobject.GError.IoFailed { detail: "screenshot_widget failed with code ${rc}" }
+        fail .IoFailed { detail: "screenshot_widget failed with code ${rc}" }
     }
 }

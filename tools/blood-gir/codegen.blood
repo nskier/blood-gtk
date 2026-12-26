@@ -1,4 +1,4 @@
-/// Deterministic Blood 0.0.23 code generator for GTK4 and Libadwaita GIR metadata.
+/// Deterministic Blood 0.0.24 code generator for GTK4 and Libadwaita GIR metadata.
 /// Emits pure, zero-`std.Unsafe` enums, bitfields, C records, interface/class hierarchy
 /// upcasts (`<implements>` + ancestor chains), typed signal/property constants & void
 /// signal connectors, and direct C-symbol constructor/method bindings (`GirSys`/`GirSys`).
@@ -53,7 +53,7 @@ priv fn format_shard_suffix(index_one_based: u64) -> str {
     }
 }
 
-/// Returns true if `ident` is a reserved Blood 0.0.23 keyword or contextual keyword
+/// Returns true if `ident` is a reserved Blood 0.0.24 keyword or contextual keyword
 /// that should be escaped when generating identifiers.
 pub fn is_blood_keyword(ident: str) -> bool {
     ident == "type"
@@ -2209,6 +2209,32 @@ pub struct MethodGenTarget {
     pub gir_filename: str
 }
 
+priv fn is_paired_utf8_len_param(params: [MappedParam], idx: u64) -> bool {
+    if idx == 0u64 || idx >= params.len() {
+        return false
+    }
+    if !(params[idx - 1u64].ty is .Utf8) {
+        return false
+    }
+    let name = params[idx].name
+    if name != "len" && name != "length" {
+        return false
+    }
+    match params[idx].ty {
+        .Prim { blood_ty } => blood_ty == "i32" || blood_ty == "i64"
+        .CSsize => true
+        _ => false
+    }
+}
+
+priv fn paired_utf8_len_sentinel(ty: DirectType) -> str {
+    match ty {
+        .Prim { blood_ty } => if blood_ty == "i64" { "-1i64" } else { "-1i32" }
+        .CSsize => "std.ffi.CSsize.from_i64(-1i64)"
+        _ => "-1i32"
+    }
+}
+
 /// Emit one compact safe Blood wrapper for a collected GIR constructor or method.
 priv fn emit_method_wrapper(mut out: std.bytes.Bytes, em: EmittedCallable, service_name: str) {
     let has_utf8_param = callable_has_utf8_param(em.params)
@@ -2227,13 +2253,15 @@ priv fn emit_method_wrapper(mut out: std.bytes.Bytes, em: EmittedCallable, servi
     }
     let p_i: u64 = 0u64
     while p_i < em.params.len() {
-        if !first_p {
-            out.push_str(", ")
+        if !is_paired_utf8_len_param(em.params, p_i) {
+            if !first_p {
+                out.push_str(", ")
+            }
+            out.push_str(em.params[p_i].name)
+            out.push_str(": ")
+            out.push_str(direct_type_param_blood(em.params[p_i].ty))
+            first_p = false
         }
-        out.push_str(em.params[p_i].name)
-        out.push_str(": ")
-        out.push_str(direct_type_param_blood(em.params[p_i].ty))
-        first_p = false
         p_i = p_i + 1u64
     }
     out.push_str(")")
@@ -2275,6 +2303,12 @@ priv fn emit_method_wrapper(mut out: std.bytes.Bytes, em: EmittedCallable, servi
     while a_i < em.params.len() {
         if !first_arg {
             call_buf.push_str(", ")
+        }
+        if is_paired_utf8_len_param(em.params, a_i) {
+            call_buf.push_str(paired_utf8_len_sentinel(em.params[a_i].ty))
+            first_arg = false
+            a_i = a_i + 1u64
+            continue
         }
         let pname = em.params[a_i].name
         match em.params[a_i].ty {

@@ -132,6 +132,7 @@ pub extern service Sys {
 
     fn prefs_page_new_raw() -> u64 = "adw_preferences_page_new"
     fn prefs_page_add(page: u64, group: u64) = "adw_preferences_page_add"
+    fn prefs_page_remove(page: u64, group: u64) = "adw_preferences_page_remove"
     fn prefs_group_new_raw() -> u64 = "adw_preferences_group_new"
     fn prefs_group_set_title_raw(g: u64, @ptr title: [u8]) = "adw_preferences_group_set_title"
     fn prefs_group_set_desc_raw(g: u64, @ptr desc: Option<[u8]>) = "adw_preferences_group_set_description"
@@ -188,6 +189,11 @@ pub extern service Sys {
     fn combo_row_set_selected(row: u64, pos: u32) = "adw_combo_row_set_selected"
 
     fn spin_row_new_raw(min_val: f64, max_val: f64, step: f64) -> u64 = "adw_spin_row_new_with_range"
+    fn spin_row_set_range(row: u64, min_val: f64, max_val: f64) = "adw_spin_row_set_range"
+    fn spin_row_get_adjustment(row: u64) -> u64 = "adw_spin_row_get_adjustment"
+    fn view_stack_get_page(stack: u64, child: u64) -> u64 = "adw_view_stack_get_page"
+    fn view_stack_page_set_title_raw(page: u64, @ptr title: [u8]) = "adw_view_stack_page_set_title"
+    fn view_stack_page_set_icon_raw(page: u64, @ptr icon: Option<[u8]>) = "adw_view_stack_page_set_icon_name"
     fn spin_row_set_value(row: u64, val: f64) = "adw_spin_row_set_value"
 
     fn expander_row_new_raw() -> u64 = "adw_expander_row_new"

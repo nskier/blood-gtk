@@ -112,9 +112,26 @@ typedef struct {
 
 _Static_assert(sizeof(BloodGInterfaceInfo) == 24, "GInterfaceInfo ABI size mismatch");
 
+typedef void (*BloodGWeakNotify)(gpointer data, gpointer where_the_object_was);
+typedef void (*BloodGObjectFinalizeFunc)(gpointer object);
+
+enum {
+    BLOOD_VLIST_LIVE_EMPTY = 0xFFFFFFFFu,
+    BLOOD_VLIST_LIVE_TOMB  = 0xFFFFFFFEu
+};
+
+typedef struct {
+    uint32_t pos;
+    gpointer obj;
+} BloodVListLiveEntry;
+
 typedef struct {
     uint8_t parent_instance[24]; // sizeof(GObject) == 24 on LP64
     uint32_t row_count;
+    uint32_t live_count;
+    uint32_t live_used;
+    uint32_t live_cap;
+    BloodVListLiveEntry *live_table;
 } BloodVListModel;
 
 extern BloodGType g_list_model_get_type(void);
@@ -134,6 +151,103 @@ extern void g_type_add_interface_static(
     const BloodGInterfaceInfo *info
 );
 extern gpointer g_object_new(BloodGType object_type, const char *first_property_name, ...);
+extern gpointer g_object_ref(gpointer obj);
+extern void g_object_unref(gpointer obj);
+extern void g_object_weak_ref(gpointer obj, BloodGWeakNotify notify, gpointer data);
+extern void g_object_weak_unref(gpointer obj, BloodGWeakNotify notify, gpointer data);
+
+static BloodGObjectFinalizeFunc s_vlist_parent_finalize = NULL;
+
+static inline uint32_t blood_vlist_pos_hash(uint32_t pos) {
+    uint32_t h = pos * 2654435761u;
+    return h ^ (h >> 16);
+}
+
+static void on_vlist_item_disposed(gpointer data, gpointer where_the_object_was) {
+    BloodVListModel *self = (BloodVListModel *)data;
+    if (!self || !self->live_table || self->live_cap == 0u) return;
+    for (uint32_t i = 0; i < self->live_cap; ++i) {
+        if (self->live_table[i].obj == where_the_object_was) {
+            self->live_table[i].pos = BLOOD_VLIST_LIVE_TOMB;
+            self->live_table[i].obj = NULL;
+            if (self->live_count > 0u) self->live_count -= 1u;
+            return;
+        }
+    }
+}
+
+__attribute__((noinline)) BLOOD_COLD
+static bool blood_vlist_live_rehash(BloodVListModel *self, uint32_t new_cap) {
+    BloodVListLiveEntry *nt = (BloodVListLiveEntry *)malloc((size_t)new_cap * sizeof(BloodVListLiveEntry));
+    if (!nt) return false;
+    for (uint32_t i = 0; i < new_cap; ++i) {
+        nt[i].pos = BLOOD_VLIST_LIVE_EMPTY;
+        nt[i].obj = NULL;
+    }
+    uint32_t mask = new_cap - 1u;
+    uint32_t used = 0;
+    for (uint32_t i = 0; i < self->live_cap; ++i) {
+        BloodVListLiveEntry e = self->live_table[i];
+        if (e.obj != NULL && e.pos < BLOOD_VLIST_LIVE_TOMB) {
+            uint32_t idx = blood_vlist_pos_hash(e.pos) & mask;
+            while (nt[idx].pos != BLOOD_VLIST_LIVE_EMPTY) {
+                idx = (idx + 1u) & mask;
+            }
+            nt[idx] = e;
+            used++;
+        }
+    }
+    free(self->live_table);
+    self->live_table = nt;
+    self->live_cap = new_cap;
+    self->live_count = used;
+    self->live_used = used;
+    return true;
+}
+
+static void blood_vlist_model_drop_tail_items(BloodVListModel *self, uint32_t new_count) {
+    if (!self || !self->live_table || self->live_count == 0u) return;
+    for (uint32_t i = 0; i < self->live_cap; ++i) {
+        BloodVListLiveEntry *e = &self->live_table[i];
+        if (e->obj != NULL && e->pos >= new_count && e->pos < BLOOD_VLIST_LIVE_TOMB) {
+            gpointer obj = e->obj;
+            e->pos = BLOOD_VLIST_LIVE_TOMB;
+            e->obj = NULL;
+            if (self->live_count > 0u) self->live_count -= 1u;
+            g_object_weak_unref(obj, on_vlist_item_disposed, self);
+        }
+    }
+}
+
+BLOOD_COLD
+static void blood_vlist_model_finalize(gpointer object) {
+    BloodVListModel *self = (BloodVListModel *)object;
+    if (self && self->live_table) {
+        for (uint32_t i = 0; i < self->live_cap; ++i) {
+            if (self->live_table[i].obj != NULL) {
+                g_object_weak_unref(self->live_table[i].obj, on_vlist_item_disposed, self);
+                self->live_table[i].obj = NULL;
+            }
+        }
+        free(self->live_table);
+        self->live_table = NULL;
+        self->live_cap = 0;
+        self->live_count = 0;
+        self->live_used = 0;
+    }
+    if (s_vlist_parent_finalize != NULL) {
+        s_vlist_parent_finalize(object);
+    }
+}
+
+BLOOD_COLD
+static void blood_vlist_model_class_init(gpointer g_class, gpointer class_data) {
+    (void)class_data;
+    // Verified LP64 ABI: offsetof(GObjectClass, finalize) == 48
+    BloodGObjectFinalizeFunc *slot = (BloodGObjectFinalizeFunc *)((uint8_t *)g_class + 48u);
+    s_vlist_parent_finalize = *slot;
+    *slot = blood_vlist_model_finalize;
+}
 
 static BloodGType blood_vlist_model_get_item_type(gpointer list) {
     (void)list;
@@ -145,10 +259,62 @@ static guint blood_vlist_model_get_n_items(gpointer list) {
     return self ? (guint)self->row_count : 0u;
 }
 
+// Preserves GListModel object-identity contract: repeated get_item(pos) calls return
+// a ref to the exact same live GObject while outstanding references exist.
 static gpointer blood_vlist_model_get_item(gpointer list, guint position) {
     BloodVListModel *self = (BloodVListModel *)list;
     if (!self || position >= self->row_count) return NULL;
-    return g_object_new((BloodGType)80UL, NULL);
+    uint32_t pos = (uint32_t)position;
+
+    if (self->live_cap > 0u && self->live_table != NULL) {
+        uint32_t mask = self->live_cap - 1u;
+        uint32_t idx = blood_vlist_pos_hash(pos) & mask;
+        for (uint32_t probe = 0; probe < self->live_cap; ++probe) {
+            BloodVListLiveEntry *e = &self->live_table[idx];
+            if (e->pos == BLOOD_VLIST_LIVE_EMPTY) break;
+            if (e->pos == pos && e->obj != NULL) {
+                return g_object_ref(e->obj);
+            }
+            idx = (idx + 1u) & mask;
+        }
+    }
+
+    gpointer obj = g_object_new((BloodGType)80UL, NULL);
+    if (!obj) return NULL;
+
+    if (self->live_cap == 0u) {
+        if (!blood_vlist_live_rehash(self, 64u)) return obj;
+    } else if ((self->live_used + 1u) * 4u >= self->live_cap * 3u) {
+        uint32_t next_cap = (self->live_count * 2u >= self->live_cap) ? (self->live_cap * 2u) : self->live_cap;
+        if (!blood_vlist_live_rehash(self, next_cap)) return obj;
+    }
+
+    uint32_t mask = self->live_cap - 1u;
+    uint32_t idx = blood_vlist_pos_hash(pos) & mask;
+    uint32_t first_tomb = BLOOD_VLIST_LIVE_EMPTY;
+    for (uint32_t probe = 0; probe < self->live_cap; ++probe) {
+        BloodVListLiveEntry *e = &self->live_table[idx];
+        if (e->pos == BLOOD_VLIST_LIVE_EMPTY) {
+            uint32_t dst = (first_tomb != BLOOD_VLIST_LIVE_EMPTY) ? first_tomb : idx;
+            if (dst == idx) self->live_used += 1u;
+            self->live_table[dst].pos = pos;
+            self->live_table[dst].obj = obj;
+            self->live_count += 1u;
+            g_object_weak_ref(obj, on_vlist_item_disposed, self);
+            return obj;
+        }
+        if (e->pos == BLOOD_VLIST_LIVE_TOMB && first_tomb == BLOOD_VLIST_LIVE_EMPTY) {
+            first_tomb = idx;
+        }
+        idx = (idx + 1u) & mask;
+    }
+    if (first_tomb != BLOOD_VLIST_LIVE_EMPTY) {
+        self->live_table[first_tomb].pos = pos;
+        self->live_table[first_tomb].obj = obj;
+        self->live_count += 1u;
+        g_object_weak_ref(obj, on_vlist_item_disposed, self);
+    }
+    return obj;
 }
 
 BLOOD_COLD
@@ -168,7 +334,7 @@ static BloodGType blood_vlist_model_get_type(void) {
             (BloodGType)80UL, // G_TYPE_OBJECT
             "BloodVListModel",
             136u, // sizeof(GObjectClass)
-            NULL,
+            blood_vlist_model_class_init,
             (guint)sizeof(BloodVListModel),
             NULL,
             0
@@ -280,6 +446,10 @@ static void vlist_state_free(gpointer data) {
     BloodVListState *st = (BloodVListState *)data;
     if (!st) return;
     blood_vlist_free_compressed(st);
+    if (st->model) {
+        g_object_unref((gpointer)st->model);
+        st->model = NULL;
+    }
     free(st->bound_items);
     free(st->offsets);
     free(st->arena);
@@ -391,13 +561,14 @@ static void blood_vlist_set_long_badge(gpointer lbl, const char *src, size_t len
 
 __attribute__((noinline))
 static void blood_vlist_set_fp_label(
-    gpointer lbl, const char *src, size_t len, uint64_t *cached_fp, char *tmp_buf
+    gpointer lbl, const char *src, size_t len, uint64_t *cached_fp, char *tmp_buf, size_t tmp_cap
 ) {
     uint64_t fp = blood_str_fp(src, len);
     if (fp == *cached_fp) {
         if (len == 0) return;
         const char *cur = gtk_label_get_text(lbl);
-        if (cur != NULL && memcmp(cur, src, len) == 0 && cur[len] == '\0') {
+        // Safe NUL-bounded compare: never reads past NUL of `cur` if `strlen(cur) < len`.
+        if (cur != NULL && strncmp(cur, src, len) == 0 && cur[len] == '\0') {
             return;
         }
     }
@@ -406,9 +577,19 @@ static void blood_vlist_set_fp_label(
         gtk_label_set_text(lbl, "");
         return;
     }
-    memcpy(tmp_buf, src, len);
-    tmp_buf[len] = '\0';
-    gtk_label_set_text(lbl, tmp_buf);
+    if (__builtin_expect(len < tmp_cap, 1)) {
+        memcpy(tmp_buf, src, len);
+        tmp_buf[len] = '\0';
+        gtk_label_set_text(lbl, tmp_buf);
+    } else {
+        char *heap = (char *)malloc(len + 1u);
+        if (heap != NULL) {
+            memcpy(heap, src, len);
+            heap[len] = '\0';
+            gtk_label_set_text(lbl, heap);
+            free(heap);
+        }
+    }
 }
 
 // ---- Self-contained standard LZ4 block codec + 4-slot lazy LRU block cache ----
@@ -756,7 +937,7 @@ static void blood_vlist_update_item(BloodVListState *st, gpointer item, BloodVLi
         base = blood_vlist_get_compressed_row(st, (uint32_t)pos, &total);
         if (__builtin_expect(!base, 0)) return;
     }
-    size_t n = total < 511u ? (size_t)total : 511u;
+    size_t n = (size_t)total;
 
     const char *s_badge = "";
     size_t l_badge = 0;
@@ -798,10 +979,10 @@ static void blood_vlist_update_item(BloodVListState *st, gpointer item, BloodVLi
     }
 
     char tmp[512];
-    blood_vlist_set_fp_label(rw->title, s_title, l_title, &rw->title_fp, tmp);
+    blood_vlist_set_fp_label(rw->title, s_title, l_title, &rw->title_fp, tmp, sizeof(tmp));
 
     uint8_t want_sub_vis = (l_sub > 0 && s_sub[0] != '\0') ? 1u : 0u;
-    blood_vlist_set_fp_label(rw->sub, s_sub, l_sub, &rw->sub_fp, tmp);
+    blood_vlist_set_fp_label(rw->sub, s_sub, l_sub, &rw->sub_fp, tmp, sizeof(tmp));
     if (__builtin_expect(want_sub_vis != rw->sub_vis, 0)) {
         rw->sub_vis = want_sub_vis;
         gtk_widget_set_visible(rw->sub, want_sub_vis);
@@ -873,6 +1054,8 @@ uint64_t blood_gtk_vlist_new(uint32_t slot) {
     }
     BloodVListModel *model = (BloodVListModel *)g_object_new(blood_vlist_model_get_type(), NULL);
     model->row_count = 0;
+    // Retain our own strong ref on `model` so replacing the ListView's model can never dangle `st->model`.
+    g_object_ref((gpointer)model);
     gpointer sel = gtk_single_selection_new((gpointer)model);
     gpointer fac = gtk_signal_list_item_factory_new();
     BloodVListState *st = (BloodVListState *)calloc(1, sizeof(BloodVListState));
@@ -1205,6 +1388,7 @@ void blood_gtk_vlist_set_rows(uint64_t lv_u64, const uint8_t *bytes, size_t byte
 
     uint32_t old_count = st->row_count;
     if (bytes == NULL || bytes_len == 0) {
+        blood_vlist_model_drop_tail_items(st->model, 0);
         st->row_count = 0;
         st->arena_len = 0;
         st->model->row_count = 0;
@@ -1295,6 +1479,9 @@ void blood_gtk_vlist_set_rows(uint64_t lv_u64, const uint8_t *bytes, size_t byte
 #endif
     }
 
+    if (count < old_count) {
+        blood_vlist_model_drop_tail_items(st->model, count);
+    }
     st->row_count = count;
     st->model->row_count = count;
     uint64_t gen = ++st->generation;

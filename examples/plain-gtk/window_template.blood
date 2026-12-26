@@ -13,38 +13,38 @@ pub fn WindowTemplate.load(ui_xml: str) -> WindowTemplate needs { gtk.Sys } fail
 }
 
 /// `<object class="GtkBox" id="root_box">`
-pub fn WindowTemplate.root_box(t: WindowTemplate) -> gobject.Owned<gtk.BoxWidget> needs { gtk.Sys } fails { gobject.GError } {
-    t.template.get<gtk.BoxWidget>("root_box")?
+pub fn WindowTemplate.root_box(t: WindowTemplate) -> gobject.Owned<gtk.BoxWidget> needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {
+    t.template.get_checked<gtk.BoxWidget>("root_box", "GtkBox")?
 }
 
 /// `<object class="GtkLabel" id="title_lbl">`
-pub fn WindowTemplate.title_lbl(t: WindowTemplate) -> gobject.Owned<gtk.Label> needs { gtk.Sys } fails { gobject.GError } {
-    t.template.get<gtk.Label>("title_lbl")?
+pub fn WindowTemplate.title_lbl(t: WindowTemplate) -> gobject.Owned<gtk.Label> needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {
+    t.template.get_checked<gtk.Label>("title_lbl", "GtkLabel")?
 }
 
 /// `<object class="GtkLabel" id="subtitle_lbl">`
-pub fn WindowTemplate.subtitle_lbl(t: WindowTemplate) -> gobject.Owned<gtk.Label> needs { gtk.Sys } fails { gobject.GError } {
-    t.template.get<gtk.Label>("subtitle_lbl")?
+pub fn WindowTemplate.subtitle_lbl(t: WindowTemplate) -> gobject.Owned<gtk.Label> needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {
+    t.template.get_checked<gtk.Label>("subtitle_lbl", "GtkLabel")?
 }
 
 /// `<object class="GtkLabel" id="clicks_lbl">`
-pub fn WindowTemplate.clicks_lbl(t: WindowTemplate) -> gobject.Owned<gtk.Label> needs { gtk.Sys } fails { gobject.GError } {
-    t.template.get<gtk.Label>("clicks_lbl")?
+pub fn WindowTemplate.clicks_lbl(t: WindowTemplate) -> gobject.Owned<gtk.Label> needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {
+    t.template.get_checked<gtk.Label>("clicks_lbl", "GtkLabel")?
 }
 
 /// `<object class="GtkBox" id="btn_row">`
-pub fn WindowTemplate.btn_row(t: WindowTemplate) -> gobject.Owned<gtk.BoxWidget> needs { gtk.Sys } fails { gobject.GError } {
-    t.template.get<gtk.BoxWidget>("btn_row")?
+pub fn WindowTemplate.btn_row(t: WindowTemplate) -> gobject.Owned<gtk.BoxWidget> needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {
+    t.template.get_checked<gtk.BoxWidget>("btn_row", "GtkBox")?
 }
 
 /// `<object class="GtkButton" id="inc_btn">`
-pub fn WindowTemplate.inc_btn(t: WindowTemplate) -> gobject.Owned<gtk.Button> needs { gtk.Sys } fails { gobject.GError } {
-    t.template.get<gtk.Button>("inc_btn")?
+pub fn WindowTemplate.inc_btn(t: WindowTemplate) -> gobject.Owned<gtk.Button> needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {
+    t.template.get_checked<gtk.Button>("inc_btn", "GtkButton")?
 }
 
 /// `<object class="GtkButton" id="reset_btn">`
-pub fn WindowTemplate.reset_btn(t: WindowTemplate) -> gobject.Owned<gtk.Button> needs { gtk.Sys } fails { gobject.GError } {
-    t.template.get<gtk.Button>("reset_btn")?
+pub fn WindowTemplate.reset_btn(t: WindowTemplate) -> gobject.Owned<gtk.Button> needs { gtk.Sys, gobject.Sys } fails { gobject.GError } {
+    t.template.get_checked<gtk.Button>("reset_btn", "GtkButton")?
 }
 
 /// Release the underlying `GtkBuilder` template cleanly.

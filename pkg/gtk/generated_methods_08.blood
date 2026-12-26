@@ -99,15 +99,15 @@ pub fn TextBuffer.get_max_undo_levels(obj: gobject.Handle) -> u32 needs { GirSys
 pub fn TextBuffer.get_modified(obj: gobject.Handle) -> bool needs { GirSys } { GirSys.gtk_text_buffer_get_modified(obj.raw()) != 0i32 }
 pub fn TextBuffer.get_selection_bound(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_text_buffer_get_selection_bound(obj.raw())) }
 pub fn TextBuffer.get_tag_table(obj: gobject.Handle) -> gobject.Handle needs { GirSys } { gobject.Handle.from_raw(GirSys.gtk_text_buffer_get_tag_table(obj.raw())) }
-pub fn TextBuffer.insert_at_cursor(obj: gobject.Handle, text: str, len: i32) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_text_buffer_insert_at_cursor(obj.raw(), gir_to_cstr(text), len) } }
-pub fn TextBuffer.insert_interactive_at_cursor(obj: gobject.Handle, text: str, len: i32, default_editable: bool) -> bool needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_text_buffer_insert_interactive_at_cursor(obj.raw(), gir_to_cstr(text), len, if default_editable { 1i32 } else { 0i32 }) != 0i32 } }
+pub fn TextBuffer.insert_at_cursor(obj: gobject.Handle, text: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_text_buffer_insert_at_cursor(obj.raw(), gir_to_cstr(text), -1i32) } }
+pub fn TextBuffer.insert_interactive_at_cursor(obj: gobject.Handle, text: str, default_editable: bool) -> bool needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_text_buffer_insert_interactive_at_cursor(obj.raw(), gir_to_cstr(text), -1i32, if default_editable { 1i32 } else { 0i32 }) != 0i32 } }
 pub fn TextBuffer.redo(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_text_buffer_redo(obj.raw()) }
 pub fn TextBuffer.remove_commit_notify(obj: gobject.Handle, commit_notify_handler: u32) needs { GirSys } { GirSys.gtk_text_buffer_remove_commit_notify(obj.raw(), commit_notify_handler) }
 pub fn TextBuffer.remove_selection_clipboard(obj: gobject.Handle, clipboard: gobject.Handle) needs { GirSys } { GirSys.gtk_text_buffer_remove_selection_clipboard(obj.raw(), clipboard.raw()) }
 pub fn TextBuffer.set_enable_undo(obj: gobject.Handle, enable_undo: bool) needs { GirSys } { GirSys.gtk_text_buffer_set_enable_undo(obj.raw(), if enable_undo { 1i32 } else { 0i32 }) }
 pub fn TextBuffer.set_max_undo_levels(obj: gobject.Handle, max_undo_levels: u32) needs { GirSys } { GirSys.gtk_text_buffer_set_max_undo_levels(obj.raw(), max_undo_levels) }
 pub fn TextBuffer.set_modified(obj: gobject.Handle, setting: bool) needs { GirSys } { GirSys.gtk_text_buffer_set_modified(obj.raw(), if setting { 1i32 } else { 0i32 }) }
-pub fn TextBuffer.set_text(obj: gobject.Handle, text: str, len: i32) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_text_buffer_set_text(obj.raw(), gir_to_cstr(text), len) } }
+pub fn TextBuffer.set_text(obj: gobject.Handle, text: str) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_text_buffer_set_text(obj.raw(), gir_to_cstr(text), -1i32) } }
 pub fn TextBuffer.undo(obj: gobject.Handle) needs { GirSys } { GirSys.gtk_text_buffer_undo(obj.raw()) }
 pub fn TextTag.new(name: Option<str>) -> gobject.Owned<TextTag> needs { GirSys } fails { gobject.GError } {
     let raw = provide { std.mem.Arena } { GirSys.gtk_text_tag_new(gir_to_opt_cstr(name)) }

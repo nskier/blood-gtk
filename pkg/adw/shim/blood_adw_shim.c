@@ -76,6 +76,7 @@ extern void g_value_unset(BloodGValue *value);
 extern void g_application_release(gpointer app);
 
 // Minimal Libadwaita symbols needed by C helpers & signal callbacks
+extern gboolean gtk_init_check(void);
 extern void adw_init(void);
 extern gpointer adw_application_new(const char *app_id, gint flags);
 extern gpointer adw_application_window_new(gpointer app);
@@ -162,6 +163,7 @@ static void on_view_stack_visible(gpointer stack, gpointer pspec, gpointer user_
 // ---- Minimal direct-API compatibility constructors & lifecycle ----
 BLOOD_COLD
 uint64_t blood_adw_app_new(const uint8_t *id_ptr, size_t id_len, int32_t flags) {
+    if (!gtk_init_check()) return 0;
     adw_init();
     BLOOD_CSTR_ENTER(id_ptr, id_len, app_id);
     gpointer app = adw_application_new(id_len > 0 ? app_id : NULL, flags);

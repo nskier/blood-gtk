@@ -93,8 +93,8 @@ pub fn Builder.new_from_resource(resource_path: str) -> gobject.Owned<Builder> n
     let raw = provide { std.mem.Arena } { GirSys.gtk_builder_new_from_resource(gir_to_cstr(resource_path)) }
     gobject.adopt_full<Builder>(raw, "GtkBuilder")?
 }
-pub fn Builder.new_from_string(string: str, length: i64) -> gobject.Owned<Builder> needs { GirSys } fails { gobject.GError } {
-    let raw = provide { std.mem.Arena } { GirSys.gtk_builder_new_from_string(gir_to_cstr(string), std.ffi.CSsize.from_i64(length)) }
+pub fn Builder.new_from_string(string: str) -> gobject.Owned<Builder> needs { GirSys } fails { gobject.GError } {
+    let raw = provide { std.mem.Arena } { GirSys.gtk_builder_new_from_string(gir_to_cstr(string), std.ffi.CSsize.from_i64(-1i64)) }
     gobject.adopt_full<Builder>(raw, "GtkBuilder")?
 }
 pub fn Builder.expose_object(obj: gobject.Handle, name: str, object: gobject.Handle) needs { GirSys } { provide { std.mem.Arena } { GirSys.gtk_builder_expose_object(obj.raw(), gir_to_cstr(name), object.raw()) } }

@@ -78,6 +78,7 @@ pub extern service Sys {
     fn unref(raw: u64) = "blood_gobj_unref"
     fn is_floating(raw: u64) -> i32 = "blood_gobj_is_floating"
     fn type_name(raw: u64, mut out: [u8]) -> u64 = "blood_gobj_type_name"
+    fn is_a(raw: u64, gtype_name: [u8]) -> i32 = "blood_gobj_is_a"
     fn signal_disconnect(raw: u64, handler_id: u64) = "blood_gobj_signal_disconnect"
     fn connect_void(raw: u64, signal_name: [u8], slot: u32) -> u64 = "blood_gobj_connect_void"
     fn free_ptr(ptr: u64) = "blood_gobj_free"
@@ -87,6 +88,8 @@ pub extern service Sys {
     fn main_pending() -> i32 = "blood_gobj_main_pending"
     fn main_wakeup() = "blood_gobj_main_wakeup"
     fn queued_count() -> u64 = "blood_gobj_queued_count"
+    fn dropped_events() -> u64 = "blood_gobj_dropped_events"
+    fn reset_queue() = "blood_gobj_reset_queue"
     fn poll_events(
         may_block: i32,
         mut out_events: [RawEvent],
@@ -105,16 +108,17 @@ pub extern service Sys {
     fn menu_append(menu: u64, label: [u8], detailed_action: [u8]) = "blood_gobj_menu_append"
     fn menu_clear(menu: u64) = "blood_gobj_menu_clear"
     fn add_action(action_map: u64, name: [u8], slot: u32) -> u64 = "blood_gobj_add_action"
+    fn remove_action(action_map: u64, name: [u8]) = "blood_gobj_remove_action"
 }
 
 /// Adopt a newly constructed GObject pointer, sinking any floating reference into a `+1` `Owned<T>`.
 pub fn adopt_floating<T>(raw: u64, what: str) -> Owned<T> needs { Sys } fails { GError } {
     if raw == 0u64 {
-        fail GError.NullObject { what: what.clone() }
+        fail .NullObject { what: what.clone() }
     }
     let sunk = Sys.ref_sink(raw)
     if sunk == 0u64 {
-        fail GError.NullObject { what: what.clone() }
+        fail .NullObject { what: what.clone() }
     }
     Owned<T> { raw: sunk }
 }
@@ -122,7 +126,7 @@ pub fn adopt_floating<T>(raw: u64, what: str) -> Owned<T> needs { Sys } fails { 
 /// Adopt a full `+1` non-floating GObject pointer into `Owned<T>` without calling `ref_sink`.
 pub fn adopt_full<T>(raw: u64, what: str) -> Owned<T> fails { GError } {
     if raw == 0u64 {
-        fail GError.NullObject { what: what.clone() }
+        fail .NullObject { what: what.clone() }
     }
     Owned<T> { raw }
 }

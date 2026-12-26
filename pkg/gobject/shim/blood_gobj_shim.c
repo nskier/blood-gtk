@@ -43,6 +43,8 @@ extern gpointer g_object_ref_sink(gpointer object);
 extern void g_object_unref(gpointer object);
 extern int g_object_is_floating(gpointer object);
 extern const char *g_type_name_from_instance(gpointer instance);
+extern unsigned long g_type_from_name(const char *name);
+extern int g_type_check_instance_is_a(gpointer instance, unsigned long iface_type);
 extern unsigned long g_signal_connect_data(
     gpointer instance,
     const char *detailed_signal,
@@ -65,9 +67,10 @@ extern void g_menu_append(gpointer menu, const char *label, const char *detailed
 extern void g_menu_remove_all(gpointer menu);
 extern gpointer g_simple_action_new(const char *name, gpointer param_type);
 extern void g_action_map_add_action(gpointer action_map, gpointer action);
+extern void g_action_map_remove_action(gpointer action_map, const char *action_name);
 
 // ---- Shared Event Queue (matches Blood @repr(C) gobject.RawEvent) ----
-// Lazily allocated on first event so idle binaries have ~88 bytes of .bss (down from 98 KB)
+// Lazily allocated on first event so idle binaries have ~112 bytes of .bss (down from 98 KB)
 // and zero unused text-buffer memory until a text event is actually pushed.
 typedef struct {
     uint32_t kind;
@@ -92,7 +95,20 @@ static _Atomic uint32_t g_ev_count = 0;
 static uint8_t *g_text_buf = NULL;
 static uint32_t g_text_cap = 0;
 static uint32_t g_text_len = 0;
+static _Atomic uint32_t g_close_pending = 0;
+static uint32_t g_close_slot = 0;
+static _Atomic uint64_t g_dropped_events = 0;
 static int32_t g_suppress_depth = 0;
+
+// Back off `max_len` to a valid UTF-8 codepoint boundary so truncation never splits a scalar.
+static size_t blood_utf8_floor(const char *ptr, size_t full_len, size_t max_len) {
+    if (max_len >= full_len) return full_len;
+    size_t n = max_len;
+    while (n > 0 && (((uint8_t)ptr[n] & 0xC0u) == 0x80u)) {
+        n -= 1u;
+    }
+    return n;
+}
 
 void blood_gobj_begin_batch(void) {
     g_suppress_depth += 1;
@@ -133,12 +149,39 @@ void blood_gobj_push_event(
 ) {
     pthread_mutex_lock(&g_ev_mu);
     uint32_t cnt = atomic_load_explicit(&g_ev_count, memory_order_relaxed);
+
+    // Coalesce frame-tick events (EV_TICK = 10) in place so ticks never flood or starve the queue.
+    if (kind == 10u) {
+        for (uint32_t i = cnt; i > 0; --i) {
+            if (g_ev_buf[i - 1u].kind == 10u && g_ev_buf[i - 1u].slot == slot) {
+                g_ev_buf[i - 1u].a = a;
+                g_ev_buf[i - 1u].b = b;
+                pthread_mutex_unlock(&g_ev_mu);
+                return;
+            }
+        }
+    }
+
+    // Lifecycle close requests (EV_CLOSE_REQUEST = 7) are NEVER dropped even under a full queue.
+    if (kind == 7u && cnt >= (uint32_t)BLOOD_EV_MAX_CAP) {
+        g_close_slot = slot;
+        atomic_store_explicit(&g_close_pending, 1u, memory_order_release);
+        pthread_mutex_unlock(&g_ev_mu);
+        return;
+    }
+
     if (__builtin_expect(cnt < (uint32_t)BLOOD_EV_MAX_CAP, 1)) {
         if (__builtin_expect(cnt >= g_ev_cap, 0)) {
             if (!blood_buf_grow(
                 (void **)&g_ev_buf, &g_ev_cap, cnt + 1u,
                 (uint32_t)BLOOD_EV_INIT_CAP, (uint32_t)BLOOD_EV_MAX_CAP, sizeof(BloodRawEvent)
             )) {
+                if (kind == 7u) {
+                    g_close_slot = slot;
+                    atomic_store_explicit(&g_close_pending, 1u, memory_order_release);
+                } else {
+                    atomic_fetch_add_explicit(&g_dropped_events, 1ULL, memory_order_relaxed);
+                }
                 pthread_mutex_unlock(&g_ev_mu);
                 return;
             }
@@ -147,7 +190,13 @@ void blood_gobj_push_event(
         uint32_t copy_len = 0;
         if (__builtin_expect(text_ptr != NULL && text_len > 0, 0)) {
             uint32_t avail = (uint32_t)BLOOD_TEXT_MAX_CAP - g_text_len;
-            copy_len = text_len > (size_t)avail ? avail : (uint32_t)text_len;
+            size_t want = text_len > (size_t)avail
+                ? blood_utf8_floor(text_ptr, text_len, (size_t)avail)
+                : text_len;
+            if (want < text_len) {
+                atomic_fetch_add_explicit(&g_dropped_events, 1ULL, memory_order_relaxed);
+            }
+            copy_len = (uint32_t)want;
             if (copy_len > 0) {
                 uint32_t need = g_text_len + copy_len;
                 if (__builtin_expect(need > g_text_cap, 0)) {
@@ -156,6 +205,7 @@ void blood_gobj_push_event(
                         (uint32_t)BLOOD_TEXT_INIT_CAP, (uint32_t)BLOOD_TEXT_MAX_CAP, 1u
                     )) {
                         copy_len = 0;
+                        atomic_fetch_add_explicit(&g_dropped_events, 1ULL, memory_order_relaxed);
                     }
                 }
                 if (copy_len > 0) {
@@ -173,6 +223,8 @@ void blood_gobj_push_event(
             .text_len = copy_len,
         };
         atomic_store_explicit(&g_ev_count, cnt + 1u, memory_order_release);
+    } else {
+        atomic_fetch_add_explicit(&g_dropped_events, 1ULL, memory_order_relaxed);
     }
     pthread_mutex_unlock(&g_ev_mu);
 }
@@ -188,8 +240,10 @@ void blood_gobj_push_event_cstr(
     blood_gobj_push_event(kind, slot, a, b, cstr, n);
 }
 
-// Drain queued events into Blood-provided slices.
-// Lock-free fast return when the queue is empty.
+// Drain queued events atomically with their text payloads into Blood-provided slices.
+// Never returns an event whose text payload does not fit into `out_text_cap` (unless
+// a single event itself exceeds `out_text_cap`, in which case it is UTF-8-safely clamped).
+// Remaining events and text payloads are compacted and rebased for the next drain call.
 __attribute__((noinline))
 uint64_t blood_gobj_drain_events(
     BloodRawEvent *out_events,
@@ -198,46 +252,125 @@ uint64_t blood_gobj_drain_events(
     size_t out_text_cap,
     uint64_t *out_text_written
 ) {
-    if (atomic_load_explicit(&g_ev_count, memory_order_acquire) == 0u) {
+    if (atomic_load_explicit(&g_ev_count, memory_order_acquire) == 0u
+        && atomic_load_explicit(&g_close_pending, memory_order_acquire) == 0u) {
         if (out_text_written != NULL) {
             *out_text_written = 0;
         }
         return 0;
     }
+    if (out_events_cap == 0 || out_events == NULL) {
+        if (out_text_written != NULL) {
+            *out_text_written = 0;
+        }
+        return 0;
+    }
+
     pthread_mutex_lock(&g_ev_mu);
+    uint32_t emitted = 0;
+    size_t out_tlen = 0;
+
+    // Emit any guaranteed overflow close-request first so lifecycle exit is never starved.
+    if (__builtin_expect(atomic_load_explicit(&g_close_pending, memory_order_relaxed) != 0u, 0)) {
+        out_events[emitted++] = (BloodRawEvent){
+            .kind = 7u,
+            .slot = g_close_slot,
+            .a = 0,
+            .b = 0,
+            .text_off = 0,
+            .text_len = 0,
+        };
+        atomic_store_explicit(&g_close_pending, 0u, memory_order_release);
+    }
+
     uint32_t cnt = atomic_load_explicit(&g_ev_count, memory_order_relaxed);
-    uint32_t n = cnt;
-    if ((size_t)n > out_events_cap) {
-        n = (uint32_t)out_events_cap;
+    uint32_t consumed = 0;
+    while (consumed < cnt && (size_t)emitted < out_events_cap) {
+        BloodRawEvent ev = g_ev_buf[consumed];
+        uint32_t elen = ev.text_len;
+        if (elen > 0u) {
+            if (out_text == NULL || out_text_cap == 0u) {
+                if (emitted > 0u) break;
+                ev.text_off = 0u;
+                ev.text_len = 0u;
+                atomic_fetch_add_explicit(&g_dropped_events, 1ULL, memory_order_relaxed);
+            } else if (out_tlen + (size_t)elen > out_text_cap) {
+                if (emitted > 0u) {
+                    // Leave this event and all subsequent ones intact for the next drain!
+                    break;
+                }
+                // Single event's payload exceeds the entire caller buffer: UTF-8-safe clamp.
+                const char *src = (const char *)(g_text_buf + ev.text_off);
+                size_t safe_len = blood_utf8_floor(src, (size_t)elen, out_text_cap);
+                if (safe_len > 0u) {
+                    memcpy(out_text, src, safe_len);
+                }
+                ev.text_off = 0u;
+                ev.text_len = (uint32_t)safe_len;
+                out_tlen = safe_len;
+                atomic_fetch_add_explicit(&g_dropped_events, 1ULL, memory_order_relaxed);
+            } else {
+                memcpy(out_text + out_tlen, g_text_buf + ev.text_off, (size_t)elen);
+                ev.text_off = (uint32_t)out_tlen;
+                ev.text_len = elen;
+                out_tlen += (size_t)elen;
+            }
+        } else {
+            ev.text_off = 0u;
+        }
+        out_events[emitted++] = ev;
+        consumed++;
     }
-    if (n > 0 && out_events != NULL) {
-        memcpy(out_events, g_ev_buf, (size_t)n * sizeof(BloodRawEvent));
-    }
-    uint32_t tlen = g_text_len;
-    if ((size_t)tlen > out_text_cap) {
-        tlen = (uint32_t)out_text_cap;
-    }
-    if (tlen > 0 && out_text != NULL && g_text_buf != NULL) {
-        memcpy(out_text, g_text_buf, tlen);
-    }
+
     if (out_text_written != NULL) {
-        *out_text_written = (uint64_t)tlen;
+        *out_text_written = (uint64_t)out_tlen;
     }
-    // Preserve overflow events if caller buffer was smaller than queued count.
-    if (__builtin_expect(n < cnt, 0)) {
-        uint32_t rem = cnt - n;
-        memmove(g_ev_buf, g_ev_buf + n, (size_t)rem * sizeof(BloodRawEvent));
+
+    // Compact remaining unconsumed events AND rebase their text payloads cleanly.
+    if (__builtin_expect(consumed < cnt, 0)) {
+        uint32_t rem = cnt - consumed;
+        uint32_t new_tlen = 0;
+        for (uint32_t i = 0; i < rem; ++i) {
+            BloodRawEvent ev = g_ev_buf[consumed + i];
+            if (ev.text_len > 0u && g_text_buf != NULL) {
+                if (new_tlen != ev.text_off) {
+                    memmove(g_text_buf + new_tlen, g_text_buf + ev.text_off, (size_t)ev.text_len);
+                }
+                ev.text_off = new_tlen;
+                new_tlen += ev.text_len;
+            } else {
+                ev.text_off = 0u;
+            }
+            g_ev_buf[i] = ev;
+        }
+        g_text_len = new_tlen;
         atomic_store_explicit(&g_ev_count, rem, memory_order_release);
     } else {
         atomic_store_explicit(&g_ev_count, 0u, memory_order_release);
         g_text_len = 0;
     }
     pthread_mutex_unlock(&g_ev_mu);
-    return (uint64_t)n;
+    return (uint64_t)emitted;
 }
 
 uint64_t blood_gobj_queued_count(void) {
-    return (uint64_t)atomic_load_explicit(&g_ev_count, memory_order_acquire);
+    return (uint64_t)atomic_load_explicit(&g_ev_count, memory_order_acquire)
+         + (uint64_t)atomic_load_explicit(&g_close_pending, memory_order_acquire);
+}
+
+uint64_t blood_gobj_dropped_events(void) {
+    return atomic_load_explicit(&g_dropped_events, memory_order_relaxed);
+}
+
+BLOOD_COLD
+void blood_gobj_reset_queue(void) {
+    pthread_mutex_lock(&g_ev_mu);
+    atomic_store_explicit(&g_ev_count, 0u, memory_order_release);
+    atomic_store_explicit(&g_close_pending, 0u, memory_order_release);
+    atomic_store_explicit(&g_dropped_events, 0ULL, memory_order_relaxed);
+    g_text_len = 0;
+    g_close_slot = 0;
+    pthread_mutex_unlock(&g_ev_mu);
 }
 
 // ---- Refcounting helpers ----
@@ -271,6 +404,17 @@ uint64_t blood_gobj_type_name(uint64_t raw, uint8_t *out, size_t out_cap) {
     if (len > out_cap) len = out_cap;
     memcpy(out, name, len);
     return (uint64_t)len;
+}
+
+BLOOD_COLD
+int32_t blood_gobj_is_a(uint64_t raw, const uint8_t *name_ptr, size_t name_len) {
+    if (raw == 0 || name_ptr == NULL || name_len == 0 || name_len >= 128) return 0;
+    char buf[128];
+    memcpy(buf, name_ptr, name_len);
+    buf[name_len] = '\0';
+    unsigned long gt = g_type_from_name(buf);
+    if (gt == 0UL) return 0;
+    return g_type_check_instance_is_a((gpointer)(uintptr_t)raw, gt) ? 1 : 0;
 }
 
 BLOOD_COLD
@@ -329,7 +473,8 @@ uint64_t blood_gobj_poll_events(
     size_t out_text_cap,
     uint64_t *out_text_written
 ) {
-    if (atomic_load_explicit(&g_ev_count, memory_order_acquire) == 0u) {
+    if (atomic_load_explicit(&g_ev_count, memory_order_acquire) == 0u
+        && atomic_load_explicit(&g_close_pending, memory_order_acquire) == 0u) {
         g_main_context_iteration(NULL, may_block ? 1 : 0);
     }
     // Coalesce immediately ready sources (up to 64 iterations to avoid starving Blood).
@@ -486,4 +631,16 @@ uint64_t blood_gobj_add_action(
     g_action_map_add_action((gpointer)(uintptr_t)action_map, act);
     g_object_unref(act); // action_map now owns the GSimpleAction
     return 1u;
+}
+
+BLOOD_COLD
+void blood_gobj_remove_action(
+    uint64_t action_map,
+    const uint8_t *name_ptr, size_t name_len
+) {
+    if (!action_map || name_len == 0) return;
+    char *name = blood_gobj_dup_cstr(name_ptr, name_len);
+    if (!name) return;
+    g_action_map_remove_action((gpointer)(uintptr_t)action_map, name);
+    free(name);
 }

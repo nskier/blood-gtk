@@ -194,13 +194,22 @@ extern gboolean g_main_context_iteration(gpointer context, gboolean may_block);
 extern gboolean g_main_context_pending(gpointer context);
 extern void g_usleep(unsigned long microseconds);
 extern void g_free(gpointer mem);
-extern gboolean g_application_register(gpointer app, gpointer cancellable, void **error);
+typedef struct {
+    uint32_t domain;
+    int32_t code;
+    char *message;
+} BloodGError;
+
+extern void g_error_free(BloodGError *error);
+extern gboolean g_application_register(gpointer app, gpointer cancellable, BloodGError **error);
 extern void g_application_hold(gpointer app);
 extern void g_application_release(gpointer app);
 extern char *g_file_get_path(gpointer file);
+extern char *g_file_get_uri(gpointer file);
 
 // GTK4 / GDK4 / GSK4 / Cairo symbols genuinely needed by C helpers & callbacks
-extern void gtk_init(void);
+extern gboolean gtk_init_check(void);
+extern GQuark gtk_dialog_error_quark(void);
 extern gpointer gdk_display_get_default(void);
 extern int64_t gdk_frame_clock_get_frame_time(gpointer clock);
 
@@ -235,17 +244,20 @@ extern gint gtk_list_box_row_get_index(gpointer row);
 extern gpointer gtk_css_provider_new(void);
 extern void gtk_css_provider_load_from_string(gpointer provider, const char *css);
 extern void gtk_style_context_add_provider_for_display(gpointer display, gpointer provider, guint priority);
+extern void gtk_style_context_remove_provider_for_display(gpointer display, gpointer provider);
+extern gpointer gtk_builder_new(void);
+extern gboolean gtk_builder_add_from_string(gpointer builder, const char *buffer, ptrdiff_t length, BloodGError **error);
 extern gpointer gtk_builder_get_object(gpointer builder, const char *name);
 
 extern gpointer gtk_file_dialog_new(void);
 extern void gtk_file_dialog_set_title(gpointer dlg, const char *title);
 extern void gtk_file_dialog_set_initial_name(gpointer dlg, const char *name);
 extern void gtk_file_dialog_open(gpointer dlg, gpointer parent, gpointer cancellable, GAsyncReadyCallback cb, gpointer data);
-extern gpointer gtk_file_dialog_open_finish(gpointer dlg, gpointer res, void **err);
+extern gpointer gtk_file_dialog_open_finish(gpointer dlg, gpointer res, BloodGError **err);
 extern void gtk_file_dialog_save(gpointer dlg, gpointer parent, gpointer cancellable, GAsyncReadyCallback cb, gpointer data);
-extern gpointer gtk_file_dialog_save_finish(gpointer dlg, gpointer res, void **err);
+extern gpointer gtk_file_dialog_save_finish(gpointer dlg, gpointer res, BloodGError **err);
 extern void gtk_file_dialog_select_folder(gpointer dlg, gpointer parent, gpointer cancellable, GAsyncReadyCallback cb, gpointer data);
-extern gpointer gtk_file_dialog_select_folder_finish(gpointer dlg, gpointer res, void **err);
+extern gpointer gtk_file_dialog_select_folder_finish(gpointer dlg, gpointer res, BloodGError **err);
 
 extern gpointer gtk_drawing_area_new(void);
 extern void gtk_drawing_area_set_content_width(gpointer area, gint width);
@@ -470,22 +482,24 @@ uint64_t blood_gtk_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot) {
     return blood_gtk_connect_slot(obj, tbl[kind - 1u].sig, tbl[kind - 1u].cb, slot);
 }
 
-// ---- Plain GTK4 Application, CSS, Builder get_object ----
+// ---- Plain GTK4 Application, CSS, Builder from_string / get_object ----
 __attribute__((noinline)) BLOOD_COLD
 uint64_t blood_gtk_app_finish(gpointer app) {
     if (!app) return 0;
-    void *err = NULL;
+    BloodGError *err = NULL;
     if (!g_application_register(app, NULL, &err)) {
+        if (err) g_error_free(err);
         g_object_unref(app);
         return 0;
     }
+    if (err) g_error_free(err);
     g_application_hold(app);
     return (uint64_t)(uintptr_t)app;
 }
 
 BLOOD_COLD
 uint64_t blood_gtk_app_new(const uint8_t *id_ptr, size_t id_len, int32_t flags) {
-    gtk_init();
+    if (!gtk_init_check()) return 0;
     BLOOD_CSTR_ENTER(id_ptr, id_len, app_id);
     gpointer app = gtk_application_new(id_len > 0 ? app_id : NULL, flags);
     BLOOD_CSTR_EXIT(app_id);
@@ -512,17 +526,43 @@ void blood_gtk_app_set_accel(
     BLOOD_CSTR_EXIT(act);
 }
 
+static gpointer g_last_css_provider = NULL;
+static gpointer g_last_css_display = NULL;
+
 BLOOD_COLD
 void blood_gtk_apply_css(const uint8_t *ptr, size_t len) {
-    if (len == 0) return;
     gpointer display = gdk_display_get_default();
     if (!display) return;
+    if (g_last_css_provider != NULL && g_last_css_display == display) {
+        gtk_style_context_remove_provider_for_display(display, g_last_css_provider);
+        g_object_unref(g_last_css_provider);
+        g_last_css_provider = NULL;
+        g_last_css_display = NULL;
+    }
+    if (len == 0) return;
     BLOOD_CSTR_ENTER(ptr, len, css);
     gpointer prov = gtk_css_provider_new();
     gtk_css_provider_load_from_string(prov, css);
     gtk_style_context_add_provider_for_display(display, prov, 600u);
-    g_object_unref(prov);
+    g_last_css_provider = prov; // retained until replaced so removal is clean
+    g_last_css_display = display;
     BLOOD_CSTR_EXIT(css);
+}
+
+BLOOD_COLD
+uint64_t blood_gtk_builder_from_string(const uint8_t *ptr, size_t len) {
+    if (ptr == NULL || len == 0) return 0;
+    gpointer builder = gtk_builder_new();
+    if (!builder) return 0;
+    BloodGError *err = NULL;
+    gboolean ok = gtk_builder_add_from_string(builder, (const char *)ptr, (ptrdiff_t)len, &err);
+    if (!ok) {
+        if (err) g_error_free(err);
+        g_object_unref(builder);
+        return 0;
+    }
+    if (err) g_error_free(err);
+    return (uint64_t)(uintptr_t)builder;
 }
 
 BLOOD_COLD
@@ -607,7 +647,7 @@ static void on_file_dialog_done(gpointer source, gpointer res, gpointer user_dat
     uint32_t mode = ctx->mode;
     free(ctx);
 
-    void *err = NULL;
+    BloodGError *err = NULL;
     gpointer file = NULL;
     if (mode == 0u) {
         file = gtk_file_dialog_open_finish(source, res, &err);
@@ -618,11 +658,24 @@ static void on_file_dialog_done(gpointer source, gpointer res, gpointer user_dat
     }
     if (file != NULL) {
         char *path = g_file_get_path(file);
+        if (path == NULL) {
+            path = g_file_get_uri(file);
+        }
         blood_gobj_push_event_cstr(13u, slot, 1, (int64_t)mode, path ? path : "");
         g_free(path);
         g_object_unref(file);
     } else {
-        blood_gobj_push_event(13u, slot, 0, (int64_t)mode, NULL, 0);
+        // Distinguish user cancel/dismiss (a=0) from genuine dialog errors (a=-1, text=message).
+        bool is_dismissed = (err == NULL)
+            || (err->domain == gtk_dialog_error_quark() && (err->code == 1 || err->code == 2));
+        if (is_dismissed) {
+            blood_gobj_push_event(13u, slot, 0, (int64_t)mode, NULL, 0);
+        } else {
+            blood_gobj_push_event_cstr(13u, slot, -1, (int64_t)mode, err->message ? err->message : "file dialog failed");
+        }
+    }
+    if (err != NULL) {
+        g_error_free(err);
     }
     g_object_unref(source);
 }

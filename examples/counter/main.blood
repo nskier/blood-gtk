@@ -32,7 +32,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
     let theme_tip = if s.dark { "Switch to Light Mode" } else { "Switch to Dark Mode" }
 
     v.toolbar_view("root", "Blood Counter", "GTK4 + Libadwaita") { mut v =>
-        v.header_button_end("theme_btn", theme_icon, theme_tip, Msg.ToggleDark)
+        v.header_button_end("theme_btn", theme_icon, theme_tip, .ToggleDark)
 
         v.clamp("clamp", 420i32) { mut v =>
             v.vbox("body", 20i32) { mut v =>
@@ -48,14 +48,14 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                 v.align(.Center, .Center)
 
                 v.hbox("actions", 10i32) { mut v =>
-                    v.button("dec", "−${step_label}", Msg.Dec)
+                    v.button("dec", "−${step_label}", .Dec)
                     v.css("pill")
 
-                    v.button("inc", "+${step_label}", Msg.Inc)
+                    v.button("inc", "+${step_label}", .Inc)
                     v.css("pill")
                     v.css("suggested-action")
 
-                    v.button("reset", "Reset", Msg.Reset)
+                    v.button("reset", "Reset", .Reset)
                     v.css("pill")
                     v.sensitive(s.count != 0i64)
                 }
@@ -67,7 +67,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                         "Step by 10",
                         "Increment and decrement in tens",
                         s.step_ten,
-                        { on => Msg.SetStepTen { enabled: on } },
+                        { on => .SetStepTen { enabled: on } },
                     )
                 }
             }

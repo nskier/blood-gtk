@@ -304,7 +304,7 @@ test "signals and properties codegen emits SIGNAL_*, PROP_*, and 0-arg void conn
     assert !g1.content.contains("std.Unsafe")
 }
 
-// Compile-time smoke check mirroring the exact Blood 0.0.23 patterns emitted by codegen.blood.
+// Compile-time smoke check mirroring the exact Blood 0.0.24 patterns emitted by codegen.blood.
 @derive(Copy, Eq) pub struct MockWidget {}
 @derive(Copy, Eq) pub struct MockButton {}
 
@@ -401,8 +401,8 @@ test "direct method & constructor codegen handles strings, bitfields, handles, c
     assert !gm1.content.contains("std.Unsafe")
 }
 
-test "ui template codegen emits typed getters, expanded classes, and signal helpers cleanly" {
-    let ui_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<interface>\n  <object class=\"GtkBox\" id=\"root_box\">\n    <child>\n      <object class=\"GtkLabel\" id=\"title_lbl\"/>\n    </child>\n    <child>\n      <object class=\"AdwSwitchRow\" id=\"dark-row\"/>\n    </child>\n    <child>\n      <object class=\"GtkFlowBox\" id=\"tag_flow\"/>\n    </child>\n    <child>\n      <object class=\"MyCustomUnknownWidget\" id=\"custom_view\"/>\n    </child>\n    <child>\n      <object class=\"GtkButton\">\n        <signal name=\"clicked\" handler=\"ignored_unnamed\"/>\n      </object>\n    </child>\n    <child>\n      <object class=\"GtkButton\" id=\"save_btn\">\n        <signal name=\"clicked\" handler=\"on_save_clicked\"/>\n      </object>\n    </child>\n    <child>\n      <object class=\"AdwBottomSheet\" id=\"type\">\n        <signal name=\"close-attempt\" handler=\"on_sheet_close\"/>\n      </object>\n    </child>\n  </object>\n</interface>"
+test "ui template codegen emits typed getters, expanded classes, and ABI-safe signal helpers" {
+    let ui_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<interface>\n  <object class=\"GtkBox\" id=\"root_box\">\n    <child>\n      <object class=\"GtkLabel\" id=\"title_lbl\"/>\n    </child>\n    <child>\n      <object class=\"AdwSwitchRow\" id=\"dark-row\">\n        <signal name=\"notify::active\" handler=\"on_dark_notify\"/>\n      </object>\n    </child>\n    <child>\n      <object class=\"GtkFlowBox\" id=\"tag_flow\"/>\n    </child>\n    <child>\n      <object class=\"MyCustomUnknownWidget\" id=\"custom_view\"/>\n    </child>\n    <child>\n      <object class=\"GtkButton\">\n        <signal name=\"clicked\" handler=\"ignored_unnamed\"/>\n      </object>\n    </child>\n    <child>\n      <object class=\"GtkButton\" id=\"save_btn\">\n        <signal name=\"clicked\" handler=\"on_save_clicked\"/>\n      </object>\n    </child>\n    <child>\n      <object class=\"AdwBottomSheet\" id=\"type\">\n        <signal name=\"close-attempt\" handler=\"on_sheet_close\"/>\n      </object>\n    </child>\n  </object>\n</interface>"
     let data = std.bytes.of_str(ui_xml)
     let g1 = generate_ui_template(data, "main_view.ui", "demo_app", "MainView")
     let g2 = generate_ui_template(data, "main_view.ui", "demo_app", "MainView")
@@ -410,19 +410,23 @@ test "ui template codegen emits typed getters, expanded classes, and signal help
     assert g1.content == g2.content
     assert g1.stats.objects_found == 7u64
     assert g1.stats.getters_emitted == 7u64
-    assert g1.stats.signals_found == 2u64
+    assert g1.stats.signals_found == 3u64
     assert g1.stats.signal_helpers_emitted == 2u64
     assert g1.content.contains("namespace demo_app\n")
     assert g1.content.contains("pub linear struct MainView {")
-    assert g1.content.contains("pub fn MainView.root_box(t: MainView) -> gobject.Owned<gtk.BoxWidget>")
+    assert g1.content.contains("pub fn MainView.root_box(t: MainView) -> gobject.Owned<gtk.BoxWidget> needs { gtk.Sys, gobject.Sys }")
+    assert g1.content.contains("t.template.get_checked<gtk.BoxWidget>(\"root_box\", \"GtkBox\")?")
     assert g1.content.contains("pub fn MainView.dark_row(t: MainView) -> gobject.Owned<adw.SwitchRow>")
     assert g1.content.contains("pub fn MainView.tag_flow(t: MainView) -> gobject.Owned<gtk.FlowBox>")
-    assert g1.content.contains("pub fn MainView.custom_view(t: MainView) -> gobject.Owned<gtk.Widget>")
+    assert g1.content.contains("t.template.get_checked<gtk.Widget>(\"custom_view\", \"GtkWidget\")?")
     assert g1.content.contains("pub fn MainView.type_(t: MainView) -> gobject.Owned<adw.BottomSheet>")
     assert g1.content.contains("pub const MainView.SIGNAL_ON_SAVE_CLICKED: str = \"clicked\"")
     assert g1.content.contains("pub fn MainView.connect_on_save_clicked(t: MainView, slot: u32) -> u64 needs { gtk.Sys, gobject.Sys } fails { gobject.GError }")
     assert g1.content.contains("pub const MainView.SIGNAL_ON_SHEET_CLOSE: str = \"close-attempt\"")
     assert g1.content.contains("pub fn MainView.connect_on_sheet_close(")
+    // Non-void `notify::active` emits its constant only, NEVER an unsafe connect_void wrapper!
+    assert g1.content.contains("pub const MainView.SIGNAL_ON_DARK_NOTIFY: str = \"notify::active\"")
+    assert !g1.content.contains("connect_on_dark_notify")
     assert !g1.content.contains("ignored_unnamed")
     assert !g1.content.contains("std.Unsafe")
 }
