@@ -36,7 +36,11 @@ run_with_display() {
     if [[ -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ]]; then
         GSK_RENDERER="${GSK_RENDERER:-cairo}" "$@"
     elif command -v xvfb-run >/dev/null 2>&1; then
-        GSK_RENDERER=cairo xvfb-run -a -s "-screen 0 1280x800x24" "$@"
+        if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]] && command -v dbus-run-session >/dev/null 2>&1; then
+            GTK_A11Y=none GSK_RENDERER=cairo dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" "$@"
+        else
+            GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a -s "-screen 0 1280x800x24" "$@"
+        fi
     else
         echo "ERROR: neither display nor xvfb-run available for live GTK4 tests" >&2
         exit 1

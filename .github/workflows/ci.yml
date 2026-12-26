@@ -16,8 +16,9 @@ jobs:
         run: |
           dnf install -y --setopt=install_weak_deps=False \
             git clang lld curl tar gzip diffutils grep pkgconf-pkg-config \
-            compiler-rt xorg-x11-server-Xvfb \
+            compiler-rt xorg-x11-server-Xvfb dbus-daemon adwaita-icon-theme dejavu-sans-fonts \
             gtk4-devel libadwaita-devel
+          dbus-uuidgen --ensure
 
       - uses: actions/checkout@v4
 
