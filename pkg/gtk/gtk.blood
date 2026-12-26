@@ -71,6 +71,33 @@ pub fn SelectionMode.raw(m: SelectionMode) -> i32 {
     }
 }
 
+/// Pixel memory layout for `gtk.texture_from_pixels` (`GdkMemoryFormat`).
+@derive(Copy, Eq, Hash, Show)
+pub enum PixelFormat {
+    Rgb
+    Rgba
+    Bgra
+    BgraPremultiplied
+    Argb
+}
+
+pub fn PixelFormat.raw(f: PixelFormat) -> i32 {
+    match f {
+        .BgraPremultiplied => 0i32
+        .Bgra => 3i32
+        .Argb => 4i32
+        .Rgba => 5i32
+        .Rgb => 7i32
+    }
+}
+
+pub fn PixelFormat.bytes_per_pixel(f: PixelFormat) -> u64 {
+    match f {
+        .Rgb => 3u64
+        _ => 4u64
+    }
+}
+
 /// Signal kind constants for `Sys.connect_widget`.
 pub const CONN_TOGGLE_BUTTON: u32 = 1u32
 pub const CONN_SWITCH: u32 = 2u32
@@ -79,6 +106,9 @@ pub const CONN_EDITABLE: u32 = 4u32
 pub const CONN_SEARCH_ENTRY: u32 = 5u32
 pub const CONN_SCALE: u32 = 6u32
 pub const CONN_LISTBOX: u32 = 7u32
+pub const CONN_ENTRY_ACTIVATE: u32 = 8u32
+pub const CONN_DROPDOWN: u32 = 9u32
+pub const CONN_APP_ACTIVATE: u32 = 10u32
 
 /// Phantom marker types for compile-time typed `gobject.Owned<T>` widgets.
 @derive(Copy, Eq) pub struct Application {}
@@ -103,6 +133,7 @@ pub const CONN_LISTBOX: u32 = 7u32
 @derive(Copy, Eq) pub struct ListView {}
 @derive(Copy, Eq) pub struct Canvas {}
 @derive(Copy, Eq) pub struct Builder {}
+@derive(Copy, Eq) pub struct Texture {}
 
 /// Low-level C ABI for GTK4 widgets (1:1 direct libgtk-4 symbols + minimal C callback/SWAR shims).
 /// Uncalled direct `"gtk_*"` symbols are 100% dead-code-stripped by LLVM LTO (0 bytes `.text`/`.plt`).
@@ -132,7 +163,13 @@ pub extern service Sys {
     fn widget_get_first_child(w: u64) -> u64 = "gtk_widget_get_first_child"
     fn widget_get_next_sibling(w: u64) -> u64 = "gtk_widget_get_next_sibling"
     fn widget_unparent(w: u64) = "gtk_widget_unparent"
+    fn widget_grab_focus(w: u64) -> i32 = "gtk_widget_grab_focus"
+    fn widget_set_overflow(w: u64, overflow: i32) = "gtk_widget_set_overflow"
+    fn widget_set_can_target(w: u64, can_target: i32) = "gtk_widget_set_can_target"
+    fn widget_set_opacity(w: u64, opacity: f64) = "gtk_widget_set_opacity"
+    fn widget_get_scale_factor(w: u64) -> i32 = "gtk_widget_get_scale_factor"
     fn widget_add_tick(w: u64, slot: u32) -> u32 = "blood_gtk_widget_add_tick"
+    fn widget_connect_first_frame(w: u64, slot: u32) -> u32 = "blood_gtk_widget_connect_first_frame"
     fn widget_remove_tick(w: u64, tick_id: u32) = "gtk_widget_remove_tick_callback"
 
     // Window
@@ -149,6 +186,7 @@ pub extern service Sys {
     fn box_new(orientation: i32, spacing: i32) -> u64 = "blood_gtk_box_new"
     fn box_append(box_h: u64, child: u64) = "gtk_box_append"
     fn box_remove(box_h: u64, child: u64) = "gtk_box_remove"
+    fn box_reorder_child_after(box_h: u64, child: u64, sibling: u64) = "gtk_box_reorder_child_after"
     fn box_set_spacing(box_h: u64, spacing: i32) = "gtk_box_set_spacing"
     fn box_set_homogeneous(box_h: u64, homo: i32) = "gtk_box_set_homogeneous"
 
@@ -183,6 +221,7 @@ pub extern service Sys {
     fn search_entry_new_raw() -> u64 = "gtk_search_entry_new"
     fn search_entry_set_placeholder_raw(ed: u64, @ptr text: [u8]) = "gtk_search_entry_set_placeholder_text"
     fn editable_set_text(ed: u64, text: [u8]) = "blood_gtk_editable_set_text"
+    fn editable_get_text(ed: u64, mut dst: [u8]) -> u64 = "blood_gtk_editable_get_text"
 
     // Scale, ProgressBar, Image, Separator, ScrolledWindow, Stack, ListBox
     fn scale_new_raw(orientation: i32, min: f64, max: f64, step: f64) -> u64 = "gtk_scale_new_with_range"
@@ -204,6 +243,13 @@ pub extern service Sys {
     fn scrolled_window_set_child(sw: u64, child: u64) = "gtk_scrolled_window_set_child"
     fn scrolled_window_set_policy(sw: u64, hp: i32, vp: i32) = "gtk_scrolled_window_set_policy"
     fn scrolled_window_set_min_height(sw: u64, h: i32) = "gtk_scrolled_window_set_min_content_height"
+    fn scrolled_window_get_vadjustment(sw: u64) -> u64 = "gtk_scrolled_window_get_vadjustment"
+    fn scrolled_window_get_hadjustment(sw: u64) -> u64 = "gtk_scrolled_window_get_hadjustment"
+    fn scrolled_connect_scroll(sw: u64, horizontal: i32, slot: u32) -> u64 = "blood_gtk_scrolled_connect_scroll"
+    fn adjustment_get_value(adj: u64) -> f64 = "gtk_adjustment_get_value"
+    fn adjustment_set_value(adj: u64, value: f64) = "gtk_adjustment_set_value"
+    fn adjustment_get_upper(adj: u64) -> f64 = "gtk_adjustment_get_upper"
+    fn adjustment_get_page_size(adj: u64) -> f64 = "gtk_adjustment_get_page_size"
     fn stack_new_raw() -> u64 = "gtk_stack_new"
     fn stack_add_named_raw(stack: u64, child: u64, @ptr name: [u8]) -> u64 = "gtk_stack_add_named"
     fn stack_set_visible_raw(stack: u64, @ptr name: [u8]) = "gtk_stack_set_visible_child_name"
@@ -226,9 +272,11 @@ pub extern service Sys {
     fn vlist_set_rows(lv: u64, rows_tsv: [u8]) = "blood_gtk_vlist_set_rows"
     fn screenshot_widget(widget: u64, path: [u8]) -> i32 = "blood_gtk_screenshot_widget"
 
-    // Plain GTK4 Application, HeaderBar, MenuButton, Shortcuts, FileDialog
+    // Plain GTK4 Application, HeaderBar, MenuButton, Popover, DropDown, Shortcuts, FileDialog
     fn app_new(app_id: [u8], flags: i32) -> u64 = "blood_gtk_app_new"
     fn app_release(app: u64) = "blood_gtk_app_release"
+    fn app_is_remote(app: u64) -> i32 = "g_application_get_is_remote"
+    fn app_activate(app: u64) = "g_application_activate"
     fn app_window_new_raw(app: u64) -> u64 = "gtk_application_window_new"
     fn app_set_accel(app: u64, detailed_action: [u8], accel: [u8]) = "blood_gtk_app_set_accel"
     fn window_set_titlebar(win: u64, bar: u64) = "gtk_window_set_titlebar"
@@ -238,7 +286,39 @@ pub extern service Sys {
     fn header_bar_set_title_widget(hb: u64, w: u64) = "gtk_header_bar_set_title_widget"
     fn menu_button_new_raw() -> u64 = "gtk_menu_button_new"
     fn menu_button_set_icon_raw(mb: u64, @ptr icon: [u8]) = "gtk_menu_button_set_icon_name"
+    fn menu_button_set_label_raw(mb: u64, @ptr label: [u8]) = "gtk_menu_button_set_label"
     fn menu_button_set_menu(mb: u64, menu_model: u64) = "gtk_menu_button_set_menu_model"
+    fn menu_button_set_popover(mb: u64, popover: u64) = "gtk_menu_button_set_popover"
+    fn popover_new_raw() -> u64 = "gtk_popover_new"
+    fn popover_set_child(pop: u64, child: u64) = "gtk_popover_set_child"
+    fn popover_popdown(pop: u64) = "gtk_popover_popdown"
+    fn dropdown_new_raw(model: u64, expr: u64) -> u64 = "gtk_drop_down_new"
+    fn dropdown_set_model(dd: u64, model: u64) = "gtk_drop_down_set_model"
+    fn dropdown_set_selected(dd: u64, pos: u32) = "gtk_drop_down_set_selected"
+    fn dropdown_get_selected(dd: u64) -> u32 = "gtk_drop_down_get_selected"
+
+    // GdkTexture, GtkPicture, GtkOverlay
+    fn texture_from_pixels(
+        pixels: [u8],
+        width: i32,
+        height: i32,
+        format: i32,
+        stride: u64,
+    ) -> u64 = "blood_gtk_texture_from_pixels"
+    fn texture_from_encoded(data: [u8]) -> u64 = "blood_gtk_texture_from_encoded"
+    fn texture_get_width(tex: u64) -> i32 = "gdk_texture_get_width"
+    fn texture_get_height(tex: u64) -> i32 = "gdk_texture_get_height"
+    fn texture_download(tex: u64, mut out: [u8], stride: u64) -> i32 = "blood_gtk_texture_download"
+    fn picture_new_raw() -> u64 = "gtk_picture_new"
+    fn picture_set_paintable(pic: u64, paintable: u64) = "gtk_picture_set_paintable"
+    fn picture_set_content_fit(pic: u64, content_fit: i32) = "gtk_picture_set_content_fit"
+    fn picture_set_can_shrink(pic: u64, can_shrink: i32) = "gtk_picture_set_can_shrink"
+    fn overlay_new_raw() -> u64 = "gtk_overlay_new"
+    fn overlay_set_child(ov: u64, child: u64) = "gtk_overlay_set_child"
+    fn overlay_add_overlay(ov: u64, child: u64) = "gtk_overlay_add_overlay"
+    fn overlay_remove_overlay(ov: u64, child: u64) = "gtk_overlay_remove_overlay"
+    fn overlay_set_measure_overlay(ov: u64, child: u64, measure: i32) = "gtk_overlay_set_measure_overlay"
+    fn overlay_set_clip_overlay(ov: u64, child: u64, clip: i32) = "gtk_overlay_set_clip_overlay"
     fn file_dialog(
         parent_win: u64,
         mode: u32,
@@ -410,4 +490,145 @@ pub fn screenshot_widget(widget: gobject.Handle, path: str) needs { Sys } fails 
     if rc != 0i32 {
         fail .IoFailed { detail: "screenshot_widget failed with code ${rc}" }
     }
+}
+
+/// Create a `GdkTexture` from raw CPU pixel bytes (`width * height * bpp`).
+pub fn texture_from_pixels(
+    pixels: [u8],
+    width: i32,
+    height: i32,
+    format: PixelFormat,
+) -> gobject.Owned<Texture> needs { Sys } fails { gobject.GError } {
+    if width <= 0i32 || height <= 0i32 {
+        fail .InvalidArgument { detail: "texture dimensions must be positive" }
+    }
+    let stride = width.to_u64() * format.bytes_per_pixel()
+    let raw = Sys.texture_from_pixels(pixels, width, height, format.raw(), stride)
+    gobject.adopt_full<Texture>(raw, "GdkTexture")?
+}
+
+/// Decode encoded image bytes (PNG, JPEG, WebP, etc.) into a `GdkTexture`.
+pub fn texture_from_encoded(data: [u8]) -> gobject.Owned<Texture> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<Texture>(Sys.texture_from_encoded(data), "GdkTexture")?
+}
+
+/// Query pixel width of a `GdkTexture`.
+pub fn texture_width(tex: gobject.Handle) -> i32 needs { Sys } {
+    if tex.is_null() { return 0i32 }
+    Sys.texture_get_width(tex.raw())
+}
+
+/// Query pixel height of a `GdkTexture`.
+pub fn texture_height(tex: gobject.Handle) -> i32 needs { Sys } {
+    if tex.is_null() { return 0i32 }
+    Sys.texture_get_height(tex.raw())
+}
+
+/// Download a `GdkTexture` into 32-bit BGRA premultiplied bytes (`width * height * 4`).
+pub fn texture_download_bgra(tex: gobject.Handle) -> Vec<u8> needs { Sys } fails { gobject.GError } {
+    if tex.is_null() {
+        fail .NullObject { what: "GdkTexture" }
+    }
+    let w = Sys.texture_get_width(tex.raw())
+    let h = Sys.texture_get_height(tex.raw())
+    if w <= 0i32 || h <= 0i32 {
+        fail .InvalidArgument { detail: "GdkTexture has non-positive dimensions" }
+    }
+    let stride = w.to_u64() * 4u64
+    let out = Vec.filled<u8>(stride * h.to_u64(), 0u8)
+    let ok = Sys.texture_download(tex.raw(), mut out, stride)
+    if ok == 0i32 {
+        fail .IoFailed { detail: "gdk_texture_download failed" }
+    }
+    out
+}
+
+/// Create a `GtkPicture` with the given `ContentFit` mode.
+pub fn picture_new(fit: ContentFit = .Contain) -> gobject.Owned<Picture> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let pic = gobject.adopt_floating<Picture>(Sys.picture_new_raw(), "GtkPicture")?
+    Sys.picture_set_content_fit(gobject.as_handle(pic).raw(), fit.raw())
+    pic
+}
+
+/// Set (or clear with `.None`) the `GdkTexture` displayed by a `GtkPicture`.
+pub fn picture_set_texture(pic: gobject.Handle, tex: Option<gobject.Handle>) needs { Sys } {
+    if pic.is_null() { return }
+    let raw_t = match tex {
+        .Some(h) => h.raw()
+        .None => 0u64
+    }
+    Sys.picture_set_paintable(pic.raw(), raw_t)
+}
+
+/// Create a `GtkOverlay` container for stacking floating overlays over a primary child.
+pub fn overlay_new() -> gobject.Owned<Overlay> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    gobject.adopt_floating<Overlay>(Sys.overlay_new_raw(), "GtkOverlay")?
+}
+
+/// Create a `GtkPopover` wrapping `child`.
+pub fn popover_new(child: gobject.Handle) -> gobject.Owned<Popover> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let pop = gobject.adopt_floating<Popover>(Sys.popover_new_raw(), "GtkPopover")?
+    if !child.is_null() {
+        Sys.popover_set_child(gobject.as_handle(pop).raw(), child.raw())
+    }
+    pop
+}
+
+/// Create a `GtkDropDown` populated from `items` and optionally wired to `EV_SELECTED` on `slot`.
+@overflow(wrap)
+pub fn dropdown_new(items: [str], slot: u32 = 0u32) -> gobject.Owned<DropDown> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let sl = Sys.string_list_new_raw(0u64)
+    if sl == 0u64 {
+        fail .NullObject { what: "GtkStringList" }
+    }
+    let i: u64 = 0u64
+    while i < items.len() {
+        let b = to_cstr_bytes(items[i], false)
+        Sys.string_list_append_raw(sl, b.view_of())
+        i += 1u64
+    }
+    // gtk_drop_down_new takes ownership of `model` (transfer full), so do not unref `sl` separately.
+    let dd = gobject.adopt_floating<DropDown>(Sys.dropdown_new_raw(sl, 0u64), "GtkDropDown")?
+    if slot != 0u32 {
+        let _ = Sys.connect_widget(gobject.as_handle(dd).raw(), CONN_DROPDOWN, slot)
+    }
+    dd
+}
+
+/// Read the current UTF-8 text from any `GtkEditable` (`Entry`, `SearchEntry`, `AdwEntryRow`).
+pub fn editable_text(ed: gobject.Handle) -> str needs { Sys } {
+    if ed.is_null() { return "" }
+    let buf = Vec.filled<u8>(4096u64, 0u8)
+    let n = Sys.editable_get_text(ed.raw(), mut buf)
+    if n == 0u64 { return "" }
+    std.text.from_utf8_slice(buf.view_of()[0u64..n]) ?? ""
+}
+
+/// Decode current scroll offset from a `gobject.EV_SCROLL_CHANGED` event.
+pub fn scroll_value(ev: gobject.RawEvent) -> f64 {
+    std.f64.from_bits(ev.a.to_u64())
+}
+
+/// Decode maximum scroll offset (`upper - page_size`) from a `gobject.EV_SCROLL_CHANGED` event.
+pub fn scroll_max(ev: gobject.RawEvent) -> f64 {
+    std.f64.from_bits(ev.b.to_u64())
+}
+
+test "pixel_format_and_scroll_event_decoding" {
+    assert PixelFormat.Rgb.raw() == 7i32
+    assert PixelFormat.Rgb.bytes_per_pixel() == 3u64
+    assert PixelFormat.Rgba.raw() == 5i32
+    assert PixelFormat.Rgba.bytes_per_pixel() == 4u64
+    assert PixelFormat.Bgra.raw() == 3i32
+    assert PixelFormat.BgraPremultiplied.raw() == 0i32
+    assert PixelFormat.Argb.raw() == 4i32
+
+    let ev = gobject.RawEvent {
+        kind: gobject.EV_SCROLL_CHANGED,
+        slot: 10u32,
+        a: std.f64.to_bits(125.5).to_i64(),
+        b: std.f64.to_bits(800.0).to_i64(),
+    }
+    assert scroll_value(ev) == 125.5
+    assert scroll_max(ev) == 800.0
 }

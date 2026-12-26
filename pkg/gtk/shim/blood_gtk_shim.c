@@ -201,6 +201,8 @@ typedef struct {
 } BloodGError;
 
 extern void g_error_free(BloodGError *error);
+extern gpointer g_bytes_new(const void *data, size_t size);
+extern void g_bytes_unref(gpointer bytes);
 extern gboolean g_application_register(gpointer app, gpointer cancellable, BloodGError **error);
 extern void g_application_hold(gpointer app);
 extern void g_application_release(gpointer app);
@@ -240,6 +242,17 @@ extern const char *gtk_editable_get_text(gpointer editable);
 extern void gtk_editable_set_text(gpointer editable, const char *text);
 extern double gtk_range_get_value(gpointer range);
 extern gint gtk_list_box_row_get_index(gpointer row);
+extern guint gtk_drop_down_get_selected(gpointer dropdown);
+extern gpointer gtk_scrolled_window_get_vadjustment(gpointer sw);
+extern gpointer gtk_scrolled_window_get_hadjustment(gpointer sw);
+extern double gtk_adjustment_get_value(gpointer adj);
+extern double gtk_adjustment_get_upper(gpointer adj);
+extern double gtk_adjustment_get_page_size(gpointer adj);
+extern gpointer gdk_memory_texture_new(gint width, gint height, gint format, gpointer bytes, size_t stride);
+extern gpointer gdk_texture_new_from_bytes(gpointer bytes, BloodGError **error);
+extern gint gdk_texture_get_width(gpointer texture);
+extern gint gdk_texture_get_height(gpointer texture);
+extern void gdk_texture_download(gpointer texture, uint8_t *data, size_t stride);
 
 extern gpointer gtk_css_provider_new(void);
 extern void gtk_css_provider_load_from_string(gpointer provider, const char *css);
@@ -361,6 +374,46 @@ static gboolean on_frame_tick(gpointer widget, gpointer clock, gpointer user_dat
     return 1;
 }
 
+BLOOD_COLD
+static gboolean on_first_frame_tick(gpointer widget, gpointer clock, gpointer user_data) {
+    (void)widget;
+    int64_t us = gdk_frame_clock_get_frame_time(clock);
+    blood_gobj_push_event(10u, (uint32_t)(uintptr_t)user_data, us, 0, NULL, 0);
+    return 0; // G_SOURCE_REMOVE (one-shot)
+}
+
+BLOOD_COLD
+static void on_entry_activated(gpointer editable, gpointer user_data) {
+    if (blood_gobj_is_suppressed()) return;
+    const char *txt = gtk_editable_get_text(editable);
+    blood_gobj_push_event_cstr(18u, (uint32_t)(uintptr_t)user_data, 0, 0, txt != NULL ? txt : "");
+}
+
+BLOOD_COLD
+static void on_dropdown_selected(gpointer dd, gpointer pspec, gpointer user_data) {
+    (void)pspec;
+    if (blood_gobj_is_suppressed()) return;
+    blood_gobj_push_event(5u, (uint32_t)(uintptr_t)user_data, (int64_t)gtk_drop_down_get_selected(dd), 0, NULL, 0);
+}
+
+BLOOD_COLD
+static void on_adj_value_changed(gpointer adj, gpointer user_data) {
+    if (blood_gobj_is_suppressed()) return;
+    double val = gtk_adjustment_get_value(adj);
+    double max_scroll = gtk_adjustment_get_upper(adj) - gtk_adjustment_get_page_size(adj);
+    if (max_scroll < 0.0) max_scroll = 0.0;
+    int64_t a_bits = 0, b_bits = 0;
+    memcpy(&a_bits, &val, sizeof(double));
+    memcpy(&b_bits, &max_scroll, sizeof(double));
+    blood_gobj_push_event(19u, (uint32_t)(uintptr_t)user_data, a_bits, b_bits, NULL, 0);
+}
+
+BLOOD_COLD
+static void on_app_activate(gpointer app, gpointer user_data) {
+    (void)app;
+    blood_gobj_push_event(23u, (uint32_t)(uintptr_t)user_data, 0, 0, NULL, 0);
+}
+
 // ---- Hot SWAR label setter (zero callee-save spills, zero PLT memcpy/memchr!) ----
 __attribute__((noinline)) BLOOD_COLD
 static void blood_gtk_label_set_text_slow(gpointer lbl, const uint8_t *ptr, size_t len) {
@@ -469,17 +522,95 @@ uint64_t blood_gtk_button_connect_clicked(uint64_t btn, uint32_t slot) {
 
 BLOOD_COLD
 uint64_t blood_gtk_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot) {
-    static const struct { const char *sig; GCallback cb; } tbl[7] = {
-        { "toggled",        (GCallback)on_toggle_toggled },
-        { "notify::active", (GCallback)on_switch_active },
-        { "toggled",        (GCallback)on_check_toggled },
-        { "changed",        (GCallback)on_editable_changed },
-        { "search-changed", (GCallback)on_editable_changed },
-        { "value-changed",  (GCallback)on_range_value_changed },
-        { "row-selected",   (GCallback)on_listbox_row_selected },
+    static const struct { const char *sig; GCallback cb; } tbl[10] = {
+        { "toggled",          (GCallback)on_toggle_toggled },
+        { "notify::active",   (GCallback)on_switch_active },
+        { "toggled",          (GCallback)on_check_toggled },
+        { "changed",          (GCallback)on_editable_changed },
+        { "search-changed",   (GCallback)on_editable_changed },
+        { "value-changed",    (GCallback)on_range_value_changed },
+        { "row-selected",     (GCallback)on_listbox_row_selected },
+        { "activate",         (GCallback)on_entry_activated },
+        { "notify::selected", (GCallback)on_dropdown_selected },
+        { "activate",         (GCallback)on_app_activate },
     };
-    if (kind < 1u || kind > 7u) return 0;
+    if (kind < 1u || kind > 10u) return 0;
     return blood_gtk_connect_slot(obj, tbl[kind - 1u].sig, tbl[kind - 1u].cb, slot);
+}
+
+BLOOD_COLD
+uint32_t blood_gtk_widget_connect_first_frame(uint64_t w, uint32_t slot) {
+    if (!w) return 0;
+    return (uint32_t)gtk_widget_add_tick_callback(
+        (gpointer)(uintptr_t)w, on_first_frame_tick, (gpointer)(uintptr_t)slot, NULL
+    );
+}
+
+BLOOD_COLD
+uint64_t blood_gtk_scrolled_connect_scroll(uint64_t sw, int32_t horizontal, uint32_t slot) {
+    if (!sw) return 0;
+    gpointer p = (gpointer)(uintptr_t)sw;
+    gpointer adj = horizontal ? gtk_scrolled_window_get_hadjustment(p) : gtk_scrolled_window_get_vadjustment(p);
+    if (!adj) return 0;
+    return blood_gtk_connect_slot((uint64_t)(uintptr_t)adj, "value-changed", (GCallback)on_adj_value_changed, slot);
+}
+
+BLOOD_COLD
+size_t blood_gtk_editable_get_text(uint64_t ed, uint8_t *dst, size_t cap) {
+    if (!ed || !dst || cap == 0) return 0;
+    const char *txt = gtk_editable_get_text((gpointer)(uintptr_t)ed);
+    if (!txt) return 0;
+    size_t n = strlen(txt);
+    if (n > cap) n = cap;
+    if (n > 0) memcpy(dst, txt, n);
+    return n;
+}
+
+// ---- GdkTexture creation (memory pixels + encoded bytes) & pixel download ----
+BLOOD_COLD
+uint64_t blood_gtk_texture_from_pixels(
+    const uint8_t *pixels, size_t len, int32_t width, int32_t height, int32_t format, size_t stride
+) {
+    if (!pixels || width <= 0 || height <= 0 || stride == 0) return 0;
+    size_t h = (size_t)height;
+    if (h > SIZE_MAX / stride) return 0;
+    size_t need = h * stride;
+    if (len < need) return 0;
+    gpointer bytes = g_bytes_new(pixels, need);
+    if (!bytes) return 0;
+    gpointer tex = gdk_memory_texture_new(width, height, format, bytes, stride);
+    g_bytes_unref(bytes);
+    return (uint64_t)(uintptr_t)tex;
+}
+
+BLOOD_COLD
+uint64_t blood_gtk_texture_from_encoded(const uint8_t *data, size_t len) {
+    if (!data || len == 0) return 0;
+    gpointer bytes = g_bytes_new(data, len);
+    if (!bytes) return 0;
+    BloodGError *err = NULL;
+    gpointer tex = gdk_texture_new_from_bytes(bytes, &err);
+    g_bytes_unref(bytes);
+    if (err != NULL) {
+        g_error_free(err);
+    }
+    return (uint64_t)(uintptr_t)tex;
+}
+
+BLOOD_COLD
+int32_t blood_gtk_texture_download(uint64_t tex, uint8_t *out, size_t out_cap, size_t stride) {
+    if (!tex || !out || stride == 0) return 0;
+    gpointer p = (gpointer)(uintptr_t)tex;
+    int32_t w = gdk_texture_get_width(p);
+    int32_t h = gdk_texture_get_height(p);
+    if (w <= 0 || h <= 0) return 0;
+    size_t min_stride = (size_t)w * 4u;
+    if (stride < min_stride) return 0;
+    size_t hu = (size_t)h;
+    if (hu > SIZE_MAX / stride) return 0;
+    if (out_cap < hu * stride) return 0;
+    gdk_texture_download(p, out, stride);
+    return 1;
 }
 
 // ---- Plain GTK4 Application, CSS, Builder from_string / get_object ----

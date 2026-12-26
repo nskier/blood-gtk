@@ -5,7 +5,7 @@ Package {
         Dep { name: "gobject", allow_ffi: true }
     ]
     ffi: Ffi {
-        symbols: ["blood_gtk_*", "gtk_*"]
+        symbols: ["blood_gtk_*", "gtk_*", "gdk_*", "g_application_*"]
         linux: Link {
             c_sources: ["shim/blood_gtk_shim.c", "shim/blood_gtk_vlist.c"]
             c_flags: ["-std=c23", "-O3", "-Wall", "-Wextra", "-Wshadow", "-Werror"]

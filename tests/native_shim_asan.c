@@ -56,6 +56,49 @@ extern void *g_list_model_get_item(void *model, uint32_t position);
 extern void *gtk_single_selection_new(void *model);
 extern void gtk_list_view_set_model(void *lv, void *model);
 
+/* Media, overlay, navigation, dialog, and scroll/activate/pop hooks */
+extern uint64_t blood_gtk_texture_from_pixels(const uint8_t *pixels, size_t len, int32_t w, int32_t h, int32_t fmt, size_t stride);
+extern uint64_t blood_gtk_texture_from_encoded(const uint8_t *data, size_t len);
+extern int32_t blood_gtk_texture_download(uint64_t tex, uint8_t *out, size_t out_cap, size_t stride);
+extern int32_t gdk_texture_get_width(void *tex);
+extern int32_t gdk_texture_get_height(void *tex);
+extern void *gtk_picture_new(void);
+extern void gtk_picture_set_paintable(void *pic, void *paintable);
+extern void gtk_picture_set_content_fit(void *pic, int32_t fit);
+extern void *gtk_overlay_new(void);
+extern void gtk_overlay_set_child(void *ov, void *child);
+extern void gtk_overlay_add_overlay(void *ov, void *child);
+extern void gtk_overlay_set_measure_overlay(void *ov, void *child, int32_t measure);
+extern void gtk_overlay_set_clip_overlay(void *ov, void *child, int32_t clip);
+extern void *gtk_scrolled_window_new(void);
+extern void *gtk_scrolled_window_get_vadjustment(void *sw);
+extern void gtk_adjustment_configure(void *adj, double val, double lo, double hi, double step, double page_inc, double page_sz);
+extern void gtk_adjustment_set_value(void *adj, double val);
+extern uint64_t blood_gtk_scrolled_connect_scroll(uint64_t sw, int32_t horizontal, uint32_t slot);
+extern void *gtk_entry_new(void);
+extern void gtk_editable_set_text(void *ed, const char *txt);
+extern size_t blood_gtk_editable_get_text(uint64_t ed, uint8_t *dst, size_t cap);
+extern uint64_t blood_gtk_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot);
+extern void g_signal_emit_by_name(void *instance, const char *detailed_signal, ...);
+
+extern void *adw_navigation_view_new(void);
+extern void *adw_navigation_page_new_with_tag(void *child, const char *title, const char *tag);
+extern void adw_navigation_view_add(void *nv, void *page);
+extern void adw_navigation_view_push(void *nv, void *page);
+extern int32_t adw_navigation_view_pop(void *nv);
+extern size_t blood_adw_nav_page_get_title(uint64_t page, uint8_t *dst, size_t cap);
+extern size_t blood_adw_nav_page_get_tag(uint64_t page, uint8_t *dst, size_t cap);
+extern uint64_t blood_adw_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot);
+extern void *adw_dialog_new(void);
+extern void *adw_preferences_dialog_new(void);
+extern void *adw_breakpoint_bin_new(void);
+extern void blood_adw_breakpoint_bin_add_max_width(uint64_t bin, int32_t max_px, uint32_t slot);
+extern void *adw_wrap_box_new(void);
+extern void adw_wrap_box_append(void *wb, void *child);
+extern void adw_wrap_box_remove_all(void *wb);
+extern void *adw_avatar_new(int32_t size, const char *text, int32_t show_initials);
+extern void *adw_password_entry_row_new(void);
+
 static void test_event_queue_atomic_drain(void) {
     blood_gobj_reset_queue();
     char *buf10k = (char *)malloc(10000);
@@ -244,6 +287,123 @@ static void test_live_gtk_builder_vlist_and_widgets(void) {
     blood_gtk_vlist_set_rows(lv, (const uint8_t *)one_row, strlen(one_row));
 
     blood_gobj_unref(lv);
+
+    /* 4. GdkTexture (pixels + download + bad encoded) + GtkPicture + GtkOverlay */
+    uint8_t rgba[4 * 3 * 4];
+    for (int i = 0; i < 4 * 3; ++i) {
+        rgba[i * 4 + 0] = 0x10; /* R */
+        rgba[i * 4 + 1] = 0x80; /* G */
+        rgba[i * 4 + 2] = 0xE0; /* B */
+        rgba[i * 4 + 3] = 0xFF; /* A */
+    }
+    uint64_t tex = blood_gtk_texture_from_pixels(rgba, sizeof(rgba), 4, 3, 5 /* R8G8B8A8 */, 16);
+    assert(tex != 0);
+    assert(gdk_texture_get_width((void *)(uintptr_t)tex) == 4);
+    assert(gdk_texture_get_height((void *)(uintptr_t)tex) == 3);
+    uint8_t bgra[4 * 3 * 4];
+    memset(bgra, 0, sizeof(bgra));
+    assert(blood_gtk_texture_download(tex, bgra, sizeof(bgra), 16) == 1);
+    assert(bgra[0] == 0xE0 && bgra[1] == 0x80 && bgra[2] == 0x10 && bgra[3] == 0xFF);
+    /* Too-small buffer & bad encoded bytes fail cleanly without leaking */
+    assert(blood_gtk_texture_download(tex, bgra, 8, 16) == 0);
+    const uint8_t junk[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    assert(blood_gtk_texture_from_encoded(junk, sizeof(junk)) == 0);
+
+    void *pic = g_object_ref_sink(gtk_picture_new());
+    gtk_picture_set_content_fit(pic, 2 /* COVER */);
+    gtk_picture_set_paintable(pic, (void *)(uintptr_t)tex);
+    void *ov = g_object_ref_sink(gtk_overlay_new());
+    void *badge = g_object_ref_sink(gtk_box_new(0, 0));
+    gtk_overlay_set_child(ov, pic);
+    gtk_overlay_add_overlay(ov, badge);
+    gtk_overlay_set_measure_overlay(ov, badge, 0);
+    gtk_overlay_set_clip_overlay(ov, badge, 1);
+    blood_gobj_unref(badge);
+    blood_gobj_unref(pic);
+    blood_gobj_unref(ov);
+    blood_gobj_unref((void *)(uintptr_t)tex);
+
+    /* 5. Scroll & Entry activate event hooks + editable_get_text */
+    blood_gobj_reset_queue();
+    void *sw = g_object_ref_sink(gtk_scrolled_window_new());
+    assert(blood_gtk_scrolled_connect_scroll((uint64_t)(uintptr_t)sw, 0, 501) != 0);
+    void *vadj = gtk_scrolled_window_get_vadjustment(sw);
+    gtk_adjustment_configure(vadj, 0.0, 0.0, 1000.0, 10.0, 100.0, 200.0);
+    gtk_adjustment_set_value(vadj, 125.5);
+
+    void *ent = g_object_ref_sink(gtk_entry_new());
+    gtk_editable_set_text(ent, "hello-blood");
+    uint8_t txt_out[64];
+    size_t tn = blood_gtk_editable_get_text((uint64_t)(uintptr_t)ent, txt_out, sizeof(txt_out));
+    assert(tn == 11 && memcmp(txt_out, "hello-blood", 11) == 0);
+    assert(blood_gtk_connect_widget((uint64_t)(uintptr_t)ent, 8 /* CONN_ENTRY_ACTIVATE */, 502) != 0);
+    g_signal_emit_by_name(ent, "activate");
+
+    BloodRawEvent evs[8];
+    uint8_t ev_txt[256];
+    size_t ev_tw = 0;
+    size_t ev_n = blood_gobj_drain_events(evs, 8, ev_txt, sizeof(ev_txt), &ev_tw);
+    int saw_scroll = 0, saw_act = 0;
+    for (size_t i = 0; i < ev_n; ++i) {
+        if (evs[i].kind == 19 && evs[i].slot == 501) {
+            double sval = 0.0, smax = 0.0;
+            memcpy(&sval, &evs[i].a, sizeof(double));
+            memcpy(&smax, &evs[i].b, sizeof(double));
+            if (sval == 125.5 && smax == 800.0) saw_scroll = 1;
+        } else if (evs[i].kind == 18 && evs[i].slot == 502) {
+            if (evs[i].text_len == 11 && memcmp(ev_txt + evs[i].text_off, "hello-blood", 11) == 0) saw_act = 1;
+        }
+    }
+    assert(saw_scroll == 1 && saw_act == 1);
+    blood_gobj_unref(ent);
+    blood_gobj_unref(sw);
+
+    /* 6. AdwNavigationView (push + pop -> EV_NAV_POPPED), AdwDialog, PreferencesDialog, BreakpointBin, WrapBox, Avatar, PasswordEntryRow */
+    blood_gobj_reset_queue();
+    void *nv = g_object_ref_sink(adw_navigation_view_new());
+    assert(blood_adw_connect_widget((uint64_t)(uintptr_t)nv, 8 /* CONN_NAV_VIEW_POPPED */, 601) != 0);
+    void *c1 = g_object_ref_sink(gtk_box_new(1, 0));
+    void *c2 = g_object_ref_sink(gtk_box_new(1, 0));
+    void *p1 = g_object_ref_sink(adw_navigation_page_new_with_tag(c1, "Home", "home-tag"));
+    void *p2 = g_object_ref_sink(adw_navigation_page_new_with_tag(c2, "Detail", "detail-tag"));
+    size_t t1 = blood_adw_nav_page_get_title((uint64_t)(uintptr_t)p2, txt_out, sizeof(txt_out));
+    assert(t1 == 6 && memcmp(txt_out, "Detail", 6) == 0);
+    size_t g1_len = blood_adw_nav_page_get_tag((uint64_t)(uintptr_t)p2, txt_out, sizeof(txt_out));
+    assert(g1_len == 10 && memcmp(txt_out, "detail-tag", 10) == 0);
+    adw_navigation_view_add(nv, p1);
+    adw_navigation_view_push(nv, p2);
+    assert(adw_navigation_view_pop(nv) == 1);
+
+    ev_n = blood_gobj_drain_events(evs, 8, ev_txt, sizeof(ev_txt), &ev_tw);
+    int saw_pop = 0;
+    for (size_t i = 0; i < ev_n; ++i) {
+        if (evs[i].kind == 20 && evs[i].slot == 601 && evs[i].a == (int64_t)(uintptr_t)p2) {
+            if (evs[i].text_len == 10 && memcmp(ev_txt + evs[i].text_off, "detail-tag", 10) == 0) saw_pop = 1;
+        }
+    }
+    assert(saw_pop == 1);
+    blood_gobj_unref(p2);
+    blood_gobj_unref(p1);
+    blood_gobj_unref(c2);
+    blood_gobj_unref(c1);
+    blood_gobj_unref(nv);
+
+    void *dlg = g_object_ref_sink(adw_dialog_new());
+    assert(blood_adw_connect_widget((uint64_t)(uintptr_t)dlg, 9 /* CONN_DIALOG_CLOSED */, 602) != 0);
+    void *pdlg = g_object_ref_sink(adw_preferences_dialog_new());
+    void *bbin = g_object_ref_sink(adw_breakpoint_bin_new());
+    blood_adw_breakpoint_bin_add_max_width((uint64_t)(uintptr_t)bbin, 640, 603);
+    void *wb = g_object_ref_sink(adw_wrap_box_new());
+    void *av = g_object_ref_sink(adw_avatar_new(40, "Ada Lovelace", 1));
+    void *pw = g_object_ref_sink(adw_password_entry_row_new());
+    adw_wrap_box_append(wb, av);
+    adw_wrap_box_remove_all(wb);
+    blood_gobj_unref(pw);
+    blood_gobj_unref(av);
+    blood_gobj_unref(wb);
+    blood_gobj_unref(bbin);
+    blood_gobj_unref(pdlg);
+    blood_gobj_unref(dlg);
 }
 
 int main(void) {

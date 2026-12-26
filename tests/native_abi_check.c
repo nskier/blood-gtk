@@ -27,6 +27,21 @@ _Static_assert(ADW_COLOR_SCHEME_FORCE_LIGHT == 1, "ADW_COLOR_SCHEME_FORCE_LIGHT 
 _Static_assert(ADW_COLOR_SCHEME_PREFER_LIGHT == 2, "ADW_COLOR_SCHEME_PREFER_LIGHT mismatch");
 _Static_assert(ADW_COLOR_SCHEME_PREFER_DARK == 3, "ADW_COLOR_SCHEME_PREFER_DARK mismatch");
 _Static_assert(ADW_COLOR_SCHEME_FORCE_DARK == 4, "ADW_COLOR_SCHEME_FORCE_DARK mismatch");
+_Static_assert(GDK_MEMORY_B8G8R8A8_PREMULTIPLIED == 0, "GDK_MEMORY_B8G8R8A8_PREMULTIPLIED mismatch");
+_Static_assert(GDK_MEMORY_B8G8R8A8 == 3, "GDK_MEMORY_B8G8R8A8 mismatch");
+_Static_assert(GDK_MEMORY_A8R8G8B8 == 4, "GDK_MEMORY_A8R8G8B8 mismatch");
+_Static_assert(GDK_MEMORY_R8G8B8A8 == 5, "GDK_MEMORY_R8G8B8A8 mismatch");
+_Static_assert(GDK_MEMORY_R8G8B8 == 7, "GDK_MEMORY_R8G8B8 mismatch");
+_Static_assert(GTK_CONTENT_FIT_FILL == 0, "GTK_CONTENT_FIT_FILL mismatch");
+_Static_assert(GTK_CONTENT_FIT_CONTAIN == 1, "GTK_CONTENT_FIT_CONTAIN mismatch");
+_Static_assert(GTK_CONTENT_FIT_COVER == 2, "GTK_CONTENT_FIT_COVER mismatch");
+_Static_assert(GTK_CONTENT_FIT_SCALE_DOWN == 3, "GTK_CONTENT_FIT_SCALE_DOWN mismatch");
+_Static_assert(GTK_OVERFLOW_VISIBLE == 0, "GTK_OVERFLOW_VISIBLE mismatch");
+_Static_assert(GTK_OVERFLOW_HIDDEN == 1, "GTK_OVERFLOW_HIDDEN mismatch");
+_Static_assert(ADW_LENGTH_UNIT_PX == 0, "ADW_LENGTH_UNIT_PX mismatch");
+_Static_assert(ADW_LENGTH_UNIT_PT == 1, "ADW_LENGTH_UNIT_PT mismatch");
+_Static_assert(ADW_LENGTH_UNIT_SP == 2, "ADW_LENGTH_UNIT_SP mismatch");
+_Static_assert(ADW_BREAKPOINT_CONDITION_MAX_WIDTH == 1, "ADW_BREAKPOINT_CONDITION_MAX_WIDTH mismatch");
 
 int main(void) {
     printf("native_abi_check: OK (GTK %u.%u.%u, Adw %u.%u.%u)\n",

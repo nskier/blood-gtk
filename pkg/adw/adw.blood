@@ -65,6 +65,10 @@ pub const CONN_SPIN_ROW: u32 = 4u32
 pub const CONN_EXPANDER_ROW: u32 = 5u32
 pub const CONN_VIEW_STACK: u32 = 6u32
 pub const CONN_BOTTOM_SHEET: u32 = 7u32
+pub const CONN_NAV_VIEW_POPPED: u32 = 8u32
+pub const CONN_DIALOG_CLOSED: u32 = 9u32
+pub const CONN_ACTION_ROW_ACTIVATED: u32 = 10u32
+pub const CONN_ENTRY_ROW_ACTIVATED: u32 = 11u32
 
 /// Phantom marker types for compile-time typed `gobject.Owned<T>` Libadwaita widgets.
 @derive(Copy, Eq) pub struct Application {}
@@ -108,6 +112,8 @@ pub extern service Sys {
     fn toolbar_view_add_bottom_bar(tv: u64, bar: u64) = "adw_toolbar_view_add_bottom_bar"
     fn toolbar_view_set_content(tv: u64, content: u64) = "adw_toolbar_view_set_content"
     fn toolbar_view_set_top_style(tv: u64, style: i32) = "adw_toolbar_view_set_top_bar_style"
+    fn toolbar_view_set_bottom_style(tv: u64, style: i32) = "adw_toolbar_view_set_bottom_bar_style"
+    fn toolbar_view_set_extend_top(tv: u64, extend: i32) = "adw_toolbar_view_set_extend_content_to_top_edge"
 
     fn header_bar_new() -> u64 = "blood_adw_header_bar_new"
     fn header_bar_pack_start(hb: u64, child: u64) = "adw_header_bar_pack_start"
@@ -131,14 +137,18 @@ pub extern service Sys {
     fn toast_overlay_add_toast(to: u64, toast: u64) = "adw_toast_overlay_add_toast"
 
     fn prefs_page_new_raw() -> u64 = "adw_preferences_page_new"
+    fn prefs_page_set_title_raw(page: u64, @ptr title: [u8]) = "adw_preferences_page_set_title"
+    fn prefs_page_set_icon_raw(page: u64, @ptr icon: Option<[u8]>) = "adw_preferences_page_set_icon_name"
     fn prefs_page_add(page: u64, group: u64) = "adw_preferences_page_add"
     fn prefs_page_remove(page: u64, group: u64) = "adw_preferences_page_remove"
     fn prefs_group_new_raw() -> u64 = "adw_preferences_group_new"
     fn prefs_group_set_title_raw(g: u64, @ptr title: [u8]) = "adw_preferences_group_set_title"
     fn prefs_group_set_desc_raw(g: u64, @ptr desc: Option<[u8]>) = "adw_preferences_group_set_description"
+    fn prefs_group_set_header_suffix(g: u64, suffix: u64) = "adw_preferences_group_set_header_suffix"
     fn prefs_group_add(g: u64, row: u64) = "adw_preferences_group_add"
     fn prefs_group_remove(g: u64, row: u64) = "adw_preferences_group_remove"
     fn prefs_row_set_title_raw(row: u64, @ptr title: [u8]) = "adw_preferences_row_set_title"
+    fn prefs_row_set_use_markup(row: u64, use_markup: i32) = "adw_preferences_row_set_use_markup"
 
     fn action_row_new_raw() -> u64 = "adw_action_row_new"
     fn action_row_set_subtitle_raw(row: u64, @ptr subtitle: Option<[u8]>) = "adw_action_row_set_subtitle"
@@ -166,7 +176,19 @@ pub extern service Sys {
     fn split_view_set_min_sidebar_width(sv: u64, w: f64) = "adw_navigation_split_view_set_min_sidebar_width"
     fn split_view_set_max_sidebar_width(sv: u64, w: f64) = "adw_navigation_split_view_set_max_sidebar_width"
     fn nav_page_new_raw(child: u64, @ptr title: [u8]) -> u64 = "adw_navigation_page_new"
+    fn nav_page_new_with_tag_raw(child: u64, @ptr title: [u8], @ptr tag: [u8]) -> u64 = "adw_navigation_page_new_with_tag"
     fn nav_page_set_title_raw(page: u64, @ptr title: [u8]) = "adw_navigation_page_set_title"
+    fn nav_page_set_tag_raw(page: u64, @ptr tag: [u8]) = "adw_navigation_page_set_tag"
+    fn nav_page_get_title(page: u64, mut dst: [u8]) -> u64 = "blood_adw_nav_page_get_title"
+    fn nav_page_get_tag(page: u64, mut dst: [u8]) -> u64 = "blood_adw_nav_page_get_tag"
+    fn nav_view_new_raw() -> u64 = "adw_navigation_view_new"
+    fn nav_view_add(nv: u64, page: u64) = "adw_navigation_view_add"
+    fn nav_view_push(nv: u64, page: u64) = "adw_navigation_view_push"
+    fn nav_view_pop(nv: u64) -> i32 = "adw_navigation_view_pop"
+    fn nav_view_pop_to_page(nv: u64, page: u64) -> i32 = "adw_navigation_view_pop_to_page"
+    fn nav_view_pop_to_tag_raw(nv: u64, @ptr tag: [u8]) -> i32 = "adw_navigation_view_pop_to_tag"
+    fn nav_view_get_visible_page(nv: u64) -> u64 = "adw_navigation_view_get_visible_page"
+    fn nav_view_get_previous_page(nv: u64, page: u64) -> u64 = "adw_navigation_view_get_previous_page"
 
     fn banner_new_raw(@ptr title: [u8]) -> u64 = "adw_banner_new"
     fn banner_set_title_raw(b: u64, @ptr title: [u8]) = "adw_banner_set_title"
@@ -211,18 +233,42 @@ pub extern service Sys {
         @ptr icon: Option<[u8]>,
     ) -> u64 = "adw_view_stack_add_titled_with_icon"
     fn view_stack_set_visible_raw(stack: u64, @ptr name: [u8]) = "adw_view_stack_set_visible_child_name"
+    fn view_stack_remove(stack: u64, child: u64) = "adw_view_stack_remove"
+    fn view_stack_get_visible_name(stack: u64, mut dst: [u8]) -> u64 = "blood_adw_view_stack_get_visible_name"
     fn view_switcher_new_raw() -> u64 = "adw_view_switcher_new"
     fn view_switcher_set_stack(sw: u64, stack: u64) = "adw_view_switcher_set_stack"
     fn view_switcher_set_policy(sw: u64, policy: i32) = "adw_view_switcher_set_policy"
+    fn view_switcher_bar_new_raw() -> u64 = "adw_view_switcher_bar_new"
+    fn view_switcher_bar_set_stack(bar: u64, stack: u64) = "adw_view_switcher_bar_set_stack"
+    fn view_switcher_bar_set_reveal(bar: u64, reveal: i32) = "adw_view_switcher_bar_set_reveal"
 
     fn bottom_sheet_new_raw() -> u64 = "adw_bottom_sheet_new"
     fn bottom_sheet_set_content(bs: u64, content: u64) = "adw_bottom_sheet_set_content"
     fn bottom_sheet_set_sheet(bs: u64, sheet: u64) = "adw_bottom_sheet_set_sheet"
     fn bottom_sheet_set_open(bs: u64, open: i32) = "adw_bottom_sheet_set_open"
 
+    fn dialog_new_raw() -> u64 = "adw_dialog_new"
+    fn dialog_set_title_raw(dlg: u64, @ptr title: [u8]) = "adw_dialog_set_title"
+    fn dialog_set_child(dlg: u64, child: u64) = "adw_dialog_set_child"
+    fn dialog_set_content_width(dlg: u64, w: i32) = "adw_dialog_set_content_width"
+    fn dialog_set_content_height(dlg: u64, h: i32) = "adw_dialog_set_content_height"
+    fn dialog_present(dlg: u64, parent_win: u64) = "adw_dialog_present"
+    fn dialog_close(dlg: u64) -> i32 = "adw_dialog_close"
     fn prefs_dialog_new_raw() -> u64 = "adw_preferences_dialog_new"
     fn prefs_dialog_add(dlg: u64, page: u64) = "adw_preferences_dialog_add"
-    fn dialog_present(dlg: u64, parent_win: u64) = "adw_dialog_present"
+
+    fn breakpoint_bin_new_raw() -> u64 = "adw_breakpoint_bin_new"
+    fn breakpoint_bin_set_child(bin: u64, child: u64) = "adw_breakpoint_bin_set_child"
+    fn breakpoint_bin_add_max_width(bin: u64, max_width_px: i32, slot: u32) = "blood_adw_breakpoint_bin_add_max_width"
+
+    fn password_entry_row_new_raw() -> u64 = "adw_password_entry_row_new"
+    fn wrap_box_new_raw() -> u64 = "adw_wrap_box_new"
+    fn wrap_box_set_child_spacing(wb: u64, sp: i32) = "adw_wrap_box_set_child_spacing"
+    fn wrap_box_set_line_spacing(wb: u64, sp: i32) = "adw_wrap_box_set_line_spacing"
+    fn wrap_box_append(wb: u64, child: u64) = "adw_wrap_box_append"
+    fn wrap_box_remove(wb: u64, child: u64) = "adw_wrap_box_remove"
+    fn wrap_box_remove_all(wb: u64) = "adw_wrap_box_remove_all"
+    fn avatar_new_raw(size: i32, @ptr text: Option<[u8]>, show_initials: i32) -> u64 = "adw_avatar_new"
 
     fn connect_widget(obj: u64, kind: u32, slot: u32) -> u64 = "blood_adw_connect_widget"
 }
@@ -326,4 +372,146 @@ pub fn clamp_new() -> gobject.Owned<Clamp> needs { Sys, gobject.Sys } fails { go
 
 pub fn toast_overlay_new() -> gobject.Owned<ToastOverlay> needs { Sys, gobject.Sys } fails { gobject.GError } {
     gobject.adopt_floating<ToastOverlay>(Sys.toast_overlay_new_raw(), "AdwToastOverlay")?
+}
+
+/// Create an `AdwNavigationView` stack container, optionally connecting `EV_NAV_POPPED` on `pop_slot`.
+pub fn nav_view_new(pop_slot: u32 = 0u32) -> gobject.Owned<NavigationView> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let nv = gobject.adopt_floating<NavigationView>(Sys.nav_view_new_raw(), "AdwNavigationView")?
+    if pop_slot != 0u32 {
+        let _ = Sys.connect_widget(gobject.as_handle(nv).raw(), CONN_NAV_VIEW_POPPED, pop_slot)
+    }
+    nv
+}
+
+/// Create an `AdwNavigationPage` wrapping `child` with `title` and optional `tag`.
+pub fn nav_page_new(
+    child: gobject.Handle,
+    title: str,
+    tag: str = "",
+) -> gobject.Owned<NavigationPage> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    if child.is_null() {
+        fail .NullObject { what: "AdwNavigationPage child" }
+    }
+    let tb = gtk.to_cstr_bytes(title, false)
+    let raw = if tag.is_empty() {
+        Sys.nav_page_new_raw(child.raw(), tb.view_of())
+    } else {
+        let tagb = gtk.to_cstr_bytes(tag, false)
+        Sys.nav_page_new_with_tag_raw(child.raw(), tb.view_of(), tagb.view_of())
+    }
+    gobject.adopt_floating<NavigationPage>(raw, "AdwNavigationPage")?
+}
+
+/// Pop an `AdwNavigationView` back to the page with `tag`.
+pub fn nav_view_pop_to_tag(nv: gobject.Handle, tag: str) -> bool needs { Sys } {
+    if nv.is_null() || tag.is_empty() { return false }
+    let tb = gtk.to_cstr_bytes(tag, false)
+    Sys.nav_view_pop_to_tag_raw(nv.raw(), tb.view_of()) != 0i32
+}
+
+/// Read the title of an `AdwNavigationPage`.
+pub fn nav_page_title(page: gobject.Handle) -> str needs { Sys } {
+    if page.is_null() { return "" }
+    let buf = Vec.filled<u8>(512u64, 0u8)
+    let n = Sys.nav_page_get_title(page.raw(), mut buf)
+    if n == 0u64 { return "" }
+    std.text.from_utf8_slice(buf.view_of()[0u64..n]) ?? ""
+}
+
+/// Read the tag of an `AdwNavigationPage`.
+pub fn nav_page_tag(page: gobject.Handle) -> str needs { Sys } {
+    if page.is_null() { return "" }
+    let buf = Vec.filled<u8>(512u64, 0u8)
+    let n = Sys.nav_page_get_tag(page.raw(), mut buf)
+    if n == 0u64 { return "" }
+    std.text.from_utf8_slice(buf.view_of()[0u64..n]) ?? ""
+}
+
+/// Read the visible child name of an `AdwViewStack`.
+pub fn view_stack_visible_name(stack: gobject.Handle) -> str needs { Sys } {
+    if stack.is_null() { return "" }
+    let buf = Vec.filled<u8>(256u64, 0u8)
+    let n = Sys.view_stack_get_visible_name(stack.raw(), mut buf)
+    if n == 0u64 { return "" }
+    std.text.from_utf8_slice(buf.view_of()[0u64..n]) ?? ""
+}
+
+/// Create an `AdwDialog`, optionally connecting `EV_DIALOG_CLOSED` on `close_slot`.
+pub fn dialog_new(title: str = "", close_slot: u32 = 0u32) -> gobject.Owned<Dialog> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let dlg = gobject.adopt_floating<Dialog>(Sys.dialog_new_raw(), "AdwDialog")?
+    let h = gobject.as_handle(dlg).raw()
+    if !title.is_empty() {
+        let tb = gtk.to_cstr_bytes(title, false)
+        Sys.dialog_set_title_raw(h, tb.view_of())
+    }
+    if close_slot != 0u32 {
+        let _ = Sys.connect_widget(h, CONN_DIALOG_CLOSED, close_slot)
+    }
+    dlg
+}
+
+/// Create an `AdwPreferencesDialog`, optionally connecting `EV_DIALOG_CLOSED` on `close_slot`.
+pub fn prefs_dialog_new(close_slot: u32 = 0u32) -> gobject.Owned<PreferencesDialog> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let dlg = gobject.adopt_floating<PreferencesDialog>(Sys.prefs_dialog_new_raw(), "AdwPreferencesDialog")?
+    if close_slot != 0u32 {
+        let _ = Sys.connect_widget(gobject.as_handle(dlg).raw(), CONN_DIALOG_CLOSED, close_slot)
+    }
+    dlg
+}
+
+/// Create an `AdwPreferencesPage` with optional `title` and `icon`.
+pub fn prefs_page_new(title: str = "", icon: str = "") -> gobject.Owned<PreferencesPage> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let pg = gobject.adopt_floating<PreferencesPage>(Sys.prefs_page_new_raw(), "AdwPreferencesPage")?
+    let h = gobject.as_handle(pg).raw()
+    if !title.is_empty() {
+        let tb = gtk.to_cstr_bytes(title, false)
+        Sys.prefs_page_set_title_raw(h, tb.view_of())
+    }
+    if !icon.is_empty() {
+        let ib = gtk.to_cstr_bytes(icon, false)
+        Sys.prefs_page_set_icon_raw(h, .Some(ib.view_of()))
+    }
+    pg
+}
+
+/// Create an `AdwViewSwitcherBar` bound to `stack`.
+pub fn view_switcher_bar_new(stack: gobject.Handle) -> gobject.Owned<ViewSwitcherBar> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let bar = gobject.adopt_floating<ViewSwitcherBar>(Sys.view_switcher_bar_new_raw(), "AdwViewSwitcherBar")?
+    if !stack.is_null() {
+        Sys.view_switcher_bar_set_stack(gobject.as_handle(bar).raw(), stack.raw())
+    }
+    bar
+}
+
+/// Create an `AdwBreakpointBin` with minimum dimensions `(min_w, min_h)`.
+pub fn breakpoint_bin_new(min_w: i32 = 0i32, min_h: i32 = 0i32) -> gobject.Owned<BreakpointBin> needs { Sys, gtk.Sys, gobject.Sys } fails { gobject.GError } {
+    let bin = gobject.adopt_floating<BreakpointBin>(Sys.breakpoint_bin_new_raw(), "AdwBreakpointBin")?
+    if min_w > 0i32 || min_h > 0i32 {
+        gtk.Sys.widget_set_size_request(gobject.as_handle(bin).raw(), min_w, min_h)
+    }
+    bin
+}
+
+/// Create an `AdwPasswordEntryRow`.
+pub fn password_entry_row_new() -> gobject.Owned<PasswordEntryRow> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    gobject.adopt_floating<PasswordEntryRow>(Sys.password_entry_row_new_raw(), "AdwPasswordEntryRow")?
+}
+
+/// Create an `AdwWrapBox` flowing children across lines.
+pub fn wrap_box_new(child_spacing: i32 = 6i32, line_spacing: i32 = 6i32) -> gobject.Owned<WrapBox> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let wb = gobject.adopt_floating<WrapBox>(Sys.wrap_box_new_raw(), "AdwWrapBox")?
+    let h = gobject.as_handle(wb).raw()
+    Sys.wrap_box_set_child_spacing(h, child_spacing)
+    Sys.wrap_box_set_line_spacing(h, line_spacing)
+    wb
+}
+
+/// Create an `AdwAvatar` of `size` pixels displaying optional initials for `text`.
+pub fn avatar_new(size: i32, text: str = "", show_initials: bool = true) -> gobject.Owned<Avatar> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let tb = gtk.to_cstr_bytes(text, false)
+    let opt: Option<[u8]> = if text.is_empty() { .None } else { .Some(tb.view_of()) }
+    gobject.adopt_floating<Avatar>(
+        Sys.avatar_new_raw(size, opt, if show_initials { 1i32 } else { 0i32 }),
+        "AdwAvatar",
+    )?
 }

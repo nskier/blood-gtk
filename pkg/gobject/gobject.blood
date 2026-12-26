@@ -20,6 +20,12 @@ pub const EV_MENU_ACTION: u32 = 14u32
 pub const EV_EXPANDED: u32 = 15u32
 pub const EV_VIEW_CHANGED: u32 = 16u32
 pub const EV_SIGNAL: u32 = 17u32
+pub const EV_ACTIVATED: u32 = 18u32
+pub const EV_SCROLL_CHANGED: u32 = 19u32
+pub const EV_NAV_POPPED: u32 = 20u32
+pub const EV_DIALOG_CLOSED: u32 = 21u32
+pub const EV_BREAKPOINT_CHANGED: u32 = 22u32
+pub const EV_APP_ACTIVATE: u32 = 23u32
 
 /// Flat C-ABI event record drained from the GLib/GTK shim without per-event heap allocations.
 @repr(C) @derive(Copy, Eq, Show)

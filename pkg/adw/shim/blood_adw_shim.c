@@ -99,6 +99,10 @@ extern double adw_spin_row_get_value(gpointer row);
 extern gboolean adw_expander_row_get_expanded(gpointer row);
 extern const char *adw_view_stack_get_visible_child_name(gpointer stack);
 extern gboolean adw_bottom_sheet_get_open(gpointer bs);
+extern const char *adw_navigation_page_get_title(gpointer page);
+extern const char *adw_navigation_page_get_tag(gpointer page);
+extern void adw_breakpoint_bin_add_breakpoint(gpointer bin, gpointer breakpoint);
+extern const char *gtk_editable_get_text(gpointer editable);
 
 // ---- Signal trampolines ----
 BLOOD_COLD
@@ -158,6 +162,54 @@ static void on_view_stack_visible(gpointer stack, gpointer pspec, gpointer user_
     if (blood_gobj_is_suppressed()) return;
     const char *name = adw_view_stack_get_visible_child_name(stack);
     blood_gobj_push_event_cstr(16u, (uint32_t)(uintptr_t)user_data, 0, 0, name ? name : "");
+}
+
+BLOOD_COLD
+static void on_nav_view_popped(gpointer nv, gpointer page, gpointer user_data) {
+    (void)nv;
+    if (blood_gobj_is_suppressed()) return;
+    const char *label = NULL;
+    if (page != NULL) {
+        label = adw_navigation_page_get_tag(page);
+        if (label == NULL || label[0] == '\0') {
+            label = adw_navigation_page_get_title(page);
+        }
+    }
+    blood_gobj_push_event_cstr(
+        20u, (uint32_t)(uintptr_t)user_data, (int64_t)(uintptr_t)page, 0, label ? label : ""
+    );
+}
+
+BLOOD_COLD
+static void on_dialog_closed(gpointer dlg, gpointer user_data) {
+    (void)dlg;
+    blood_gobj_push_event(21u, (uint32_t)(uintptr_t)user_data, 0, 0, NULL, 0);
+}
+
+BLOOD_COLD
+static void on_action_row_activated(gpointer row, gpointer user_data) {
+    (void)row;
+    if (blood_gobj_is_suppressed()) return;
+    blood_gobj_push_event(18u, (uint32_t)(uintptr_t)user_data, 0, 0, NULL, 0);
+}
+
+BLOOD_COLD
+static void on_entry_row_activated(gpointer row, gpointer user_data) {
+    if (blood_gobj_is_suppressed()) return;
+    const char *txt = gtk_editable_get_text(row);
+    blood_gobj_push_event_cstr(18u, (uint32_t)(uintptr_t)user_data, 0, 0, txt ? txt : "");
+}
+
+BLOOD_COLD
+static void on_breakpoint_apply(gpointer bp, gpointer user_data) {
+    (void)bp;
+    blood_gobj_push_event(22u, (uint32_t)(uintptr_t)user_data, 1, 0, NULL, 0);
+}
+
+BLOOD_COLD
+static void on_breakpoint_unapply(gpointer bp, gpointer user_data) {
+    (void)bp;
+    blood_gobj_push_event(22u, (uint32_t)(uintptr_t)user_data, 0, 0, NULL, 0);
 }
 
 // ---- Minimal direct-API compatibility constructors & lifecycle ----
@@ -254,7 +306,7 @@ void blood_adw_present_alert(
 
 BLOOD_COLD
 uint64_t blood_adw_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot) {
-    static const struct { const char *sig; GCallback cb; } tbl[7] = {
+    static const struct { const char *sig; GCallback cb; } tbl[11] = {
         { "notify::active",             (GCallback)on_switch_row_active },
         { "button-clicked",             (GCallback)on_banner_clicked },
         { "notify::selected",           (GCallback)on_combo_row_selected },
@@ -262,7 +314,53 @@ uint64_t blood_adw_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot) {
         { "notify::expanded",           (GCallback)on_expander_row_expanded },
         { "notify::visible-child-name", (GCallback)on_view_stack_visible },
         { "notify::open",               (GCallback)on_bottom_sheet_open },
+        { "popped",                     (GCallback)on_nav_view_popped },
+        { "closed",                     (GCallback)on_dialog_closed },
+        { "activated",                  (GCallback)on_action_row_activated },
+        { "entry-activated",            (GCallback)on_entry_row_activated },
     };
-    if (kind < 1u || kind > 7u) return 0;
+    if (kind < 1u || kind > 11u) return 0;
     return blood_gtk_connect_slot(obj, tbl[kind - 1u].sig, tbl[kind - 1u].cb, slot);
+}
+
+BLOOD_COLD
+void blood_adw_breakpoint_bin_add_max_width(uint64_t bin, int32_t max_width_px, uint32_t slot) {
+    if (!bin || max_width_px <= 0) return;
+    // ADW_BREAKPOINT_CONDITION_MAX_WIDTH = 1, ADW_LENGTH_UNIT_PX = 0
+    gpointer cond = adw_breakpoint_condition_new_length(1, (double)max_width_px, 0);
+    if (!cond) return;
+    gpointer bp = adw_breakpoint_new(cond);
+    if (!bp) return;
+    if (slot != 0u) {
+        (void)blood_gtk_connect_slot((uint64_t)(uintptr_t)bp, "apply", (GCallback)on_breakpoint_apply, slot);
+        (void)blood_gtk_connect_slot((uint64_t)(uintptr_t)bp, "unapply", (GCallback)on_breakpoint_unapply, slot);
+    }
+    adw_breakpoint_bin_add_breakpoint((gpointer)(uintptr_t)bin, bp);
+}
+
+BLOOD_COLD
+static size_t blood_adw_copy_cstr(const char *s, uint8_t *dst, size_t cap) {
+    if (!s || !dst || cap == 0) return 0;
+    size_t n = strlen(s);
+    if (n > cap) n = cap;
+    if (n > 0) memcpy(dst, s, n);
+    return n;
+}
+
+BLOOD_COLD
+size_t blood_adw_nav_page_get_title(uint64_t page, uint8_t *dst, size_t cap) {
+    if (!page) return 0;
+    return blood_adw_copy_cstr(adw_navigation_page_get_title((gpointer)(uintptr_t)page), dst, cap);
+}
+
+BLOOD_COLD
+size_t blood_adw_nav_page_get_tag(uint64_t page, uint8_t *dst, size_t cap) {
+    if (!page) return 0;
+    return blood_adw_copy_cstr(adw_navigation_page_get_tag((gpointer)(uintptr_t)page), dst, cap);
+}
+
+BLOOD_COLD
+size_t blood_adw_view_stack_get_visible_name(uint64_t stack, uint8_t *dst, size_t cap) {
+    if (!stack) return 0;
+    return blood_adw_copy_cstr(adw_view_stack_get_visible_child_name((gpointer)(uintptr_t)stack), dst, cap);
 }
