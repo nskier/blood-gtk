@@ -1,0 +1,272 @@
+/// GPU-accelerated GSK command-buffer `GdkPaintable` (`gtk.Scene` & `gtk.SceneDraw`).
+/// Lets pure-Blood apps render textures, multi-stop gradients, clips, blurs, and borders
+/// directly inside GTK4's GPU `GtkSnapshot` pipeline with zero app-side C and zero `allow_callbacks`.
+namespace gtk
+
+/// Phantom marker for a `BloodScenePaintable` (`GdkPaintable` subclass).
+@derive(Copy, Eq)
+pub struct Scene {}
+
+pub const SCENE_COLOR: u32 = 0u32
+pub const SCENE_TEXTURE: u32 = 1u32
+pub const SCENE_PAINTABLE: u32 = 2u32
+pub const SCENE_LINEAR_GRADIENT: u32 = 3u32
+pub const SCENE_RADIAL_GRADIENT: u32 = 4u32
+pub const SCENE_BORDER: u32 = 5u32
+pub const SCENE_PUSH_CLIP: u32 = 6u32
+pub const SCENE_PUSH_ROUNDED_CLIP: u32 = 7u32
+pub const SCENE_PUSH_OPACITY: u32 = 8u32
+pub const SCENE_PUSH_BLUR: u32 = 9u32
+pub const SCENE_POP: u32 = 10u32
+pub const SCENE_SAVE: u32 = 11u32
+pub const SCENE_RESTORE: u32 = 12u32
+pub const SCENE_TRANSLATE: u32 = 13u32
+pub const SCENE_SCALE: u32 = 14u32
+
+/// Flat C-ABI gradient color stop matching `GskColorStop` (`20` bytes, zero-copy to GSK).
+@repr(C) @derive(Copy, Eq, Show)
+pub struct ColorStop {
+    pub offset: f32 = 0.0f32
+    pub r: f32 = 0.0f32
+    pub g: f32 = 0.0f32
+    pub b: f32 = 0.0f32
+    pub a: f32 = 1.0f32
+}
+
+pub fn ColorStop.at(offset: f32, color: Rgba) -> ColorStop {
+    ColorStop { offset, r: color.r, g: color.g, b: color.b, a: color.a }
+}
+
+/// Flat C-ABI GPU scene command matching `BloodSceneCmd` in `blood_gtk_scene.c` (`64` bytes).
+@repr(C) @derive(Copy, Eq)
+pub struct SceneCmd {
+    pub handle: u64 = 0u64
+    pub kind: u32 = 0u32
+    pub stop_off: u16 = 0u16
+    pub stop_len: u16 = 0u16
+    pub x: f32 = 0.0f32
+    pub y: f32 = 0.0f32
+    pub w: f32 = 0.0f32
+    pub h: f32 = 0.0f32
+    pub p0: f32 = 0.0f32
+    pub p1: f32 = 0.0f32
+    pub p2: f32 = 0.0f32
+    pub p3: f32 = 0.0f32
+    pub r: f32 = 0.0f32
+    pub g: f32 = 0.0f32
+    pub b: f32 = 0.0f32
+    pub a: f32 = 1.0f32
+}
+
+/// Reusable GPU GSK scene-graph builder (clear and refill per frame with zero heap churn).
+pub struct SceneDraw {
+    pub cmds: Vec<SceneCmd> = []
+    pub stops: Vec<ColorStop> = []
+}
+
+pub fn SceneDraw.new(cmd_cap: u64 = 32u64, stop_cap: u64 = 32u64) -> SceneDraw {
+    SceneDraw {
+        cmds: Vec.with_capacity<SceneCmd>(cmd_cap),
+        stops: Vec.with_capacity<ColorStop>(stop_cap),
+    }
+}
+
+pub fn SceneDraw.clear(mut d: SceneDraw) {
+    d.cmds.clear()
+    d.stops.clear()
+}
+
+pub fn SceneDraw.len(d: SceneDraw) -> u64 {
+    d.cmds.len()
+}
+
+pub fn SceneDraw.fill_rect(mut d: SceneDraw, x: f32, y: f32, w: f32, h: f32, color: Rgba) {
+    d.cmds.push(SceneCmd {
+        kind: SCENE_COLOR,
+        x, y, w, h,
+        r: color.r, g: color.g, b: color.b, a: color.a,
+    })
+}
+
+pub fn SceneDraw.draw_texture(mut d: SceneDraw, tex: gobject.Handle, x: f32, y: f32, w: f32, h: f32) {
+    if tex.is_null() { return }
+    d.cmds.push(SceneCmd {
+        handle: tex.raw(),
+        kind: SCENE_TEXTURE,
+        x, y, w, h,
+    })
+}
+
+pub fn SceneDraw.draw_paintable(mut d: SceneDraw, paintable: gobject.Handle, x: f32, y: f32, w: f32, h: f32) {
+    if paintable.is_null() { return }
+    d.cmds.push(SceneCmd {
+        handle: paintable.raw(),
+        kind: SCENE_PAINTABLE,
+        x, y, w, h,
+    })
+}
+
+pub fn SceneDraw.linear_gradient(
+    mut d: SceneDraw,
+    x: f32, y: f32, w: f32, h: f32,
+    x0: f32, y0: f32, x1: f32, y1: f32,
+    stops: [ColorStop],
+) {
+    if stops.len() < 2u64 || d.stops.len() + stops.len() > 65535u64 { return }
+    let off = d.stops.len().to_u16()
+    let i: u64 = 0u64
+    while i < stops.len() {
+        d.stops.push(stops[i])
+        i += 1u64
+    }
+    d.cmds.push(SceneCmd {
+        kind: SCENE_LINEAR_GRADIENT,
+        stop_off: off,
+        stop_len: stops.len().to_u16(),
+        x, y, w, h,
+        p0: x0, p1: y0, p2: x1, p3: y1,
+    })
+}
+
+pub fn SceneDraw.radial_gradient(
+    mut d: SceneDraw,
+    x: f32, y: f32, w: f32, h: f32,
+    cx: f32, cy: f32, hradius: f32, vradius: f32,
+    stops: [ColorStop],
+    start: f32 = 0.0f32,
+    end: f32 = 1.0f32,
+) {
+    if stops.len() < 2u64 || d.stops.len() + stops.len() > 65535u64 { return }
+    let off = d.stops.len().to_u16()
+    let i: u64 = 0u64
+    while i < stops.len() {
+        d.stops.push(stops[i])
+        i += 1u64
+    }
+    d.cmds.push(SceneCmd {
+        kind: SCENE_RADIAL_GRADIENT,
+        stop_off: off,
+        stop_len: stops.len().to_u16(),
+        x, y, w, h,
+        p0: cx, p1: cy, p2: hradius, p3: vradius,
+        r: start, g: end,
+    })
+}
+
+pub fn SceneDraw.border(
+    mut d: SceneDraw,
+    x: f32, y: f32, w: f32, h: f32,
+    radius: f32,
+    width: f32,
+    color: Rgba,
+) {
+    d.cmds.push(SceneCmd {
+        kind: SCENE_BORDER,
+        x, y, w, h,
+        p0: radius, p1: width,
+        r: color.r, g: color.g, b: color.b, a: color.a,
+    })
+}
+
+pub fn SceneDraw.push_clip(mut d: SceneDraw, x: f32, y: f32, w: f32, h: f32) {
+    d.cmds.push(SceneCmd { kind: SCENE_PUSH_CLIP, x, y, w, h })
+}
+
+pub fn SceneDraw.push_rounded_clip(mut d: SceneDraw, x: f32, y: f32, w: f32, h: f32, radius: f32) {
+    d.cmds.push(SceneCmd {
+        kind: SCENE_PUSH_ROUNDED_CLIP,
+        x, y, w, h,
+        p0: radius, p1: radius, p2: radius, p3: radius,
+    })
+}
+
+pub fn SceneDraw.push_rounded_clip_corners(
+    mut d: SceneDraw,
+    x: f32, y: f32, w: f32, h: f32,
+    r_tl: f32, r_tr: f32, r_br: f32, r_bl: f32,
+) {
+    d.cmds.push(SceneCmd {
+        kind: SCENE_PUSH_ROUNDED_CLIP,
+        x, y, w, h,
+        p0: r_tl, p1: r_tr, p2: r_br, p3: r_bl,
+    })
+}
+
+pub fn SceneDraw.push_opacity(mut d: SceneDraw, opacity: f32) {
+    d.cmds.push(SceneCmd { kind: SCENE_PUSH_OPACITY, p0: opacity })
+}
+
+pub fn SceneDraw.push_blur(mut d: SceneDraw, radius: f32) {
+    d.cmds.push(SceneCmd { kind: SCENE_PUSH_BLUR, p0: radius })
+}
+
+pub fn SceneDraw.pop(mut d: SceneDraw) {
+    d.cmds.push(SceneCmd { kind: SCENE_POP })
+}
+
+pub fn SceneDraw.save(mut d: SceneDraw) {
+    d.cmds.push(SceneCmd { kind: SCENE_SAVE })
+}
+
+pub fn SceneDraw.restore(mut d: SceneDraw) {
+    d.cmds.push(SceneCmd { kind: SCENE_RESTORE })
+}
+
+pub fn SceneDraw.translate(mut d: SceneDraw, dx: f32, dy: f32) {
+    d.cmds.push(SceneCmd { kind: SCENE_TRANSLATE, x: dx, y: dy })
+}
+
+pub fn SceneDraw.scale(mut d: SceneDraw, sx: f32, sy: f32) {
+    d.cmds.push(SceneCmd { kind: SCENE_SCALE, p0: sx, p1: sy })
+}
+
+/// Create a GPU GSK `Scene` (`GdkPaintable`). When `resize_slot != 0`, emits `gobject.EV_RESIZE`.
+pub fn scene_new(resize_slot: u32 = 0u32) -> gobject.Owned<Scene> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<Scene>(Sys.scene_new(resize_slot), "BloodScenePaintable")?
+}
+
+/// Convenience helper: create a `GtkPicture` bound to `scene` configured to fill its allocation.
+pub fn scene_picture_new(scene: gobject.Handle) -> gobject.Owned<Picture> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let pic = picture_new(.Fill)?
+    let h = gobject.as_handle(pic).raw()
+    Sys.picture_set_can_shrink(h, 1i32)
+    Sys.picture_set_paintable(h, scene.raw())
+    pic
+}
+
+/// Set optional intrinsic dimensions (`0, 0` to fill container allocation).
+pub fn scene_set_size(scene: gobject.Handle, width: i32, height: i32) needs { Sys } {
+    if scene.is_null() { return }
+    Sys.scene_set_size(scene.raw(), width, height)
+}
+
+/// Upload a `SceneDraw` command buffer to `scene` and invalidate its GPU contents.
+pub fn scene_submit(scene: gobject.Handle, draw: SceneDraw) needs { Sys } {
+    if scene.is_null() { return }
+    Sys.scene_submit(scene.raw(), draw.cmds.view_of(), draw.stops.view_of())
+}
+
+test "scene_draw_command_buffer_encoding" {
+    let sb = SceneDraw.new()
+    let bg = Rgba.rgb_u8(16u8, 18u8, 22u8)
+    let clear = Rgba { r: bg.r, g: bg.g, b: bg.b, a: 0.0f32 }
+    sb.fill_rect(0.0f32, 0.0f32, 1280.0f32, 720.0f32, bg)
+    sb.push_rounded_clip(12.0f32, 12.0f32, 300.0f32, 450.0f32, 16.0f32)
+    sb.push_opacity(0.65f32)
+    sb.linear_gradient(
+        0.0f32, 200.0f32, 1280.0f32, 520.0f32,
+        0.0f32, 200.0f32, 0.0f32, 720.0f32,
+        [ColorStop.at(0.0f32, clear), ColorStop.at(1.0f32, bg)],
+    )
+    sb.pop()
+    sb.pop()
+    assert sb.len() == 6u64
+    assert sb.stops.len() == 2u64
+    assert sb.cmds[0u64].kind == SCENE_COLOR
+    assert sb.cmds[3u64].kind == SCENE_LINEAR_GRADIENT
+    assert sb.cmds[3u64].stop_off == 0u16
+    assert sb.cmds[3u64].stop_len == 2u16
+    sb.clear()
+    assert sb.len() == 0u64
+    assert sb.stops.len() == 0u64
+}

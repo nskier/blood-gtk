@@ -200,6 +200,20 @@ typedef struct {
     char *message;
 } BloodGError;
 
+typedef struct {
+    uint64_t g_type;
+    uint64_t data[2];
+} BloodGValue;
+
+typedef struct {
+    float r, g, b, a;
+} BloodRGBA;
+
+extern BloodGValue *g_value_init(BloodGValue *value, uint64_t g_type);
+extern void g_value_set_string(BloodGValue *value, const char *v_string);
+extern const char *g_value_get_string(const BloodGValue *value);
+extern void g_value_unset(BloodGValue *value);
+
 extern void g_error_free(BloodGError *error);
 extern gpointer g_bytes_new(const void *data, size_t size);
 extern void g_bytes_unref(gpointer bytes);
@@ -241,6 +255,19 @@ extern gboolean gtk_check_button_get_active(gpointer btn);
 extern const char *gtk_editable_get_text(gpointer editable);
 extern void gtk_editable_set_text(gpointer editable, const char *text);
 extern double gtk_range_get_value(gpointer range);
+extern double gtk_spin_button_get_value(gpointer spin);
+extern guint gtk_widget_get_state_flags(gpointer widget);
+extern void gtk_widget_get_color(gpointer widget, BloodRGBA *color);
+extern void gtk_widget_add_controller(gpointer widget, gpointer controller);
+extern gpointer gtk_gesture_click_new(void);
+extern void gtk_gesture_single_set_button(gpointer gesture, guint button);
+extern gpointer gtk_drag_source_new(void);
+extern void gtk_drag_source_set_actions(gpointer source, gint actions);
+extern void gtk_drag_source_set_content(gpointer source, gpointer content);
+extern void gtk_drag_source_set_icon(gpointer source, gpointer paintable, gint hot_x, gint hot_y);
+extern gpointer gtk_drop_target_new(uint64_t type, gint actions);
+extern gpointer gdk_content_provider_new_for_value(const BloodGValue *value);
+extern gpointer gtk_widget_paintable_new(gpointer widget);
 extern gint gtk_list_box_row_get_index(gpointer row);
 extern guint gtk_drop_down_get_selected(gpointer dropdown);
 extern gpointer gtk_scrolled_window_get_vadjustment(gpointer sw);
@@ -414,6 +441,59 @@ static void on_app_activate(gpointer app, gpointer user_data) {
     blood_gobj_push_event(23u, (uint32_t)(uintptr_t)user_data, 0, 0, NULL, 0);
 }
 
+BLOOD_COLD
+static void on_spin_button_value_changed(gpointer spin, gpointer user_data) {
+    if (blood_gobj_is_suppressed()) return;
+    double val = gtk_spin_button_get_value(spin);
+    int64_t bits = 0;
+    memcpy(&bits, &val, sizeof(double));
+    blood_gobj_push_event(4u, (uint32_t)(uintptr_t)user_data, bits, 0, NULL, 0);
+}
+
+BLOOD_COLD
+static void on_state_flags_changed(gpointer widget, guint prev_flags, gpointer user_data) {
+    if (blood_gobj_is_suppressed()) return;
+    guint cur = gtk_widget_get_state_flags(widget);
+    blood_gobj_push_event(27u, (uint32_t)(uintptr_t)user_data, (int64_t)cur, (int64_t)prev_flags, NULL, 0);
+}
+
+BLOOD_COLD
+static void on_gesture_click_pressed(gpointer gesture, gint n_press, double x, double y, gpointer user_data) {
+    (void)gesture;
+    if (blood_gobj_is_suppressed()) return;
+    float fx = (float)x;
+    float fy = (float)y;
+    uint32_t bx = 0, by = 0;
+    memcpy(&bx, &fx, sizeof(uint32_t));
+    memcpy(&by, &fy, sizeof(uint32_t));
+    int64_t packed = (int64_t)(((uint64_t)bx << 32) | (uint64_t)by);
+    blood_gobj_push_event(25u, (uint32_t)(uintptr_t)user_data, (int64_t)n_press, packed, NULL, 0);
+}
+
+typedef struct {
+    int64_t target_tag;
+    uint32_t slot;
+} BloodDropCtx;
+
+BLOOD_COLD
+static void free_drop_ctx(gpointer data, void *closure) {
+    (void)closure;
+    free(data);
+}
+
+BLOOD_COLD
+static gboolean on_drop_received(gpointer target, const BloodGValue *val, double x, double y, gpointer user_data) {
+    (void)target;
+    (void)x;
+    (void)y;
+    BloodDropCtx *ctx = (BloodDropCtx *)user_data;
+    if (!ctx || !val) return 0;
+    const char *s = g_value_get_string(val);
+    if (!s) return 0;
+    blood_gobj_push_event_cstr(26u, ctx->slot, ctx->target_tag, 0, s);
+    return 1;
+}
+
 // ---- Hot SWAR label setter (zero callee-save spills, zero PLT memcpy/memchr!) ----
 __attribute__((noinline)) BLOOD_COLD
 static void blood_gtk_label_set_text_slow(gpointer lbl, const uint8_t *ptr, size_t len) {
@@ -522,20 +602,118 @@ uint64_t blood_gtk_button_connect_clicked(uint64_t btn, uint32_t slot) {
 
 BLOOD_COLD
 uint64_t blood_gtk_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot) {
-    static const struct { const char *sig; GCallback cb; } tbl[10] = {
-        { "toggled",          (GCallback)on_toggle_toggled },
-        { "notify::active",   (GCallback)on_switch_active },
-        { "toggled",          (GCallback)on_check_toggled },
-        { "changed",          (GCallback)on_editable_changed },
-        { "search-changed",   (GCallback)on_editable_changed },
-        { "value-changed",    (GCallback)on_range_value_changed },
-        { "row-selected",     (GCallback)on_listbox_row_selected },
-        { "activate",         (GCallback)on_entry_activated },
-        { "notify::selected", (GCallback)on_dropdown_selected },
-        { "activate",         (GCallback)on_app_activate },
+    static const struct { const char *sig; GCallback cb; } tbl[12] = {
+        { "toggled",             (GCallback)on_toggle_toggled },
+        { "notify::active",      (GCallback)on_switch_active },
+        { "toggled",             (GCallback)on_check_toggled },
+        { "changed",             (GCallback)on_editable_changed },
+        { "search-changed",      (GCallback)on_editable_changed },
+        { "value-changed",       (GCallback)on_range_value_changed },
+        { "row-selected",        (GCallback)on_listbox_row_selected },
+        { "activate",            (GCallback)on_entry_activated },
+        { "notify::selected",    (GCallback)on_dropdown_selected },
+        { "activate",            (GCallback)on_app_activate },
+        { "value-changed",       (GCallback)on_spin_button_value_changed },
+        { "state-flags-changed", (GCallback)on_state_flags_changed },
     };
-    if (kind < 1u || kind > 10u) return 0;
+    if (kind < 1u || kind > 12u) return 0;
     return blood_gtk_connect_slot(obj, tbl[kind - 1u].sig, tbl[kind - 1u].cb, slot);
+}
+
+BLOOD_COLD
+uint64_t blood_gtk_widget_connect_click(uint64_t w, uint32_t button, uint32_t slot) {
+    if (!w) return 0;
+    gpointer gesture = gtk_gesture_click_new();
+    if (!gesture) return 0;
+    gtk_gesture_single_set_button(gesture, button);
+    uint64_t hid = blood_gtk_connect_slot((uint64_t)(uintptr_t)gesture, "pressed", (GCallback)on_gesture_click_pressed, slot);
+    gtk_widget_add_controller((gpointer)(uintptr_t)w, gesture);
+    return hid;
+}
+
+BLOOD_COLD
+void blood_gtk_widget_add_drag_source(
+    uint64_t w, const uint8_t *payload_ptr, size_t payload_len, uint64_t icon_w, int32_t actions
+) {
+    if (!w || !payload_ptr || payload_len == 0) return;
+    BLOOD_CSTR_ENTER(payload_ptr, payload_len, payload);
+    gpointer src = gtk_drag_source_new();
+    if (src) {
+        gtk_drag_source_set_actions(src, actions);
+        BloodGValue gv = {0};
+        g_value_init(&gv, 64UL); // G_TYPE_STRING
+        g_value_set_string(&gv, payload);
+        gpointer prov = gdk_content_provider_new_for_value(&gv);
+        if (prov) {
+            gtk_drag_source_set_content(src, prov);
+            g_object_unref(prov);
+        }
+        g_value_unset(&gv);
+        if (icon_w) {
+            gpointer wp = gtk_widget_paintable_new((gpointer)(uintptr_t)icon_w);
+            if (wp) {
+                gtk_drag_source_set_icon(src, wp, 16, 16);
+                g_object_unref(wp);
+            }
+        }
+        gtk_widget_add_controller((gpointer)(uintptr_t)w, src);
+    }
+    BLOOD_CSTR_EXIT(payload);
+}
+
+BLOOD_COLD
+void blood_gtk_widget_add_drop_target(uint64_t w, int64_t target_tag, uint32_t slot, int32_t actions) {
+    if (!w || slot == 0u) return;
+    gpointer dt = gtk_drop_target_new(64UL, actions); // G_TYPE_STRING
+    if (!dt) return;
+    BloodDropCtx *ctx = (BloodDropCtx *)malloc(sizeof(BloodDropCtx));
+    if (!ctx) {
+        g_object_unref(dt);
+        return;
+    }
+    ctx->target_tag = target_tag;
+    ctx->slot = slot;
+    (void)g_signal_connect_data(dt, "drop", (GCallback)on_drop_received, ctx, free_drop_ctx, 0);
+    gtk_widget_add_controller((gpointer)(uintptr_t)w, dt);
+}
+
+BLOOD_COLD
+void blood_gtk_widget_get_color(uint64_t w, float *out_rgba, size_t len) {
+    if (!out_rgba || len < 4u) return;
+    BloodRGBA c = { 0.0f, 0.0f, 0.0f, 1.0f };
+    if (w) gtk_widget_get_color((gpointer)(uintptr_t)w, &c);
+    out_rgba[0] = c.r;
+    out_rgba[1] = c.g;
+    out_rgba[2] = c.b;
+    out_rgba[3] = c.a;
+}
+
+BLOOD_COLD
+uint64_t blood_gtk_css_provider_new(uint32_t priority) {
+    gpointer prov = gtk_css_provider_new();
+    if (!prov) return 0;
+    gpointer display = gdk_display_get_default();
+    if (display) {
+        gtk_style_context_add_provider_for_display(display, prov, priority);
+    }
+    return (uint64_t)(uintptr_t)prov;
+}
+
+BLOOD_COLD
+void blood_gtk_css_provider_load(uint64_t prov, const uint8_t *ptr, size_t len) {
+    if (!prov) return;
+    BLOOD_CSTR_ENTER(ptr, len, css);
+    gtk_css_provider_load_from_string((gpointer)(uintptr_t)prov, len > 0 ? css : "");
+    BLOOD_CSTR_EXIT(css);
+}
+
+BLOOD_COLD
+void blood_gtk_css_provider_remove(uint64_t prov) {
+    if (!prov) return;
+    gpointer display = gdk_display_get_default();
+    if (display) {
+        gtk_style_context_remove_provider_for_display(display, (gpointer)(uintptr_t)prov);
+    }
 }
 
 BLOOD_COLD

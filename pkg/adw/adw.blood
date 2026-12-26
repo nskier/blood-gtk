@@ -69,6 +69,11 @@ pub const CONN_NAV_VIEW_POPPED: u32 = 8u32
 pub const CONN_DIALOG_CLOSED: u32 = 9u32
 pub const CONN_ACTION_ROW_ACTIVATED: u32 = 10u32
 pub const CONN_ENTRY_ROW_ACTIVATED: u32 = 11u32
+pub const CONN_VIEW_SWITCHER_POLICY: u32 = 12u32
+
+/// `AdwViewSwitcherPolicy` enum values (`EV_POLICY_CHANGED` payload).
+pub const VIEW_SWITCHER_POLICY_NARROW: i32 = 0i32
+pub const VIEW_SWITCHER_POLICY_WIDE: i32 = 1i32
 
 /// Phantom marker types for compile-time typed `gobject.Owned<T>` Libadwaita widgets.
 @derive(Copy, Eq) pub struct Application {}
@@ -128,6 +133,8 @@ pub extern service Sys {
 
     fn clamp_new_raw() -> u64 = "adw_clamp_new"
     fn clamp_set_child(clamp: u64, child: u64) = "adw_clamp_set_child"
+    fn clamp_set_maximum_size(clamp: u64, max_size: i32) = "adw_clamp_set_maximum_size"
+    fn clamp_set_tightening_threshold(clamp: u64, threshold: i32) = "adw_clamp_set_tightening_threshold"
     fn clamp_set_max_size(clamp: u64, max_size: i32) = "adw_clamp_set_maximum_size"
 
     fn toast_overlay_new_raw() -> u64 = "adw_toast_overlay_new"
@@ -238,9 +245,11 @@ pub extern service Sys {
     fn view_switcher_new_raw() -> u64 = "adw_view_switcher_new"
     fn view_switcher_set_stack(sw: u64, stack: u64) = "adw_view_switcher_set_stack"
     fn view_switcher_set_policy(sw: u64, policy: i32) = "adw_view_switcher_set_policy"
+    fn view_switcher_get_policy(sw: u64) -> i32 = "adw_view_switcher_get_policy"
     fn view_switcher_bar_new_raw() -> u64 = "adw_view_switcher_bar_new"
     fn view_switcher_bar_set_stack(bar: u64, stack: u64) = "adw_view_switcher_bar_set_stack"
     fn view_switcher_bar_set_reveal(bar: u64, reveal: i32) = "adw_view_switcher_bar_set_reveal"
+    fn view_switcher_bar_get_reveal(bar: u64) -> i32 = "adw_view_switcher_bar_get_reveal"
 
     fn bottom_sheet_new_raw() -> u64 = "adw_bottom_sheet_new"
     fn bottom_sheet_set_content(bs: u64, content: u64) = "adw_bottom_sheet_set_content"

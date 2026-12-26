@@ -11,6 +11,7 @@ Target toolchain: **Blood `0.0.24`**, Clang 18+ (`-std=c23`).
 | --- | --- | --- |
 | Standard GNOME / Libadwaita desktop app (default) | `gobject`, `gtk`, `adw`, `adw.app` | `adw.app.launch` / `adw.app.launch_with` + `TestRunner` |
 | Plain GTK4 app (no `libadwaita-1` linkage) | `gobject`, `gtk` | `gtk.app_new` + `gobject.Owned<T>` + `defer gobject.unref` |
+| GPU/media/virtual-grid imperative app (zero C) | `gobject`, `gtk`, (`adw`) | `gtk.Scene` (GSK paintable) + `gtk.VirtualView` (`GridView`/`ListView`) + `GdkTexture` + pull-mode events |
 | Custom GTK4/Adwaita widget not wrapped by `adw.app` | `gobject`, `gtk`, (`adw`) | Generated `gtk.<Class>.<method>` / `adw.<Class>.<method>` + `gtk.Template` |
 
 Every `blood-gtk` dependency entry in `package.blood` requires `allow_ffi: true`. Run `blood pkg lock` once after adding or updating git dependencies.

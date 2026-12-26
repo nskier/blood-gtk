@@ -5,11 +5,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d /tmp/blood-gtk-native.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 
-echo "[1/4] Strict C23 -Werror compile check on all 4 headerless shims..."
+echo "[1/4] Strict C23 -Werror compile check on all 6 headerless shims..."
 for src in \
     "$ROOT/pkg/gobject/shim/blood_gobj_shim.c" \
     "$ROOT/pkg/gtk/shim/blood_gtk_shim.c" \
     "$ROOT/pkg/gtk/shim/blood_gtk_vlist.c" \
+    "$ROOT/pkg/gtk/shim/blood_gtk_scene.c" \
+    "$ROOT/pkg/gtk/shim/blood_gtk_vview.c" \
     "$ROOT/pkg/adw/shim/blood_adw_shim.c"; do
     clang -std=c23 -O3 -Wall -Wextra -Wshadow -Werror -c "$src" -o "$TMP/$(basename "$src").o"
 done
@@ -28,6 +30,8 @@ clang -std=c23 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
     "$ROOT/pkg/gobject/shim/blood_gobj_shim.c" \
     "$ROOT/pkg/gtk/shim/blood_gtk_shim.c" \
     "$ROOT/pkg/gtk/shim/blood_gtk_vlist.c" \
+    "$ROOT/pkg/gtk/shim/blood_gtk_scene.c" \
+    "$ROOT/pkg/gtk/shim/blood_gtk_vview.c" \
     "$ROOT/pkg/adw/shim/blood_adw_shim.c" \
     -lgobject-2.0 -lgio-2.0 -lglib-2.0 -lgtk-4 -lcairo -ladwaita-1 \
     -o "$TMP/native_shim_asan"

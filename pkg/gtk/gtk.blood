@@ -109,6 +109,22 @@ pub const CONN_LISTBOX: u32 = 7u32
 pub const CONN_ENTRY_ACTIVATE: u32 = 8u32
 pub const CONN_DROPDOWN: u32 = 9u32
 pub const CONN_APP_ACTIVATE: u32 = 10u32
+pub const CONN_SPIN_BUTTON: u32 = 11u32
+pub const CONN_STATE_FLAGS: u32 = 12u32
+
+/// `GtkStateFlags` bitmasks for `EV_STATE_FLAGS` / `Sys.widget_get_state_flags`.
+pub const STATE_FLAG_ACTIVE: u32 = 1u32
+pub const STATE_FLAG_PRELIGHT: u32 = 2u32
+pub const STATE_FLAG_FOCUSED: u32 = 32u32
+
+/// `GdkDragAction` bitmasks for drag-and-drop controllers.
+pub const DRAG_ACTION_COPY: i32 = 1i32
+pub const DRAG_ACTION_MOVE: i32 = 2i32
+pub const DRAG_ACTION_LINK: i32 = 4i32
+
+/// Standard `GtkStyleProvider` priorities.
+pub const CSS_PRIORITY_APPLICATION: u32 = 600u32
+pub const CSS_PRIORITY_USER: u32 = 800u32
 
 /// Phantom marker types for compile-time typed `gobject.Owned<T>` widgets.
 @derive(Copy, Eq) pub struct Application {}
@@ -168,6 +184,13 @@ pub extern service Sys {
     fn widget_set_can_target(w: u64, can_target: i32) = "gtk_widget_set_can_target"
     fn widget_set_opacity(w: u64, opacity: f64) = "gtk_widget_set_opacity"
     fn widget_get_scale_factor(w: u64) -> i32 = "gtk_widget_get_scale_factor"
+    fn widget_get_state_flags(w: u64) -> u32 = "gtk_widget_get_state_flags"
+    fn widget_set_cursor_raw(w: u64, @ptr name: Option<[u8]>) = "gtk_widget_set_cursor_from_name"
+    fn widget_set_focus_on_click(w: u64, focus_on_click: i32) = "gtk_widget_set_focus_on_click"
+    fn widget_get_color(w: u64, mut out_rgba: [f32]) = "blood_gtk_widget_get_color"
+    fn widget_connect_click(w: u64, button: u32, slot: u32) -> u64 = "blood_gtk_widget_connect_click"
+    fn widget_add_drag_source(w: u64, payload: [u8], icon_w: u64, actions: i32) = "blood_gtk_widget_add_drag_source"
+    fn widget_add_drop_target(w: u64, target_tag: i64, slot: u32, actions: i32) = "blood_gtk_widget_add_drop_target"
     fn widget_add_tick(w: u64, slot: u32) -> u32 = "blood_gtk_widget_add_tick"
     fn widget_connect_first_frame(w: u64, slot: u32) -> u32 = "blood_gtk_widget_connect_first_frame"
     fn widget_remove_tick(w: u64, tick_id: u32) = "gtk_widget_remove_tick_callback"
@@ -176,6 +199,7 @@ pub extern service Sys {
     fn window_new_raw() -> u64 = "gtk_window_new"
     fn window_set_title(win: u64, title: [u8]) = "blood_gtk_window_set_title"
     fn window_set_default_size(win: u64, w: i32, h: i32) = "gtk_window_set_default_size"
+    fn window_set_default_icon_raw(@ptr name: [u8]) = "gtk_window_set_default_icon_name"
     fn window_set_resizable(win: u64, resizable: i32) = "gtk_window_set_resizable"
     fn window_set_child(win: u64, child: u64) = "gtk_window_set_child"
     fn window_present(win: u64) = "gtk_window_present"
@@ -198,6 +222,11 @@ pub extern service Sys {
     fn label_set_wrap(lbl: u64, wrap: i32) = "gtk_label_set_wrap"
     fn label_set_selectable(lbl: u64, sel: i32) = "gtk_label_set_selectable"
     fn label_set_ellipsize(lbl: u64, mode: i32) = "gtk_label_set_ellipsize"
+    fn label_set_lines(lbl: u64, lines: i32) = "gtk_label_set_lines"
+    fn label_set_max_width_chars(lbl: u64, n_chars: i32) = "gtk_label_set_max_width_chars"
+    fn label_set_width_chars(lbl: u64, n_chars: i32) = "gtk_label_set_width_chars"
+    fn label_set_single_line_mode(lbl: u64, single: i32) = "gtk_label_set_single_line_mode"
+    fn label_set_wrap_mode(lbl: u64, mode: i32) = "gtk_label_set_wrap_mode"
 
     // Button / Toggle / Switch / Check
     fn button_new_raw() -> u64 = "gtk_button_new"
@@ -208,6 +237,7 @@ pub extern service Sys {
     fn button_connect_clicked(btn: u64, slot: u32) -> u64 = "blood_gtk_button_connect_clicked"
     fn toggle_button_new_raw(@ptr label: [u8]) -> u64 = "gtk_toggle_button_new_with_label"
     fn toggle_button_set_active(btn: u64, active: i32) = "gtk_toggle_button_set_active"
+    fn toggle_button_set_group(btn: u64, group: u64) = "gtk_toggle_button_set_group"
     fn switch_new_raw() -> u64 = "gtk_switch_new"
     fn switch_set_active(sw: u64, active: i32) = "gtk_switch_set_active"
     fn check_button_new_raw(@ptr label: [u8]) -> u64 = "gtk_check_button_new_with_label"
@@ -220,6 +250,7 @@ pub extern service Sys {
     fn entry_set_placeholder_raw(ed: u64, @ptr text: [u8]) = "gtk_entry_set_placeholder_text"
     fn search_entry_new_raw() -> u64 = "gtk_search_entry_new"
     fn search_entry_set_placeholder_raw(ed: u64, @ptr text: [u8]) = "gtk_search_entry_set_placeholder_text"
+    fn search_entry_set_search_delay(ed: u64, delay_ms: u32) = "gtk_search_entry_set_search_delay"
     fn editable_set_text(ed: u64, text: [u8]) = "blood_gtk_editable_set_text"
     fn editable_get_text(ed: u64, mut dst: [u8]) -> u64 = "blood_gtk_editable_get_text"
 
@@ -243,17 +274,32 @@ pub extern service Sys {
     fn scrolled_window_set_child(sw: u64, child: u64) = "gtk_scrolled_window_set_child"
     fn scrolled_window_set_policy(sw: u64, hp: i32, vp: i32) = "gtk_scrolled_window_set_policy"
     fn scrolled_window_set_min_height(sw: u64, h: i32) = "gtk_scrolled_window_set_min_content_height"
+    fn scrolled_window_set_min_width(sw: u64, w: i32) = "gtk_scrolled_window_set_min_content_width"
+    fn scrolled_window_set_max_width(sw: u64, w: i32) = "gtk_scrolled_window_set_max_content_width"
+    fn scrolled_window_set_max_height(sw: u64, h: i32) = "gtk_scrolled_window_set_max_content_height"
+    fn scrolled_window_set_propagate_natural_width(sw: u64, prop: i32) = "gtk_scrolled_window_set_propagate_natural_width"
+    fn scrolled_window_set_propagate_natural_height(sw: u64, prop: i32) = "gtk_scrolled_window_set_propagate_natural_height"
     fn scrolled_window_get_vadjustment(sw: u64) -> u64 = "gtk_scrolled_window_get_vadjustment"
     fn scrolled_window_get_hadjustment(sw: u64) -> u64 = "gtk_scrolled_window_get_hadjustment"
     fn scrolled_connect_scroll(sw: u64, horizontal: i32, slot: u32) -> u64 = "blood_gtk_scrolled_connect_scroll"
     fn adjustment_get_value(adj: u64) -> f64 = "gtk_adjustment_get_value"
     fn adjustment_set_value(adj: u64, value: f64) = "gtk_adjustment_set_value"
     fn adjustment_get_upper(adj: u64) -> f64 = "gtk_adjustment_get_upper"
+    fn adjustment_get_lower(adj: u64) -> f64 = "gtk_adjustment_get_lower"
     fn adjustment_get_page_size(adj: u64) -> f64 = "gtk_adjustment_get_page_size"
     fn stack_new_raw() -> u64 = "gtk_stack_new"
     fn stack_add_named_raw(stack: u64, child: u64, @ptr name: [u8]) -> u64 = "gtk_stack_add_named"
     fn stack_set_visible_raw(stack: u64, @ptr name: [u8]) = "gtk_stack_set_visible_child_name"
     fn stack_set_transition(stack: u64, transition_type: i32) = "gtk_stack_set_transition_type"
+    fn stack_set_transition_duration(stack: u64, duration_ms: u32) = "gtk_stack_set_transition_duration"
+    fn stack_set_hhomogeneous(stack: u64, homo: i32) = "gtk_stack_set_hhomogeneous"
+    fn stack_set_vhomogeneous(stack: u64, homo: i32) = "gtk_stack_set_vhomogeneous"
+    fn spin_button_new_with_range_raw(min: f64, max: f64, step: f64) -> u64 = "gtk_spin_button_new_with_range"
+    fn spin_button_set_value(sb: u64, val: f64) = "gtk_spin_button_set_value"
+    fn spin_button_get_value(sb: u64) -> f64 = "gtk_spin_button_get_value"
+    fn spin_button_set_digits(sb: u64, digits: u32) = "gtk_spin_button_set_digits"
+    fn spinner_new_raw() -> u64 = "gtk_spinner_new"
+    fn spinner_set_spinning(sp: u64, spinning: i32) = "gtk_spinner_set_spinning"
     fn listbox_new_raw() -> u64 = "gtk_list_box_new"
     fn listbox_append(lb: u64, child: u64) = "gtk_list_box_append"
     fn listbox_remove(lb: u64, child: u64) = "gtk_list_box_remove"
@@ -266,6 +312,9 @@ pub extern service Sys {
 
     // CSS, Builder, Virtualized ListView, Screenshot
     fn apply_css(css: [u8]) = "blood_gtk_apply_css"
+    fn css_provider_new(priority: u32) -> u64 = "blood_gtk_css_provider_new"
+    fn css_provider_load(prov: u64, css: [u8]) = "blood_gtk_css_provider_load"
+    fn css_provider_remove(prov: u64) = "blood_gtk_css_provider_remove"
     fn builder_from_string(ui_xml: [u8]) -> u64 = "blood_gtk_builder_from_string"
     fn builder_get_object(builder: u64, name: [u8]) -> u64 = "blood_gtk_builder_get_object"
     fn vlist_new(slot: u32) -> u64 = "blood_gtk_vlist_new"
@@ -332,6 +381,44 @@ pub extern service Sys {
     fn canvas_set_content_width(canvas: u64, content_w: i32) = "gtk_drawing_area_set_content_width"
     fn canvas_set_content_height(canvas: u64, content_h: i32) = "gtk_drawing_area_set_content_height"
     fn canvas_set_cmds(canvas: u64, cmds: [CanvasCmd]) = "blood_gtk_canvas_set_cmds"
+
+    // GPU GSK Scene Paintable (BloodScenePaintable)
+    fn scene_new(resize_slot: u32) -> u64 = "blood_gtk_scene_new"
+    fn scene_set_size(scene: u64, width: i32, height: i32) = "blood_gtk_scene_set_size"
+    fn scene_submit(scene: u64, cmds: [SceneCmd], stops: [ColorStop]) = "blood_gtk_scene_submit"
+
+    // Generic Template-and-Slot Virtualized GridView & ListView (BloodSlotModel)
+    fn grid_view_set_min_columns(gv: u64, min_cols: u32) = "gtk_grid_view_set_min_columns"
+    fn grid_view_set_max_columns(gv: u64, max_cols: u32) = "gtk_grid_view_set_max_columns"
+    fn grid_view_set_single_click_activate(gv: u64, single: i32) = "gtk_grid_view_set_single_click_activate"
+    fn grid_view_set_enable_rubberband(gv: u64, enable: i32) = "gtk_grid_view_set_enable_rubberband"
+    fn vview_new(
+        is_grid: i32,
+        ui_xml: [u8],
+        root_id: [u8],
+        event_slot: u32,
+        min_cols: u32,
+        max_cols: u32,
+        single_select: i32,
+    ) -> u64 = "blood_gtk_vview_new"
+    fn vview_add_bind(
+        view: u64,
+        kind: u32,
+        widget_id: [u8],
+        target_id: [u8],
+        extra_str: [u8],
+        slot_or_bit: u32,
+        param: u32,
+    ) = "blood_gtk_vview_add_bind"
+    fn vview_begin_batch(view: u64) = "blood_gtk_vview_begin_batch"
+    fn vview_end_batch(view: u64) = "blood_gtk_vview_end_batch"
+    fn vview_set_len(view: u64, len: u32) = "blood_gtk_vview_set_len"
+    fn vview_len(view: u64) -> u32 = "blood_gtk_vview_len"
+    fn vview_set_text(view: u64, idx: u32, slot: u32, text: [u8]) = "blood_gtk_vview_set_text"
+    fn vview_set_texture(view: u64, idx: u32, slot: u32, tex: u64) = "blood_gtk_vview_set_texture"
+    fn vview_set_float(view: u64, idx: u32, slot: u32, value: f64) = "blood_gtk_vview_set_float"
+    fn vview_set_flags(view: u64, idx: u32, flags: u64) = "blood_gtk_vview_set_flags"
+    fn vview_set_flag_bit(view: u64, idx: u32, bit: u32, on: i32) = "blood_gtk_vview_set_flag_bit"
 }
 
 /// `G_APPLICATION_DEFAULT_FLAGS` / `G_APPLICATION_NON_UNIQUE` for plain `GtkApplication`.
@@ -614,6 +701,140 @@ pub fn scroll_max(ev: gobject.RawEvent) -> f64 {
     std.f64.from_bits(ev.b.to_u64())
 }
 
+/// Create a replaceable display-attached `GtkCssProvider` (e.g., for dynamic accent/theme layers).
+pub fn css_provider_new(priority: u32 = CSS_PRIORITY_APPLICATION) -> gobject.Owned<CssProvider> needs { Sys } fails { gobject.GError } {
+    gobject.adopt_full<CssProvider>(Sys.css_provider_new(priority), "GtkCssProvider")?
+}
+
+/// Replace the CSS rules loaded into an existing `GtkCssProvider`.
+pub fn css_provider_load(prov: gobject.Handle, css: str) needs { Sys } {
+    if prov.is_null() { return }
+    let bytes: [u8] = css
+    Sys.css_provider_load(prov.raw(), bytes)
+}
+
+/// Detach a `GtkCssProvider` from the default display before releasing it.
+pub fn css_provider_remove(prov: gobject.Handle) needs { Sys } {
+    if prov.is_null() { return }
+    Sys.css_provider_remove(prov.raw())
+}
+
+/// Set the default application window icon name (`gtk_window_set_default_icon_name`).
+pub fn window_set_default_icon(name: str) needs { Sys } {
+    if name.is_empty() { return }
+    let nb = to_cstr_bytes(name, false)
+    Sys.window_set_default_icon_raw(nb.view_of())
+}
+
+/// Read the current foreground/theme color of a widget (`gtk_widget_get_color`).
+pub fn widget_color(w: gobject.Handle) -> Rgba needs { Sys } {
+    let rgba = Vec.filled<f32>(4u64, 0.0f32)
+    Sys.widget_get_color(w.raw(), mut rgba)
+    Rgba { r: rgba[0u64], g: rgba[1u64], b: rgba[2u64], a: rgba[3u64] }
+}
+
+/// Set (or clear with `""`) a named cursor on a widget (e.g. `"pointer"`).
+pub fn widget_set_cursor(w: gobject.Handle, name: str) needs { Sys } {
+    if w.is_null() { return }
+    let nb = to_cstr_bytes(name, false)
+    let opt: Option<[u8]> = if name.is_empty() { .None } else { .Some(nb.view_of()) }
+    Sys.widget_set_cursor_raw(w.raw(), opt)
+}
+
+/// Connect `state-flags-changed` (hover/prelight/focus) on `w` to emit `EV_STATE_FLAGS`.
+pub fn widget_connect_state_flags(w: gobject.Handle, slot: u32) -> u64 needs { Sys } {
+    if w.is_null() { return 0u64 }
+    Sys.connect_widget(w.raw(), CONN_STATE_FLAGS, slot)
+}
+
+/// Check whether an `EV_STATE_FLAGS` event currently has `GTK_STATE_FLAG_PRELIGHT` (hovered) set.
+pub fn is_hovered(ev: gobject.RawEvent) -> bool {
+    (ev.a.to_u64() & STATE_FLAG_PRELIGHT.to_u64()) != 0u64
+}
+
+/// Attach a `GtkGestureClick` to `w` (`button = 0` for any, `1` primary, `3` secondary) emitting `EV_PRESS`.
+pub fn widget_connect_click(w: gobject.Handle, slot: u32, button: u32 = 0u32) -> u64 needs { Sys } {
+    if w.is_null() { return 0u64 }
+    Sys.widget_connect_click(w.raw(), button, slot)
+}
+
+/// Decode press count (`n_press`: 1 = single, 2 = double) from `gobject.EV_PRESS`.
+pub fn press_count(ev: gobject.RawEvent) -> i32 {
+    ev.a.to_i32()
+}
+
+/// Decode X coordinate from `gobject.EV_PRESS`.
+pub fn press_x(ev: gobject.RawEvent) -> f32 {
+    let bits = (ev.b.to_u64() >> 32u64).to_u32()
+    std.f32.from_bits(bits)
+}
+
+/// Decode Y coordinate from `gobject.EV_PRESS`.
+pub fn press_y(ev: gobject.RawEvent) -> f32 {
+    let bits = (ev.b.to_u64() & 0xFFFF_FFFFu64).to_u32()
+    std.f32.from_bits(bits)
+}
+
+/// Attach a `GtkDragSource` carrying UTF-8 `payload` (with optional `icon_widget` preview).
+pub fn widget_add_drag_source(
+    w: gobject.Handle,
+    payload: str,
+    icon_widget: Option<gobject.Handle> = .None,
+    actions: i32 = DRAG_ACTION_MOVE,
+) needs { Sys } {
+    if w.is_null() || payload.is_empty() { return }
+    let icon_raw = match icon_widget {
+        .Some(h) => h.raw()
+        .None => 0u64
+    }
+    let bytes: [u8] = payload
+    Sys.widget_add_drag_source(w.raw(), bytes, icon_raw, actions)
+}
+
+/// Attach a `GtkDropTarget` accepting UTF-8 strings and emitting `EV_DROP` with `target_tag`.
+pub fn widget_add_drop_target(
+    w: gobject.Handle,
+    target_tag: i64,
+    slot: u32,
+    actions: i32 = DRAG_ACTION_MOVE,
+) needs { Sys } {
+    if w.is_null() || slot == 0u32 { return }
+    Sys.widget_add_drop_target(w.raw(), target_tag, slot, actions)
+}
+
+/// Create a `GtkSpinButton` with range and optional `EV_VALUE_CHANGED` slot.
+pub fn spin_button_new(
+    min: f64,
+    max: f64,
+    step: f64,
+    value: f64,
+    slot: u32 = 0u32,
+) -> gobject.Owned<SpinButton> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let sb = gobject.adopt_floating<SpinButton>(
+        Sys.spin_button_new_with_range_raw(min, max, step),
+        "GtkSpinButton",
+    )?
+    let h = gobject.as_handle(sb).raw()
+    Sys.spin_button_set_value(h, value)
+    if slot != 0u32 {
+        let _ = Sys.connect_widget(h, CONN_SPIN_BUTTON, slot)
+    }
+    sb
+}
+
+/// Create a `GtkSpinner` with optional pixel size and initial spinning state.
+pub fn spinner_new(size_px: i32 = 0i32, spinning: bool = false) -> gobject.Owned<Spinner> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let sp = gobject.adopt_floating<Spinner>(Sys.spinner_new_raw(), "GtkSpinner")?
+    let h = gobject.as_handle(sp).raw()
+    if size_px > 0i32 {
+        Sys.widget_set_size_request(h, size_px, size_px)
+    }
+    if spinning {
+        Sys.spinner_set_spinning(h, 1i32)
+    }
+    sp
+}
+
 test "pixel_format_and_scroll_event_decoding" {
     assert PixelFormat.Rgb.raw() == 7i32
     assert PixelFormat.Rgb.bytes_per_pixel() == 3u64
@@ -631,4 +852,26 @@ test "pixel_format_and_scroll_event_decoding" {
     }
     assert scroll_value(ev) == 125.5
     assert scroll_max(ev) == 800.0
+
+    let bx = std.f32.to_bits(123.5f32).to_u64()
+    let by = std.f32.to_bits(456.25f32).to_u64()
+    let press_ev = gobject.RawEvent {
+        kind: gobject.EV_PRESS,
+        slot: 11u32,
+        a: 2i64,
+        b: ((bx << 32u64) | by).to_i64(),
+    }
+    assert press_count(press_ev) == 2i32
+    assert press_x(press_ev) == 123.5f32
+    assert press_y(press_ev) == 456.25f32
+
+    let hover_ev = gobject.RawEvent {
+        kind: gobject.EV_STATE_FLAGS,
+        slot: 12u32,
+        a: STATE_FLAG_PRELIGHT.to_i64(),
+        b: 0i64,
+    }
+    assert is_hovered(hover_ev)
+    let unhover_ev = gobject.RawEvent { kind: gobject.EV_STATE_FLAGS, slot: 12u32, a: 0i64, b: 2i64 }
+    assert !is_hovered(unhover_ev)
 }

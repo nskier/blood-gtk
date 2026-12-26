@@ -98,6 +98,60 @@ extern void adw_wrap_box_append(void *wb, void *child);
 extern void adw_wrap_box_remove_all(void *wb);
 extern void *adw_avatar_new(int32_t size, const char *text, int32_t show_initials);
 extern void *adw_password_entry_row_new(void);
+extern void *adw_view_switcher_new(void);
+extern void adw_view_switcher_set_policy(void *sw, int32_t policy);
+
+/* Gestures, DnD, hover, color, replaceable CSS, SpinButton */
+extern uint64_t blood_gtk_widget_connect_click(uint64_t w, uint32_t button, uint32_t slot);
+extern void blood_gtk_widget_add_drag_source(uint64_t w, const uint8_t *payload, size_t len, uint64_t icon_w, int32_t actions);
+extern void blood_gtk_widget_add_drop_target(uint64_t w, int64_t target_tag, uint32_t slot, int32_t actions);
+extern void blood_gtk_widget_get_color(uint64_t w, float *out_rgba, size_t len);
+extern uint64_t blood_gtk_css_provider_new(uint32_t priority);
+extern void blood_gtk_css_provider_load(uint64_t prov, const uint8_t *ptr, size_t len);
+extern void blood_gtk_css_provider_remove(uint64_t prov);
+extern void *gtk_spin_button_new_with_range(double min, double max, double step);
+extern void gtk_spin_button_set_value(void *sb, double val);
+
+/* GPU GSK Scene Paintable */
+typedef struct {
+    float offset;
+    float r, g, b, a;
+} TestColorStop;
+
+typedef struct {
+    uint64_t handle;
+    uint32_t kind;
+    uint16_t stop_off;
+    uint16_t stop_len;
+    float x, y, w, h;
+    float p0, p1, p2, p3;
+    float r, g, b, a;
+} TestSceneCmd;
+
+extern uint64_t blood_gtk_scene_new(uint32_t resize_slot);
+extern void blood_gtk_scene_set_size(uint64_t scene, int32_t width, int32_t height);
+extern void blood_gtk_scene_submit(uint64_t scene, const TestSceneCmd *cmds, size_t cmd_len, const TestColorStop *stops, size_t stop_len);
+extern void *gtk_snapshot_new(void);
+extern void *gtk_snapshot_free_to_node(void *snap);
+extern void gsk_render_node_unref(void *node);
+extern void gdk_paintable_snapshot(void *paintable, void *snap, double width, double height);
+extern int32_t gdk_paintable_get_intrinsic_width(void *paintable);
+extern int32_t gdk_paintable_get_intrinsic_height(void *paintable);
+
+/* Template-and-Slot VirtualView (GtkGridView + GtkListView) */
+extern uint64_t blood_gtk_vview_new(int32_t is_grid, const uint8_t *xml, size_t xml_len, const uint8_t *root, size_t root_len, uint32_t slot, uint32_t min_cols, uint32_t max_cols, int32_t single_select);
+extern void blood_gtk_vview_add_bind(uint64_t v, uint32_t kind, const uint8_t *wid, size_t wid_len, const uint8_t *tid, size_t tid_len, const uint8_t *ex, size_t ex_len, uint32_t slot_or_bit, uint32_t param);
+extern void blood_gtk_vview_begin_batch(uint64_t v);
+extern void blood_gtk_vview_end_batch(uint64_t v);
+extern void blood_gtk_vview_set_len(uint64_t v, uint32_t len);
+extern uint32_t blood_gtk_vview_len(uint64_t v);
+extern void blood_gtk_vview_set_text(uint64_t v, uint32_t idx, uint32_t slot, const uint8_t *ptr, size_t len);
+extern void blood_gtk_vview_set_texture(uint64_t v, uint32_t idx, uint32_t slot, uint64_t tex_h);
+extern void blood_gtk_vview_set_float(uint64_t v, uint32_t idx, uint32_t slot, double value);
+extern void blood_gtk_vview_set_flags(uint64_t v, uint32_t idx, uint64_t flags);
+extern void blood_gtk_vview_set_flag_bit(uint64_t v, uint32_t idx, uint32_t bit, int32_t on);
+extern void *gtk_grid_view_get_model(void *gv);
+extern void *gtk_no_selection_get_model(void *sel);
 
 static void test_event_queue_atomic_drain(void) {
     blood_gobj_reset_queue();
@@ -404,6 +458,175 @@ static void test_live_gtk_builder_vlist_and_widgets(void) {
     blood_gobj_unref(bbin);
     blood_gobj_unref(pdlg);
     blood_gobj_unref(dlg);
+
+    /* 7. Gestures, DnD, Hover, Color, Replaceable CSS, SpinButton, ViewSwitcherPolicy */
+    blood_gobj_reset_queue();
+    uint64_t cssp = blood_gtk_css_provider_new(650u);
+    assert(cssp != 0);
+    const char *css_rule = ".test-accent { color: #89b4fa; }";
+    blood_gtk_css_provider_load(cssp, (const uint8_t *)css_rule, strlen(css_rule));
+    blood_gtk_css_provider_remove(cssp);
+    blood_gobj_unref((void *)(uintptr_t)cssp);
+
+    void *box_dnd = g_object_ref_sink(gtk_box_new(0, 4));
+    float rgba_out[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
+    blood_gtk_widget_get_color((uint64_t)(uintptr_t)box_dnd, rgba_out, 4);
+    assert(rgba_out[3] >= 0.0f && rgba_out[3] <= 1.0f);
+    assert(blood_gtk_widget_connect_click((uint64_t)(uintptr_t)box_dnd, 1u, 701u) != 0);
+    assert(blood_gtk_connect_widget((uint64_t)(uintptr_t)box_dnd, 12u /* CONN_STATE_FLAGS */, 702u) != 0);
+    const char *drag_id = "item-42";
+    blood_gtk_widget_add_drag_source((uint64_t)(uintptr_t)box_dnd, (const uint8_t *)drag_id, strlen(drag_id), (uint64_t)(uintptr_t)box_dnd, 2);
+    blood_gtk_widget_add_drop_target((uint64_t)(uintptr_t)box_dnd, 99, 703u, 2);
+
+    void *spin = g_object_ref_sink(gtk_spin_button_new_with_range(0.0, 100.0, 1.0));
+    assert(blood_gtk_connect_widget((uint64_t)(uintptr_t)spin, 11u /* CONN_SPIN_BUTTON */, 704u) != 0);
+    gtk_spin_button_set_value(spin, 42.5);
+
+    void *vsw = g_object_ref_sink(adw_view_switcher_new());
+    assert(blood_adw_connect_widget((uint64_t)(uintptr_t)vsw, 12u /* CONN_VIEW_SWITCHER_POLICY */, 705u) != 0);
+    adw_view_switcher_set_policy(vsw, 1 /* WIDE */);
+
+    ev_n = blood_gobj_drain_events(evs, 8, ev_txt, sizeof(ev_txt), &ev_tw);
+    int saw_spin = 0, saw_pol = 0;
+    for (size_t i = 0; i < ev_n; ++i) {
+        if (evs[i].kind == 4 && evs[i].slot == 704) {
+            double v = 0.0;
+            memcpy(&v, &evs[i].a, sizeof(double));
+            if (v == 42.5) saw_spin = 1;
+        } else if (evs[i].kind == 28 && evs[i].slot == 705 && evs[i].a == 1) {
+            saw_pol = 1;
+        }
+    }
+    assert(saw_spin == 1 && saw_pol == 1);
+    blood_gobj_unref(vsw);
+    blood_gobj_unref(spin);
+    blood_gobj_unref(box_dnd);
+
+    /* 8. GPU GSK Scene Paintable (full command replay + EV_RESIZE + texture ref reuse + auto-balance) */
+    blood_gobj_reset_queue();
+    uint64_t scene_tex = blood_gtk_texture_from_pixels(rgba, sizeof(rgba), 4, 3, 5, 16);
+    assert(scene_tex != 0);
+    uint64_t scene = blood_gtk_scene_new(801u);
+    assert(scene != 0);
+    blood_gtk_scene_set_size(scene, 640, 360);
+    assert(gdk_paintable_get_intrinsic_width((void *)(uintptr_t)scene) == 640);
+    assert(gdk_paintable_get_intrinsic_height((void *)(uintptr_t)scene) == 360);
+
+    TestColorStop stops[3] = {
+        { 0.0f, 0.1f, 0.1f, 0.2f, 0.0f },
+        { 0.5f, 0.1f, 0.1f, 0.2f, 0.7f },
+        { 1.0f, 0.1f, 0.1f, 0.2f, 1.0f },
+    };
+    TestSceneCmd scmds[10];
+    memset(scmds, 0, sizeof(scmds));
+    scmds[0] = (TestSceneCmd){ .kind = 0 /* COLOR */, .w = 640.0f, .h = 360.0f, .r = 0.1f, .g = 0.1f, .b = 0.15f, .a = 1.0f };
+    scmds[1] = (TestSceneCmd){ .kind = 7 /* PUSH_ROUNDED_CLIP */, .x = 10.0f, .y = 10.0f, .w = 620.0f, .h = 340.0f, .p0 = 16.0f, .p1 = 16.0f, .p2 = 16.0f, .p3 = 16.0f };
+    scmds[2] = (TestSceneCmd){ .kind = 8 /* PUSH_OPACITY */, .p0 = 0.85f };
+    scmds[3] = (TestSceneCmd){ .kind = 1 /* TEXTURE */, .handle = scene_tex, .x = 0.0f, .y = 0.0f, .w = 640.0f, .h = 360.0f };
+    scmds[4] = (TestSceneCmd){ .kind = 3 /* LINEAR_GRADIENT */, .stop_off = 0, .stop_len = 3, .x = 0.0f, .y = 180.0f, .w = 640.0f, .h = 180.0f, .p0 = 0.0f, .p1 = 180.0f, .p2 = 0.0f, .p3 = 360.0f };
+    scmds[5] = (TestSceneCmd){ .kind = 4 /* RADIAL_GRADIENT */, .stop_off = 0, .stop_len = 2, .x = 0.0f, .y = 0.0f, .w = 200.0f, .h = 200.0f, .p0 = 100.0f, .p1 = 100.0f, .p2 = 80.0f, .p3 = 80.0f, .r = 0.0f, .g = 1.0f };
+    scmds[6] = (TestSceneCmd){ .kind = 5 /* BORDER */, .x = 10.0f, .y = 10.0f, .w = 620.0f, .h = 340.0f, .p0 = 16.0f, .p1 = 2.0f, .r = 1.0f, .g = 1.0f, .b = 1.0f, .a = 0.4f };
+    scmds[7] = (TestSceneCmd){ .kind = 9 /* PUSH_BLUR */, .p0 = 4.0f };
+    scmds[8] = (TestSceneCmd){ .kind = 11 /* SAVE */ };
+    scmds[9] = (TestSceneCmd){ .kind = 13 /* TRANSLATE */, .x = 4.0f, .y = 4.0f };
+    /* Intentionally leave 3 pushes + 1 save unpopped to verify automatic stack cleanup! */
+    blood_gtk_scene_submit(scene, scmds, 10, stops, 3);
+    /* Re-submit with same texture to verify ref-before-unref safety */
+    blood_gtk_scene_submit(scene, scmds, 10, stops, 3);
+
+    void *snap = gtk_snapshot_new();
+    gdk_paintable_snapshot((void *)(uintptr_t)scene, snap, 640.0, 360.0);
+    void *node = gtk_snapshot_free_to_node(snap);
+    if (node) gsk_render_node_unref(node);
+
+    ev_n = blood_gobj_drain_events(evs, 8, ev_txt, sizeof(ev_txt), &ev_tw);
+    int saw_resize = 0;
+    for (size_t i = 0; i < ev_n; ++i) {
+        if (evs[i].kind == 24 && evs[i].slot == 801 && evs[i].a == 640 && evs[i].b == 360) saw_resize = 1;
+    }
+    assert(saw_resize == 1);
+    blood_gobj_unref((void *)(uintptr_t)scene);
+    blood_gobj_unref((void *)(uintptr_t)scene_tex);
+
+    /* 9. Generic Template-and-Slot VirtualView (GtkGridView + GtkListView + BloodSlotModel) */
+    const char *bad_vview_xml = "<interface><broken";
+    assert(blood_gtk_vview_new(1, (const uint8_t *)bad_vview_xml, strlen(bad_vview_xml), (const uint8_t *)"root", 4, 901u, 2u, 6u, 0) == 0);
+
+    const char *card_xml =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+        "<interface>"
+        "  <object class=\"GtkBox\" id=\"root\">"
+        "    <property name=\"orientation\">vertical</property>"
+        "    <child><object class=\"GtkButton\" id=\"play_btn\">"
+        "      <property name=\"child\"><object class=\"GtkPicture\" id=\"poster\"/></property>"
+        "    </object></child>"
+        "    <child><object class=\"GtkLabel\" id=\"title\"/></child>"
+        "    <child><object class=\"GtkProgressBar\" id=\"prog\"/></child>"
+        "    <child><object class=\"GtkImage\" id=\"badge\"/></child>"
+        "  </object>"
+        "</interface>";
+    uint64_t gv = blood_gtk_vview_new(
+        1, (const uint8_t *)card_xml, strlen(card_xml), (const uint8_t *)"root", 4, 901u, 2u, 6u, 0
+    );
+    assert(gv != 0);
+    g_object_ref_sink((void *)(uintptr_t)gv);
+
+    blood_gtk_vview_add_bind(gv, 1 /* TEXT */, (const uint8_t *)"title", 5, NULL, 0, NULL, 0, 0, 0);
+    blood_gtk_vview_add_bind(gv, 2 /* TOOLTIP */, (const uint8_t *)"title", 5, NULL, 0, NULL, 0, 0, 0);
+    blood_gtk_vview_add_bind(gv, 3 /* TEXTURE */, (const uint8_t *)"poster", 6, NULL, 0, NULL, 0, 0, 0);
+    blood_gtk_vview_add_bind(gv, 4 /* ICON */, (const uint8_t *)"badge", 5, NULL, 0, NULL, 0, 1, 0);
+    blood_gtk_vview_add_bind(gv, 5 /* FRACTION */, (const uint8_t *)"prog", 4, NULL, 0, NULL, 0, 0, 1);
+    blood_gtk_vview_add_bind(gv, 6 /* VISIBLE */, (const uint8_t *)"badge", 5, NULL, 0, NULL, 0, 0, 0);
+    blood_gtk_vview_add_bind(gv, 7 /* CSS_CLASS */, (const uint8_t *)"root", 4, NULL, 0, (const uint8_t *)"watched", 7, 0, 0);
+    blood_gtk_vview_add_bind(gv, 8 /* CLICK_ACTION */, (const uint8_t *)"play_btn", 8, NULL, 0, NULL, 0, 1, 0);
+    blood_gtk_vview_add_bind(gv, 9 /* HOVER_CLASS */, (const uint8_t *)"play_btn", 8, (const uint8_t *)"poster", 6, (const uint8_t *)"hovered", 7, 0, 0);
+
+    uint64_t vtex = blood_gtk_texture_from_pixels(rgba, sizeof(rgba), 4, 3, 5, 16);
+    assert(vtex != 0);
+    blood_gtk_vview_begin_batch(gv);
+    blood_gtk_vview_set_len(gv, 128u);
+    for (uint32_t i = 0; i < 128u; ++i) {
+        char buf[32];
+        int n = snprintf(buf, sizeof(buf), "Movie #%u", i);
+        blood_gtk_vview_set_text(gv, i, 0, (const uint8_t *)buf, (size_t)n);
+        blood_gtk_vview_set_text(gv, i, 1, (const uint8_t *)"object-select-symbolic", 22);
+        blood_gtk_vview_set_float(gv, i, 0, (double)(i % 10u) / 10.0);
+        blood_gtk_vview_set_flags(gv, i, (i & 1u) ? 1ULL : 0ULL);
+    }
+    blood_gtk_vview_set_texture(gv, 0, 0, vtex);
+    blood_gtk_vview_set_texture(gv, 0, 0, vtex); /* self-reuse refcount check */
+    blood_gtk_vview_end_batch(gv);
+    assert(blood_gtk_vview_len(gv) == 128u);
+
+    /* Verify GListModel identity contract on BloodSlotModel */
+    void *gv_sel = gtk_grid_view_get_model((void *)(uintptr_t)gv);
+    void *gv_model = gtk_no_selection_get_model(gv_sel);
+    assert(g_list_model_get_n_items(gv_model) == 128u);
+    void *gi0a = g_list_model_get_item(gv_model, 0u);
+    void *gi0b = g_list_model_get_item(gv_model, 0u);
+    void *gi1 = g_list_model_get_item(gv_model, 1u);
+    assert(gi0a != NULL && gi0a == gi0b && gi1 != NULL && gi1 != gi0a);
+
+    /* Shrink while live items exist, then live-update */
+    blood_gtk_vview_set_len(gv, 1u);
+    assert(blood_gtk_vview_len(gv) == 1u);
+    blood_gtk_vview_set_flag_bit(gv, 0, 0, 1);
+    blood_gtk_vview_set_texture(gv, 0, 0, 0);
+    blood_gobj_unref(gi0a);
+    blood_gobj_unref(gi0b);
+    blood_gobj_unref(gi1);
+    blood_gobj_unref((void *)(uintptr_t)vtex);
+    blood_gobj_unref((void *)(uintptr_t)gv);
+
+    /* Also exercise VirtualList with SingleSelection */
+    uint64_t vl = blood_gtk_vview_new(
+        0, (const uint8_t *)card_xml, strlen(card_xml), (const uint8_t *)"root", 4, 902u, 0u, 0u, 1
+    );
+    assert(vl != 0);
+    g_object_ref_sink((void *)(uintptr_t)vl);
+    blood_gtk_vview_set_len(vl, 5u);
+    assert(blood_gtk_vview_len(vl) == 5u);
+    blood_gobj_unref((void *)(uintptr_t)vl);
 }
 
 int main(void) {

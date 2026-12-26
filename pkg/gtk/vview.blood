@@ -1,0 +1,259 @@
+/// Generic template-and-slot virtualized `GtkGridView` and `GtkListView` (`gtk.VirtualView`).
+/// Build recycled multi-widget grids/lists (posters, labels, progress bars, icons, hover classes,
+/// per-cell action buttons) from standard `.ui` XML in pure Blood with zero app-side C,
+/// zero scroll flicker, O(1) incremental live updates, and zero `allow_callbacks`.
+namespace gtk
+
+/// Selection behavior for a `gtk.VirtualView`.
+@derive(Copy, Eq, Hash, Show)
+pub enum VirtualSelection {
+    None
+    Single
+}
+
+/// Configuration for `gtk.virtual_grid_new`.
+@derive(Copy, Eq, Show)
+pub struct GridOptions {
+    pub min_columns: u32 = 1u32
+    pub max_columns: u32 = 8u32
+    pub event_slot: u32 = 0u32
+    pub selection: VirtualSelection = .None
+}
+
+priv const BIND_TEXT: u32 = 1u32
+priv const BIND_TOOLTIP: u32 = 2u32
+priv const BIND_TEXTURE: u32 = 3u32
+priv const BIND_ICON: u32 = 4u32
+priv const BIND_FRACTION: u32 = 5u32
+priv const BIND_VISIBLE: u32 = 6u32
+priv const BIND_CSS_CLASS: u32 = 7u32
+priv const BIND_CLICK_ACTION: u32 = 8u32
+priv const BIND_HOVER_CLASS: u32 = 9u32
+
+/// Create a virtualized `GtkGridView` whose recycled cells are inflated from `ui_xml` (`root_id`).
+/// Fails with `gobject.GError.InvalidArgument` if `ui_xml` fails to parse or lacks `root_id`.
+pub fn virtual_grid_new(
+    ui_xml: str,
+    root_id: str,
+    options: GridOptions = GridOptions {},
+) -> gobject.Owned<GridView> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let xml_b: [u8] = ui_xml
+    let rid_b: [u8] = root_id
+    let sel_i = match options.selection {
+        .None => 0i32
+        .Single => 1i32
+    }
+    let raw = Sys.vview_new(
+        1i32, xml_b, rid_b, options.event_slot, options.min_columns, options.max_columns, sel_i,
+    )
+    if raw == 0u64 {
+        fail .InvalidArgument { detail: "invalid VirtualGrid .ui template or missing root_id" }
+    }
+    gobject.adopt_floating<GridView>(raw, "GtkGridView")?
+}
+
+/// Create a virtualized `GtkListView` whose recycled cells are inflated from `ui_xml` (`root_id`).
+/// Fails with `gobject.GError.InvalidArgument` if `ui_xml` fails to parse or lacks `root_id`.
+pub fn virtual_list_new(
+    ui_xml: str,
+    root_id: str,
+    event_slot: u32 = 0u32,
+    selection: VirtualSelection = .None,
+) -> gobject.Owned<ListView> needs { Sys, gobject.Sys } fails { gobject.GError } {
+    let xml_b: [u8] = ui_xml
+    let rid_b: [u8] = root_id
+    let sel_i = match selection {
+        .None => 0i32
+        .Single => 1i32
+    }
+    let raw = Sys.vview_new(0i32, xml_b, rid_b, event_slot, 0u32, 0u32, sel_i)
+    if raw == 0u64 {
+        fail .InvalidArgument { detail: "invalid VirtualList .ui template or missing root_id" }
+    }
+    gobject.adopt_floating<ListView>(raw, "GtkListView")?
+}
+
+/// Bind a `GtkLabel` (`widget_id`) to text slot `slot` (`0..7`).
+pub fn vview_bind_text(
+    view: gobject.Handle,
+    widget_id: str,
+    slot: u32,
+    hide_when_empty: bool = false,
+) needs { Sys } {
+    if view.is_null() { return }
+    let wid: [u8] = widget_id
+    Sys.vview_add_bind(
+        view.raw(), BIND_TEXT, wid, b"", b"", slot, if hide_when_empty { 1u32 } else { 0u32 },
+    )
+}
+
+/// Bind a widget's tooltip text (`widget_id`) to text slot `slot` (`0..7`).
+pub fn vview_bind_tooltip(view: gobject.Handle, widget_id: str, slot: u32) needs { Sys } {
+    if view.is_null() { return }
+    let wid: [u8] = widget_id
+    Sys.vview_add_bind(view.raw(), BIND_TOOLTIP, wid, b"", b"", slot, 0u32)
+}
+
+/// Bind a `GtkPicture` (`widget_id`) to texture slot `slot` (`0..3`).
+pub fn vview_bind_texture(view: gobject.Handle, widget_id: str, slot: u32) needs { Sys } {
+    if view.is_null() { return }
+    let wid: [u8] = widget_id
+    Sys.vview_add_bind(view.raw(), BIND_TEXTURE, wid, b"", b"", slot, 0u32)
+}
+
+/// Bind a `GtkImage` (`widget_id`) icon name to text slot `slot` (`0..7`).
+pub fn vview_bind_icon(view: gobject.Handle, widget_id: str, slot: u32) needs { Sys } {
+    if view.is_null() { return }
+    let wid: [u8] = widget_id
+    Sys.vview_add_bind(view.raw(), BIND_ICON, wid, b"", b"", slot, 0u32)
+}
+
+/// Bind a `GtkProgressBar` (`widget_id`) fraction to float slot `slot` (`0..3`).
+pub fn vview_bind_fraction(
+    view: gobject.Handle,
+    widget_id: str,
+    slot: u32,
+    hide_when_zero: bool = false,
+) needs { Sys } {
+    if view.is_null() { return }
+    let wid: [u8] = widget_id
+    Sys.vview_add_bind(
+        view.raw(), BIND_FRACTION, wid, b"", b"", slot, if hide_when_zero { 1u32 } else { 0u32 },
+    )
+}
+
+/// Bind a widget's visibility (`widget_id`) to bit `flag_bit` (`0..63`) of the item's `flags`.
+pub fn vview_bind_visible(
+    view: gobject.Handle,
+    widget_id: str,
+    flag_bit: u32,
+    invert: bool = false,
+) needs { Sys } {
+    if view.is_null() { return }
+    let wid: [u8] = widget_id
+    Sys.vview_add_bind(
+        view.raw(), BIND_VISIBLE, wid, b"", b"", flag_bit, if invert { 1u32 } else { 0u32 },
+    )
+}
+
+/// Toggle `css_class` on `widget_id` from bit `flag_bit` (`0..63`) of the item's `flags`.
+pub fn vview_bind_css_class(
+    view: gobject.Handle,
+    widget_id: str,
+    css_class: str,
+    flag_bit: u32,
+) needs { Sys } {
+    if view.is_null() { return }
+    let wid: [u8] = widget_id
+    let cls: [u8] = css_class
+    Sys.vview_add_bind(view.raw(), BIND_CSS_CLASS, wid, b"", cls, flag_bit, 0u32)
+}
+
+/// Connect `GtkButton::clicked` on `widget_id` to emit `gobject.EV_ITEM_ACTION(index, action_id)`.
+pub fn vview_bind_click_action(view: gobject.Handle, widget_id: str, action_id: u32) needs { Sys } {
+    if view.is_null() { return }
+    let wid: [u8] = widget_id
+    Sys.vview_add_bind(view.raw(), BIND_CLICK_ACTION, wid, b"", b"", action_id, 0u32)
+}
+
+/// Toggle `css_class` on `target_id` whenever `trigger_id` gains/loses pointer hover (`PRELIGHT`).
+pub fn vview_bind_hover_class(
+    view: gobject.Handle,
+    trigger_id: str,
+    target_id: str,
+    css_class: str,
+) needs { Sys } {
+    if view.is_null() { return }
+    let wid: [u8] = trigger_id
+    let tid: [u8] = target_id
+    let cls: [u8] = css_class
+    Sys.vview_add_bind(view.raw(), BIND_HOVER_CLASS, wid, tid, cls, 0u32, 0u32)
+}
+
+/// Defer `GListModel::items-changed` notifications until `vview_end_batch` for fast bulk fills.
+pub fn vview_begin_batch(view: gobject.Handle) needs { Sys } {
+    if view.is_null() { return }
+    Sys.vview_begin_batch(view.raw())
+}
+
+/// Commit a batched bulk update with a single `GListModel::items-changed` emission.
+pub fn vview_end_batch(view: gobject.Handle) needs { Sys } {
+    if view.is_null() { return }
+    Sys.vview_end_batch(view.raw())
+}
+
+/// Resize the virtual item model to `len` items (preserves existing items in `0..min(old, len)`).
+pub fn vview_set_len(view: gobject.Handle, len: u32) needs { Sys } {
+    if view.is_null() { return }
+    Sys.vview_set_len(view.raw(), len)
+}
+
+/// Clear all items from the virtual view.
+pub fn vview_clear(view: gobject.Handle) needs { Sys } {
+    if view.is_null() { return }
+    Sys.vview_set_len(view.raw(), 0u32)
+}
+
+/// Query current item count.
+pub fn vview_len(view: gobject.Handle) -> u32 needs { Sys } {
+    if view.is_null() { return 0u32 }
+    Sys.vview_len(view.raw())
+}
+
+/// Set UTF-8 text slot `slot` (`0..7`) for item `idx` (live-updates visible cell in O(1)).
+pub fn vview_set_text(view: gobject.Handle, idx: u32, slot: u32, text: str) needs { Sys } {
+    if view.is_null() { return }
+    let bytes: [u8] = text
+    Sys.vview_set_text(view.raw(), idx, slot, bytes)
+}
+
+/// Set (or clear with `.None`) texture slot `slot` (`0..3`) for item `idx` (ref-retained, O(1) live update).
+pub fn vview_set_texture(view: gobject.Handle, idx: u32, slot: u32, tex: Option<gobject.Handle>) needs { Sys } {
+    if view.is_null() { return }
+    let raw = match tex {
+        .Some(h) => h.raw()
+        .None => 0u64
+    }
+    Sys.vview_set_texture(view.raw(), idx, slot, raw)
+}
+
+/// Set float slot `slot` (`0..3`) for item `idx` (live-updates visible cell in O(1)).
+pub fn vview_set_float(view: gobject.Handle, idx: u32, slot: u32, value: f64) needs { Sys } {
+    if view.is_null() { return }
+    Sys.vview_set_float(view.raw(), idx, slot, value)
+}
+
+/// Replace all 64 flag bits for item `idx` (live-updates visible cell in O(1)).
+pub fn vview_set_flags(view: gobject.Handle, idx: u32, flags: u64) needs { Sys } {
+    if view.is_null() { return }
+    Sys.vview_set_flags(view.raw(), idx, flags)
+}
+
+/// Set or clear a single flag bit (`0..63`) for item `idx` (live-updates visible cell in O(1)).
+pub fn vview_set_flag_bit(view: gobject.Handle, idx: u32, flag_bit: u32, on: bool) needs { Sys } {
+    if view.is_null() { return }
+    Sys.vview_set_flag_bit(view.raw(), idx, flag_bit, if on { 1i32 } else { 0i32 })
+}
+
+/// Decode item index from `gobject.EV_ITEM_BIND`, `EV_ITEM_UNBIND`, or `EV_ITEM_ACTION`.
+pub fn item_index(ev: gobject.RawEvent) -> u32 {
+    if ev.a < 0i64 { return 0u32 }
+    ev.a.to_u32()
+}
+
+/// Decode `action_id` from `gobject.EV_ITEM_ACTION`.
+pub fn item_action(ev: gobject.RawEvent) -> u32 {
+    if ev.b < 0i64 { return 0u32 }
+    ev.b.to_u32()
+}
+
+test "virtual_view_event_decoders" {
+    let ev = gobject.RawEvent {
+        kind: gobject.EV_ITEM_ACTION,
+        slot: 42u32,
+        a: 17i64,
+        b: 2i64,
+    }
+    assert item_index(ev) == 17u32
+    assert item_action(ev) == 2u32
+}

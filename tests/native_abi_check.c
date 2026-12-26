@@ -42,6 +42,33 @@ _Static_assert(ADW_LENGTH_UNIT_PX == 0, "ADW_LENGTH_UNIT_PX mismatch");
 _Static_assert(ADW_LENGTH_UNIT_PT == 1, "ADW_LENGTH_UNIT_PT mismatch");
 _Static_assert(ADW_LENGTH_UNIT_SP == 2, "ADW_LENGTH_UNIT_SP mismatch");
 _Static_assert(ADW_BREAKPOINT_CONDITION_MAX_WIDTH == 1, "ADW_BREAKPOINT_CONDITION_MAX_WIDTH mismatch");
+_Static_assert(G_TYPE_STRING == 64, "G_TYPE_STRING mismatch");
+_Static_assert(sizeof(GdkRGBA) == 16, "GdkRGBA size mismatch");
+_Static_assert(sizeof(graphene_point_t) == 8, "graphene_point_t size mismatch");
+_Static_assert(sizeof(graphene_size_t) == 8, "graphene_size_t size mismatch");
+_Static_assert(sizeof(graphene_rect_t) == 16, "graphene_rect_t size mismatch");
+_Static_assert(sizeof(GskColorStop) == 20, "GskColorStop size mismatch");
+_Static_assert(offsetof(GskColorStop, color) == 4, "GskColorStop.color offset mismatch");
+_Static_assert(sizeof(GskRoundedRect) == 48, "GskRoundedRect size mismatch");
+_Static_assert(offsetof(GskRoundedRect, bounds) == 0, "GskRoundedRect.bounds offset mismatch");
+_Static_assert(offsetof(GskRoundedRect, corner) == 16, "GskRoundedRect.corner offset mismatch");
+_Static_assert(sizeof(GdkPaintableInterface) == 64, "GdkPaintableInterface size mismatch");
+_Static_assert(offsetof(GdkPaintableInterface, snapshot) == 16, "GdkPaintableInterface.snapshot offset mismatch");
+_Static_assert(offsetof(GdkPaintableInterface, get_current_image) == 24, "GdkPaintableInterface.get_current_image offset mismatch");
+_Static_assert(offsetof(GdkPaintableInterface, get_flags) == 32, "GdkPaintableInterface.get_flags offset mismatch");
+_Static_assert(offsetof(GdkPaintableInterface, get_intrinsic_width) == 40, "GdkPaintableInterface.get_intrinsic_width offset mismatch");
+_Static_assert(offsetof(GdkPaintableInterface, get_intrinsic_height) == 48, "GdkPaintableInterface.get_intrinsic_height offset mismatch");
+_Static_assert(offsetof(GdkPaintableInterface, get_intrinsic_aspect_ratio) == 56, "GdkPaintableInterface.get_intrinsic_aspect_ratio offset mismatch");
+_Static_assert(GDK_ACTION_COPY == 1, "GDK_ACTION_COPY mismatch");
+_Static_assert(GDK_ACTION_MOVE == 2, "GDK_ACTION_MOVE mismatch");
+_Static_assert(GDK_ACTION_LINK == 4, "GDK_ACTION_LINK mismatch");
+_Static_assert(GTK_STATE_FLAG_ACTIVE == 1, "GTK_STATE_FLAG_ACTIVE mismatch");
+_Static_assert(GTK_STATE_FLAG_PRELIGHT == 2, "GTK_STATE_FLAG_PRELIGHT mismatch");
+_Static_assert(GTK_STATE_FLAG_FOCUSED == 32, "GTK_STATE_FLAG_FOCUSED mismatch");
+_Static_assert(GTK_STYLE_PROVIDER_PRIORITY_APPLICATION == 600, "GTK_STYLE_PROVIDER_PRIORITY_APPLICATION mismatch");
+_Static_assert(GTK_STYLE_PROVIDER_PRIORITY_USER == 800, "GTK_STYLE_PROVIDER_PRIORITY_USER mismatch");
+_Static_assert(ADW_VIEW_SWITCHER_POLICY_NARROW == 0, "ADW_VIEW_SWITCHER_POLICY_NARROW mismatch");
+_Static_assert(ADW_VIEW_SWITCHER_POLICY_WIDE == 1, "ADW_VIEW_SWITCHER_POLICY_WIDE mismatch");
 
 int main(void) {
     printf("native_abi_check: OK (GTK %u.%u.%u, Adw %u.%u.%u)\n",

@@ -101,6 +101,7 @@ extern const char *adw_view_stack_get_visible_child_name(gpointer stack);
 extern gboolean adw_bottom_sheet_get_open(gpointer bs);
 extern const char *adw_navigation_page_get_title(gpointer page);
 extern const char *adw_navigation_page_get_tag(gpointer page);
+extern gint adw_view_switcher_get_policy(gpointer switcher);
 extern void adw_breakpoint_bin_add_breakpoint(gpointer bin, gpointer breakpoint);
 extern const char *gtk_editable_get_text(gpointer editable);
 
@@ -198,6 +199,12 @@ static void on_entry_row_activated(gpointer row, gpointer user_data) {
     if (blood_gobj_is_suppressed()) return;
     const char *txt = gtk_editable_get_text(row);
     blood_gobj_push_event_cstr(18u, (uint32_t)(uintptr_t)user_data, 0, 0, txt ? txt : "");
+}
+
+BLOOD_COLD
+static void on_view_switcher_policy(gpointer sw, gpointer pspec, gpointer user_data) {
+    (void)pspec;
+    blood_gobj_push_event(28u, (uint32_t)(uintptr_t)user_data, (int64_t)adw_view_switcher_get_policy(sw), 0, NULL, 0);
 }
 
 BLOOD_COLD
@@ -306,7 +313,7 @@ void blood_adw_present_alert(
 
 BLOOD_COLD
 uint64_t blood_adw_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot) {
-    static const struct { const char *sig; GCallback cb; } tbl[11] = {
+    static const struct { const char *sig; GCallback cb; } tbl[12] = {
         { "notify::active",             (GCallback)on_switch_row_active },
         { "button-clicked",             (GCallback)on_banner_clicked },
         { "notify::selected",           (GCallback)on_combo_row_selected },
@@ -318,8 +325,9 @@ uint64_t blood_adw_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot) {
         { "closed",                     (GCallback)on_dialog_closed },
         { "activated",                  (GCallback)on_action_row_activated },
         { "entry-activated",            (GCallback)on_entry_row_activated },
+        { "notify::policy",             (GCallback)on_view_switcher_policy },
     };
-    if (kind < 1u || kind > 11u) return 0;
+    if (kind < 1u || kind > 12u) return 0;
     return blood_gtk_connect_slot(obj, tbl[kind - 1u].sig, tbl[kind - 1u].cb, slot);
 }
 
