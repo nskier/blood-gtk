@@ -304,7 +304,7 @@ test "signals and properties codegen emits SIGNAL_*, PROP_*, and 0-arg void conn
     assert !g1.content.contains("std.Unsafe")
 }
 
-// Compile-time smoke check mirroring the exact Blood 0.0.24 patterns emitted by codegen.blood.
+// Compile-time smoke check mirroring the exact Blood 0.0.25 patterns emitted by codegen.blood.
 @derive(Copy, Eq) pub struct MockWidget {}
 @derive(Copy, Eq) pub struct MockButton {}
 

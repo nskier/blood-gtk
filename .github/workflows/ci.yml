@@ -22,9 +22,9 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Install Blood 0.0.24 toolchain
+      - name: Install Blood 0.0.25 toolchain
         run: |
-          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh | sh -s -- --version 0.0.24
+          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh | sh -s -- --version 0.0.25
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
 
       - name: Verify zero std.Unsafe in Blood packages
@@ -76,7 +76,7 @@ jobs:
           REPO_URL="file://$PWD"
           rm -rf /tmp/ext-ci
           mkdir -p /tmp/ext-ci/app /tmp/ext-ci/plain
-          printf 'Workspace {\n    toolchain: "0.0.24"\n    members: ["app", "plain"]\n}\n' > /tmp/ext-ci/workspace.blood
+          printf 'Workspace {\n    toolchain: "0.0.25"\n    members: ["app", "plain"]\n}\n' > /tmp/ext-ci/workspace.blood
           cat > /tmp/ext-ci/app/package.blood << EOF
           Package {
               name: "app"

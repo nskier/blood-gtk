@@ -5,7 +5,7 @@ For authoring desktop applications with `blood-gtk`, read [`skills/blood-gtk/SKI
 ## Workspace Layout
 
 - `pkg/gobject`: linear `Owned<T>` GObject handles, pull-mode GLib event ring (`shim/blood_gobj_shim.c`), `GError`, `GMenu`/`GSimpleAction`.
-- `pkg/gtk`: plain GTK4 bindings (must NEVER link `libadwaita-1`), generated GIR bindings (`generated_*.blood`), `GtkBuilder`, `BloodVListModel` (`shim/blood_gtk_vlist.c`), `gtk.Spring`, `gtk.Canvas`.
+- `pkg/gtk`: plain GTK4 bindings (must NEVER link `libadwaita-1`), generated GIR bindings (`generated_*.blood`), `GtkBuilder`, `BloodVListModel` (`shim/blood_gtk_vlist.c`), `gtk.VirtualView` (`shim/blood_gtk_vview.c`), `gtk.Scene` (`shim/blood_gtk_scene.c`), `gtk.Spring`, `gtk.Canvas`.
 - `pkg/adw`: Libadwaita 1.x bindings (`shim/blood_adw_shim.c` + generated GIR bindings).
 - `pkg/adw.app`: declarative Elm/TEA framework (`host.blood`, `cmds.blood`, `view.blood`, `sugar.blood`, `reconciler.blood`, `live_host.blood`, `test_host.blood`, `app.blood`).
 - `tools/blood-gir`: pure-Blood GIR + `.ui` code generator (`blood_gir.main`).
@@ -15,10 +15,10 @@ For authoring desktop applications with `blood-gtk`, read [`skills/blood-gtk/SKI
 
 ## Hard Invariants
 
-- **Blood toolchain:** `0.0.24` (keep `workspace.blood`, `skills/blood-gtk/SKILL.md`, `skills/blood-gtk/examples/workspace.blood`, `README.md`, and `.github/workflows/ci.yml` synchronized).
+- **Blood toolchain:** `0.0.25` (keep `workspace.blood`, `skills/blood-gtk/SKILL.md`, `README.md`, `bench/run_benchmarks.py`, and `.github/workflows/ci.yml` synchronized).
 - **Zero `std.Unsafe`** in all Blood packages, tools, and examples.
 - **Zero `allow_callbacks`**: all GTK/GLib signals flow through the headerless C23 pull-mode event queue.
-- **Headerless C23 shims:** all four `pkg/*/shim/*.c` files must compile cleanly with `clang -std=c23 -O3 -Wall -Wextra -Wshadow -Werror` without GTK/GLib headers, and match official headers in `tests/native_abi_check.c`.
+- **Headerless C23 shims:** all six `pkg/*/shim/*.c` files must compile cleanly with `clang -std=c23 -O3 -Wall -Wextra -Wshadow -Werror` without GTK/GLib headers, and match official headers in `tests/native_abi_check.c`.
 - **Plain GTK isolation:** `pkg/gtk` and `examples/plain-gtk` must have zero `libadwaita-1` linkage.
 - **No `Stdio` capability in `pkg/adw.app`:** keep `caps: []` in `pkg/adw.app/package.blood` so external consumers wire `adw.app` without extra capabilities.
 - **Zero lint advices in `pkg/adw.app`** (`blood lint`).
