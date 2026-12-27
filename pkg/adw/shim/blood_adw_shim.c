@@ -99,6 +99,28 @@ extern double adw_spin_row_get_value(gpointer row);
 extern gboolean adw_expander_row_get_expanded(gpointer row);
 extern const char *adw_view_stack_get_visible_child_name(gpointer stack);
 extern gboolean adw_bottom_sheet_get_open(gpointer bs);
+extern void blood_gobj_begin_batch(void);
+extern void blood_gobj_end_batch(void);
+extern gpointer g_object_ref(gpointer obj);
+extern void g_object_unref(gpointer obj);
+extern gpointer adw_view_stack_get_page(gpointer stack, gpointer child);
+extern gpointer adw_view_stack_get_visible_child(gpointer stack);
+extern void adw_view_stack_set_visible_child(gpointer stack, gpointer child);
+extern void adw_view_stack_remove(gpointer stack, gpointer child);
+extern gpointer adw_view_stack_add_named(gpointer stack, gpointer child, const char *name);
+extern gpointer adw_view_stack_add_titled_with_icon(
+    gpointer stack, gpointer child, const char *name, const char *title, const char *icon_name
+);
+extern const char *adw_view_stack_page_get_name(gpointer page);
+extern const char *adw_view_stack_page_get_title(gpointer page);
+extern const char *adw_view_stack_page_get_icon_name(gpointer page);
+extern gboolean adw_view_stack_page_get_use_underline(gpointer page);
+extern void adw_view_stack_page_set_use_underline(gpointer page, gboolean use_underline);
+extern guint adw_view_stack_page_get_badge_number(gpointer page);
+extern void adw_view_stack_page_set_badge_number(gpointer page, guint badge_number);
+extern gboolean adw_view_stack_page_get_needs_attention(gpointer page);
+extern void adw_view_stack_page_set_needs_attention(gpointer page, gboolean needs_attention);
+
 extern const char *adw_navigation_page_get_title(gpointer page);
 extern const char *adw_navigation_page_get_tag(gpointer page);
 extern gint adw_view_switcher_get_policy(gpointer switcher);
@@ -371,4 +393,90 @@ BLOOD_COLD
 size_t blood_adw_view_stack_get_visible_name(uint64_t stack, uint8_t *dst, size_t cap) {
     if (!stack) return 0;
     return blood_adw_copy_cstr(adw_view_stack_get_visible_child_name((gpointer)(uintptr_t)stack), dst, cap);
+}
+
+typedef struct {
+    gpointer child;
+    char *name;
+    char *title;
+    char *icon;
+    gboolean use_underline;
+    guint badge_number;
+    gboolean needs_attention;
+} BloodSavedStackPage;
+
+BLOOD_COLD
+static char *blood_adw_strdup_opt(const char *s) {
+    if (!s) return NULL;
+    size_t n = strlen(s);
+    char *out = (char *)malloc(n + 1u);
+    if (!out) return NULL;
+    memcpy(out, s, n + 1u);
+    return out;
+}
+
+BLOOD_COLD
+void blood_adw_view_stack_reorder_pages(uint64_t stack_h, const uint64_t *children, size_t len) {
+    if (!stack_h || !children || len < 2u) return;
+    gpointer stack = (gpointer)(uintptr_t)stack_h;
+
+    BloodSavedStackPage *saved = (BloodSavedStackPage *)calloc(len, sizeof(BloodSavedStackPage));
+    if (!saved) return;
+
+    size_t count = 0;
+    for (size_t i = 0; i < len; i++) {
+        if (children[i] == 0u) continue;
+        gpointer child = (gpointer)(uintptr_t)children[i];
+        // Skip duplicate handles in the input slice.
+        bool dup = false;
+        for (size_t j = 0; j < count; j++) {
+            if (saved[j].child == child) { dup = true; break; }
+        }
+        if (dup) continue;
+        gpointer page = adw_view_stack_get_page(stack, child);
+        if (!page) continue;
+        saved[count].child = g_object_ref(child);
+        saved[count].name = blood_adw_strdup_opt(adw_view_stack_page_get_name(page));
+        saved[count].title = blood_adw_strdup_opt(adw_view_stack_page_get_title(page));
+        saved[count].icon = blood_adw_strdup_opt(adw_view_stack_page_get_icon_name(page));
+        saved[count].use_underline = adw_view_stack_page_get_use_underline(page);
+        saved[count].badge_number = adw_view_stack_page_get_badge_number(page);
+        saved[count].needs_attention = adw_view_stack_page_get_needs_attention(page);
+        count++;
+    }
+
+    if (count >= 2u) {
+        gpointer active = adw_view_stack_get_visible_child(stack);
+        blood_gobj_begin_batch();
+        for (size_t i = 0; i < count; i++) {
+            adw_view_stack_remove(stack, saved[i].child);
+        }
+        for (size_t i = 0; i < count; i++) {
+            gpointer new_page = NULL;
+            if (saved[i].title != NULL && saved[i].title[0] != '\0') {
+                new_page = adw_view_stack_add_titled_with_icon(
+                    stack, saved[i].child, saved[i].name, saved[i].title, saved[i].icon
+                );
+            } else {
+                new_page = adw_view_stack_add_named(stack, saved[i].child, saved[i].name);
+            }
+            if (new_page) {
+                if (saved[i].use_underline) adw_view_stack_page_set_use_underline(new_page, 1);
+                if (saved[i].badge_number != 0u) adw_view_stack_page_set_badge_number(new_page, saved[i].badge_number);
+                if (saved[i].needs_attention) adw_view_stack_page_set_needs_attention(new_page, 1);
+            }
+        }
+        if (active != NULL && adw_view_stack_get_page(stack, active) != NULL) {
+            adw_view_stack_set_visible_child(stack, active);
+        }
+        blood_gobj_end_batch();
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        g_object_unref(saved[i].child);
+        free(saved[i].name);
+        free(saved[i].title);
+        free(saved[i].icon);
+    }
+    free(saved);
 }

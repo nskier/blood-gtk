@@ -250,6 +250,7 @@ pub struct Reconciler {
     priv desc_scratch: Vec<u64> = []
     priv skipped_memos: Vec<u64> = []
     priv vlist_nodes: Vec<u64> = []
+    priv vview_nodes: Vec<u64> = []
     priv handle_scratch: Vec<u64> = []
     priv memo_depth: u32 = 0u32
     priv live_count: u64 = 0u64
@@ -384,6 +385,21 @@ pub fn Reconciler.vlist_handle(r: Reconciler, key: str) -> Option<u64> {
     let i: u64 = 0u64
     while i < r.vlist_nodes.len() {
         let idx = r.vlist_nodes[i]
+        if r.hot[idx].alive && r.nodes[idx].str1 == key {
+            return .Some(r.hot[idx].main_handle)
+        }
+        i += 1u64
+    }
+    .None
+}
+
+/// Look up a live committed `.VirtualGrid` / `.VirtualList` widget handle by its logical key.
+@inline(never)
+@overflow(wrap)
+pub fn Reconciler.vview_handle(r: Reconciler, key: str) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < r.vview_nodes.len() {
+        let idx = r.vview_nodes[i]
         if r.hot[idx].alive && r.nodes[idx].str1 == key {
             return .Some(r.hot[idx].main_handle)
         }
@@ -1102,6 +1118,35 @@ priv fn reconcile_props_single_borrow<Msg>(
                 stats.prop_mutations += 1u64
             }
         }
+        .Scene => {
+            let w = ex.f64_2.to_i32()
+            let ch = ex.f64_3.to_i32()
+            let wh_bits = ((w.to_u64() & 4294967295u64) << 32u64) | (ch.to_u64() & 4294967295u64)
+            let scene_h = node.handles.aux1
+            if is_new {
+                node.f64_1_bits = wh_bits
+            } else if wh_bits != node.f64_1_bits {
+                Backend.set_i32_prop(.SceneSize, scene_h, w, ch)
+                node.f64_1_bits = wh_bits
+                stats.prop_mutations += 1u64
+            }
+            if is_new || dn.rev != node.rev {
+                if new_int1 >= 0i32 && has_cold && new_int1.to_u64() < decl.cold[0u64].scene_ranges.len() {
+                    let (cmd_pk, stop_pk) = decl.cold[0u64].scene_ranges[new_int1.to_u64()]
+                    let c0 = cmd_pk >> 32u64
+                    let cn = cmd_pk & 4294967295u64
+                    let s0 = stop_pk >> 32u64
+                    let sn = stop_pk & 4294967295u64
+                    Backend.set_scene(
+                        scene_h,
+                        decl.cold[0u64].scene_cmd_pool.view_of()[c0..c0 + cn],
+                        decl.cold[0u64].scene_stop_pool.view_of()[s0..s0 + sn],
+                    )
+                }
+                node.rev = dn.rev
+                stats.prop_mutations += 1u64
+            }
+        }
         _ => {}
     }
     node.layout_packed = new_lp
@@ -1110,6 +1155,8 @@ priv fn reconcile_props_single_borrow<Msg>(
             decl.cold[0u64].vlist_prev_rev.insert(dn.key_hash, dn.rev)
         } else if kind == .Canvas {
             decl.cold[0u64].canvas_prev_rev.insert(dn.key_hash, dn.rev)
+        } else if kind == .Scene {
+            decl.cold[0u64].scene_prev_rev.insert(dn.key_hash, dn.rev)
         }
     }
     if new_flags != old_flags {
@@ -1246,6 +1293,10 @@ priv fn Reconciler.teardown_node<Msg>(
         remove_vlist_node(mut r.vlist_nodes, idx)
     } else if k == .Canvas {
         if !decl.cold.is_empty() { let _ = decl.cold[0u64].canvas_prev_rev.remove(kh) }
+    } else if k == .Scene {
+        if !decl.cold.is_empty() { let _ = decl.cold[0u64].scene_prev_rev.remove(kh) }
+    } else if k == .VirtualGrid || k == .VirtualList {
+        remove_vlist_node(mut r.vview_nodes, idx)
     }
     if old_slot != 0u32 && old_slot != keep_slot {
         free_slot(mut decl, kh, old_slot)
@@ -1295,6 +1346,28 @@ priv fn Reconciler.create_committed_node<Msg>(
     let vlist_key = ""
     let handles = if kind.is_virtual() {
         WidgetHandles {}
+    } else if kind == .VirtualGrid || kind == .VirtualList {
+        let key_s = span_to_str(decl.text_pool, dn.key_span)
+        let ui_xml = span_to_str(decl.text_pool, dn.str1)
+        let root_id = span_to_str(decl.text_pool, ex.str2)
+        let sel: gtk.VirtualSelection = match unpack_sel_mode(ex.layout_packed) {
+            .Single => .Single
+            _ => .None
+        }
+        let created = Backend.create_virtual_view(
+            kind == .VirtualGrid,
+            key_s,
+            ui_xml,
+            root_id,
+            slot,
+            ex.f64_2.to_u32(),
+            ex.f64_3.to_u32(),
+            sel,
+        )?
+        stats.widgets_created += 1u64
+        vlist_key = move key_s
+        r.vview_nodes.push(c_idx)
+        created
     } else {
         let key_s = span_to_str(decl.text_pool, dn.key_span)
         let created = Backend.create_widget(
@@ -2272,5 +2345,6 @@ pub fn Reconciler.close(mut r: Reconciler, toast_overlay: u64) needs { Backend }
     r.desc_scratch.clear()
     r.skipped_memos.clear()
     r.vlist_nodes.clear()
+    r.vview_nodes.clear()
     r.live_count = 0u64
 }

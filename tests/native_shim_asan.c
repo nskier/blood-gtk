@@ -103,9 +103,25 @@ extern void adw_view_switcher_set_policy(void *sw, int32_t policy);
 
 /* Gestures, DnD, hover, color, replaceable CSS, SpinButton */
 extern uint64_t blood_gtk_widget_connect_click(uint64_t w, uint32_t button, uint32_t slot);
+extern uint64_t blood_gtk_widget_connect_click_phase(uint64_t w, uint32_t button, int32_t phase, uint32_t slot);
 extern void blood_gtk_widget_add_drag_source(uint64_t w, const uint8_t *payload, size_t len, uint64_t icon_w, int32_t actions);
 extern void blood_gtk_widget_add_drop_target(uint64_t w, int64_t target_tag, uint32_t slot, int32_t actions);
+extern void blood_gtk_widget_add_drop_target_motion(uint64_t w, int64_t target_tag, uint32_t drop_slot, uint32_t motion_slot, int32_t actions);
 extern void blood_gtk_widget_get_color(uint64_t w, float *out_rgba, size_t len);
+extern int32_t blood_gtk_label_set_text_if_changed(uint64_t lbl, const uint8_t *ptr, size_t len);
+extern void blood_gtk_listbox_move_row(uint64_t lb, uint64_t row, int32_t index);
+extern void *gtk_label_new(const char *s);
+extern void *gtk_list_box_new(void);
+extern void *gtk_list_box_row_new(void);
+extern void gtk_list_box_append(void *lb, void *child);
+extern void *gtk_list_box_get_row_at_index(void *lb, int32_t idx);
+extern void blood_adw_view_stack_reorder_pages(uint64_t stack, const uint64_t *children, size_t len);
+extern void adw_view_stack_set_visible_child_name(void *stack, const char *name);
+extern const char *adw_view_stack_get_visible_child_name(void *stack);
+extern void adw_view_stack_page_set_badge_number(void *page, uint32_t badge);
+extern uint32_t adw_view_stack_page_get_badge_number(void *page);
+extern void adw_view_stack_page_set_needs_attention(void *page, int32_t attn);
+extern int32_t adw_view_stack_page_get_needs_attention(void *page);
 extern uint64_t blood_gtk_css_provider_new(uint32_t priority);
 extern void blood_gtk_css_provider_load(uint64_t prov, const uint8_t *ptr, size_t len);
 extern void blood_gtk_css_provider_remove(uint64_t prov);
@@ -627,6 +643,61 @@ static void test_live_gtk_builder_vlist_and_widgets(void) {
     blood_gtk_vview_set_len(vl, 5u);
     assert(blood_gtk_vview_len(vl) == 5u);
     blood_gobj_unref((void *)(uintptr_t)vl);
+
+    /* 10. Safe reorder helpers, idempotent label setter, CAPTURE phase click, DnD motion, ViewStack reorder */
+    void *lbl = g_object_ref_sink(gtk_label_new("initial"));
+    assert(blood_gtk_label_set_text_if_changed((uint64_t)(uintptr_t)lbl, (const uint8_t *)"initial", 7) == 0);
+    assert(blood_gtk_label_set_text_if_changed((uint64_t)(uintptr_t)lbl, (const uint8_t *)"changed", 7) == 1);
+    assert(blood_gtk_label_set_text_if_changed((uint64_t)(uintptr_t)lbl, (const uint8_t *)"changed", 7) == 0);
+    blood_gobj_unref(lbl);
+
+    void *lb = g_object_ref_sink(gtk_list_box_new());
+    void *r0 = g_object_ref_sink(gtk_list_box_row_new());
+    void *r1 = g_object_ref_sink(gtk_list_box_row_new());
+    void *r2 = g_object_ref_sink(gtk_list_box_row_new());
+    gtk_list_box_append(lb, r0);
+    gtk_list_box_append(lb, r1);
+    gtk_list_box_append(lb, r2);
+    assert(gtk_list_box_get_row_at_index(lb, 0) == r0);
+    blood_gtk_listbox_move_row((uint64_t)(uintptr_t)lb, (uint64_t)(uintptr_t)r2, 0);
+    assert(gtk_list_box_get_row_at_index(lb, 0) == r2);
+    assert(gtk_list_box_get_row_at_index(lb, 1) == r0);
+    assert(blood_gtk_widget_connect_click_phase((uint64_t)(uintptr_t)r2, 1u, 1 /* CAPTURE */, 950u) != 0);
+    blood_gtk_widget_add_drop_target_motion((uint64_t)(uintptr_t)r2, 7, 951u, 952u, 2);
+    blood_gobj_unref(r2);
+    blood_gobj_unref(r1);
+    blood_gobj_unref(r0);
+    blood_gobj_unref(lb);
+
+    blood_gobj_reset_queue();
+    void *vs2 = g_object_ref_sink(adw_view_stack_new());
+    assert(blood_adw_connect_widget((uint64_t)(uintptr_t)vs2, 6 /* CONN_VIEW_STACK */, 960u) != 0);
+    void *vc_a = g_object_ref_sink(gtk_box_new(1, 0));
+    void *vc_b = g_object_ref_sink(gtk_box_new(1, 0));
+    void *vc_c = g_object_ref_sink(gtk_box_new(1, 0));
+    (void)adw_view_stack_add_titled_with_icon(vs2, vc_a, "a", "Alpha", "folder-symbolic");
+    void *pg_b = adw_view_stack_add_titled_with_icon(vs2, vc_b, "b", "Beta", "star-symbolic");
+    (void)adw_view_stack_add_titled_with_icon(vs2, vc_c, "c", "Gamma", "music-symbolic");
+    adw_view_stack_page_set_badge_number(pg_b, 5u);
+    adw_view_stack_page_set_needs_attention(pg_b, 1);
+    adw_view_stack_set_visible_child_name(vs2, "b");
+    blood_gobj_reset_queue();
+
+    uint64_t reordered[3] = { (uint64_t)(uintptr_t)vc_c, (uint64_t)(uintptr_t)vc_a, (uint64_t)(uintptr_t)vc_b };
+    blood_adw_view_stack_reorder_pages((uint64_t)(uintptr_t)vs2, reordered, 3);
+    const char *vis_after = adw_view_stack_get_visible_child_name(vs2);
+    assert(vis_after != NULL && strcmp(vis_after, "b") == 0);
+    void *pg_b_after = adw_view_stack_get_page(vs2, vc_b);
+    assert(pg_b_after != NULL);
+    assert(adw_view_stack_page_get_badge_number(pg_b_after) == 5u);
+    assert(adw_view_stack_page_get_needs_attention(pg_b_after) == 1);
+    /* Reorder must suppress intermediate notify::visible-child-name signals! */
+    ev_n = blood_gobj_drain_events(evs, 8, ev_txt, sizeof(ev_txt), &ev_tw);
+    assert(ev_n == 0);
+    blood_gobj_unref(vc_c);
+    blood_gobj_unref(vc_b);
+    blood_gobj_unref(vc_a);
+    blood_gobj_unref(vs2);
 }
 
 int main(void) {

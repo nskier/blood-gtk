@@ -20,6 +20,7 @@ pub enum Cmd<Msg> {
     SaveFile { tag: str, title: str, initial_name: str }
     SelectFolder { tag: str, title: str }
     SetVListRows { key: str, rows_tsv: str }
+    VirtualViewOp { key: str, op: VirtualOp }
     Quit
 }
 
@@ -103,6 +104,12 @@ pub fn Cmds.select_folder<Msg>(mut c: Cmds<Msg>, tag: str, title: str) {
 /// widget and immediately drop the Blood buffer after GTK's C arena copies it (zero duplicate RAM).
 pub fn Cmds.set_vlist_rows<Msg>(mut c: Cmds<Msg>, key: str, move rows_tsv: str) {
     c.items.push(.SetVListRows { key: key.clone(), rows_tsv })
+}
+
+/// Apply a binding or live data mutation (`VirtualOp`) to an embedded `v.virtual_grid` or `v.virtual_list`.
+/// Operations queued before mount are flushed in exact order right after the view commits.
+pub fn Cmds.vview<Msg>(mut c: Cmds<Msg>, key: str, move op: VirtualOp) {
+    c.items.push(.VirtualViewOp { key: key.clone(), op })
 }
 
 /// Close the window and exit the application cleanly.

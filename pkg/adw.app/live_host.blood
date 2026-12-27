@@ -401,6 +401,19 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
             .Banner => { res.main = sink_raw(adw.Sys.banner_new_raw(EMPTY_Z[..])); conn_tag = 8u32 + adw.CONN_BANNER }
             .VList => { res.main = gtk.Sys.vlist_new(slot) }
             .Canvas => { res.main = gtk.Sys.canvas_new(min_val.to_i32(), max_val.to_i32()) }
+            .Scene => {
+                let sc = gtk.Sys.scene_new(slot)
+                let pic = sink_raw(gtk.Sys.picture_new_raw())
+                if pic != 0u64 {
+                    gtk.Sys.picture_set_content_fit(pic, 0i32)
+                    gtk.Sys.picture_set_can_shrink(pic, 1i32)
+                    gtk.Sys.picture_set_paintable(pic, sc)
+                }
+                if sc != 0u64 && (min_val.to_i32() > 0i32 || max_val.to_i32() > 0i32) {
+                    gtk.Sys.scene_set_size(sc, min_val.to_i32(), max_val.to_i32())
+                }
+                res = WidgetHandles { main: pic, aux1: sc }
+            }
             _ => {}
         }
         let h = check_handle(res.main)?
@@ -429,6 +442,8 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
         }
         if kind == .MenuButton && handles.main != 0u64 {
             gtk.Sys.menu_button_set_menu(handles.main, 0u64)
+        } else if kind == .Scene && handles.main != 0u64 {
+            gtk.Sys.picture_set_paintable(handles.main, 0u64)
         } else if kind == .ViewStack {
             if handles.aux2 != 0u64 {
                 adw.Sys.view_switcher_set_stack(handles.aux2, 0u64)
@@ -541,6 +556,7 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
             }
             .ComboRowSelected => adw.Sys.combo_row_set_selected(h, a.to_u32())
             .CanvasSize => gtk.canvas_set_size(h, a, b)
+            .SceneSize => gtk.Sys.scene_set_size(h, a, b)
             .Orientation => gtk.Sys.orientable_set_orientation(h, a)
             _ => {}
         }
@@ -625,6 +641,69 @@ pub layer LiveBackend: Backend needs { gobject.Sys, gtk.Sys, adw.Sys } {
     fn set_canvas_cmds(h: u64, cmds: [gtk.CanvasCmd]) {
         if h != 0u64 {
             gtk.Sys.canvas_set_cmds(h, cmds)
+        }
+    }
+
+    fn set_scene(scene: u64, cmds: [gtk.SceneCmd], stops: [gtk.ColorStop]) {
+        if scene != 0u64 {
+            gtk.Sys.scene_submit(scene, cmds, stops)
+        }
+    }
+
+    @inline(never)
+    fn create_virtual_view(
+        is_grid: bool,
+        _key: str,
+        ui_xml: str,
+        root_id: str,
+        slot: u32,
+        min_cols: u32,
+        max_cols: u32,
+        selection: gtk.VirtualSelection,
+    ) -> WidgetHandles fails { gobject.GError } {
+        let xml_b: [u8] = ui_xml
+        let rid_b: [u8] = root_id
+        let sel_i = match selection {
+            .None => 0i32
+            .Single => 1i32
+        }
+        let raw = gtk.Sys.vview_new(
+            bool_i32(is_grid), xml_b, rid_b, slot, min_cols, max_cols, sel_i,
+        )
+        if raw == 0u64 {
+            fail .InvalidArgument { detail: "invalid VirtualView .ui template or missing root_id" }
+        }
+        let h = check_handle(sink_raw(raw))?
+        gtk.Sys.widget_set_expand(h, 1i32, 1i32)
+        WidgetHandles { main: h }
+    }
+
+    @inline(never)
+    fn apply_virtual_op(h: u64, op: VirtualOp) {
+        if h == 0u64 { return }
+        let vh = gobject.Handle.from_raw(h)
+        match op {
+            .BindText { widget_id, slot, hide_when_empty } => gtk.vview_bind_text(vh, widget_id, slot, hide_when_empty)
+            .BindTooltip { widget_id, slot } => gtk.vview_bind_tooltip(vh, widget_id, slot)
+            .BindTexture { widget_id, slot } => gtk.vview_bind_texture(vh, widget_id, slot)
+            .BindIcon { widget_id, slot } => gtk.vview_bind_icon(vh, widget_id, slot)
+            .BindFraction { widget_id, slot, hide_when_zero } => gtk.vview_bind_fraction(vh, widget_id, slot, hide_when_zero)
+            .BindVisible { widget_id, flag_bit, invert } => gtk.vview_bind_visible(vh, widget_id, flag_bit, invert)
+            .BindCssClass { widget_id, css_class, flag_bit } => gtk.vview_bind_css_class(vh, widget_id, css_class, flag_bit)
+            .BindClickAction { widget_id, action_id } => gtk.vview_bind_click_action(vh, widget_id, action_id)
+            .BindHoverClass { trigger_id, target_id, css_class } => gtk.vview_bind_hover_class(vh, trigger_id, target_id, css_class)
+            .BeginBatch => gtk.vview_begin_batch(vh)
+            .EndBatch => gtk.vview_end_batch(vh)
+            .SetLen { len } => gtk.vview_set_len(vh, len)
+            .SetText { index, slot, text } => gtk.vview_set_text(vh, index, slot, text)
+            .SetTexture { index, slot, texture } => gtk.vview_set_texture(vh, index, slot, texture)
+            .SetFloat { index, slot, value } => gtk.vview_set_float(vh, index, slot, value)
+            .SetFlags { index, flags } => gtk.vview_set_flags(vh, index, flags)
+            .SetFlagBit { index, flag_bit, enabled } => gtk.vview_set_flag_bit(vh, index, flag_bit, enabled)
+            .SetColumns { min_columns, max_columns } => {
+                if min_columns > 0u32 { gtk.Sys.grid_view_set_min_columns(h, min_columns) }
+                if max_columns > 0u32 { gtk.Sys.grid_view_set_max_columns(h, max_columns) }
+            }
         }
     }
 

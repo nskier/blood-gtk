@@ -83,6 +83,15 @@ pub struct TestWidget {
     pub canvas_w: i32 = 0i32
     pub canvas_h: i32 = 0i32
     pub canvas_cmd_count: u64 = 0u64
+    pub scene_w: i32 = 0i32
+    pub scene_h: i32 = 0i32
+    pub scene_cmd_count: u64 = 0u64
+    pub scene_stop_count: u64 = 0u64
+    pub vview_len: u32 = 0u32
+    pub vview_binds: u64 = 0u64
+    pub vview_min_cols: u32 = 0u32
+    pub vview_max_cols: u32 = 0u32
+    pub vview_ops: u64 = 0u64
 }
 
 /// Recorded toast shown via `Cmds.toast`.
@@ -144,7 +153,7 @@ pub struct TestBreakpoint {
 }
 
 /// Exact counters tracked by `TestBackend`.
-@derive(Copy, Eq, Show)
+@derive(Eq, Show)
 pub struct TestCounters {
     pub widgets_created: u64 = 0u64
     pub widgets_destroyed: u64 = 0u64
@@ -152,6 +161,7 @@ pub struct TestCounters {
     pub prop_mutations: u64 = 0u64
     pub vlist_uploads: u64 = 0u64
     pub canvas_uploads: u64 = 0u64
+    pub scene_uploads: u64 = 0u64
     pub batch_count: u64 = 0u64
     pub batch_depth: i32 = 0i32
 }
@@ -322,6 +332,10 @@ pub service TestControl {
     fn push_value(key: str, val: f64) -> bool
     fn push_select(key: str, idx: i32) -> bool
     fn push_vlist_activate(key: str, row_idx: u32) -> bool
+    fn push_scene_resize(key: str, width: i32, height: i32) -> bool
+    fn push_virtual_bind(key: str, index: u32) -> bool
+    fn push_virtual_unbind(key: str, index: u32) -> bool
+    fn push_virtual_action(key: str, index: u32, action_id: u32) -> bool
     fn push_view_changed(key: str, page_name: str) -> bool
     fn push_alert_response(response: str) -> bool
     fn push_file_chosen(tag: str, path: Option<str>) -> bool
@@ -678,7 +692,7 @@ pub layer TestBackend(): Backend, TestControl {
                     aux1 = alloc_handle(mut st)
                     aux2 = alloc_handle(mut st)
                 }
-                .ActionRow | .InfoRow | .MenuButton => {
+                .ActionRow | .InfoRow | .MenuButton | .Scene => {
                     aux1 = alloc_handle(mut st)
                 }
                 _ => {}
@@ -704,6 +718,8 @@ pub layer TestBackend(): Backend, TestControl {
                 vexpand: def_exp,
                 canvas_w: if kind == .Canvas { min_val.to_i32() } else { 0i32 },
                 canvas_h: if kind == .Canvas { max_val.to_i32() } else { 0i32 },
+                scene_w: if kind == .Scene { min_val.to_i32() } else { 0i32 },
+                scene_h: if kind == .Scene { max_val.to_i32() } else { 0i32 },
             })
             st.handle_to_idx.insert(main, idx)
             if aux1 != 0u64 { st.aux_to_main.insert(aux1, main) }
@@ -873,6 +889,10 @@ pub layer TestBackend(): Backend, TestControl {
                         st.widgets[idx].canvas_w = a
                         st.widgets[idx].canvas_h = b
                     }
+                    .SceneSize => {
+                        st.widgets[idx].scene_w = a
+                        st.widgets[idx].scene_h = b
+                    }
                     .Orientation => {
                         st.widgets[idx].orientation = if a == 1i32 { .Vertical } else { .Horizontal }
                     }
@@ -991,6 +1011,76 @@ pub layer TestBackend(): Backend, TestControl {
         }
     }
 
+    fn set_scene(scene: u64, cmds: [gtk.SceneCmd], stops: [gtk.ColorStop]) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, scene) is .Some(idx) {
+                st.widgets[idx].scene_cmd_count = cmds.len()
+                st.widgets[idx].scene_stop_count = stops.len()
+                st.counters.prop_mutations += 1u64
+                st.counters.scene_uploads += 1u64
+            }
+        }
+    }
+
+    fn create_virtual_view(
+        is_grid: bool,
+        key: str,
+        ui_xml: str,
+        root_id: str,
+        slot: u32,
+        min_cols: u32,
+        max_cols: u32,
+        _selection: gtk.VirtualSelection,
+    ) -> WidgetHandles fails { gobject.GError } {
+        if ui_xml.is_empty() || root_id.is_empty() {
+            fail .InvalidArgument { detail: "empty VirtualView template or root_id" }
+        }
+        with_st(shared) { mut st =>
+            let main = alloc_handle(mut st)
+            let kind: NodeKind = if is_grid { .VirtualGrid } else { .VirtualList }
+            let idx = st.widgets.len()
+            st.widgets.push(TestWidget {
+                handle: main,
+                kind,
+                key: key.clone(),
+                slot,
+                alive: true,
+                hexpand: true,
+                vexpand: true,
+                vview_min_cols: min_cols,
+                vview_max_cols: max_cols,
+            })
+            st.handle_to_idx.insert(main, idx)
+            st.counters.widgets_created += 1u64
+            st.counters.live_widgets += 1u64
+            WidgetHandles { main, handler_id: slot.to_u64() }
+        }
+    }
+
+    fn apply_virtual_op(h: u64, op: VirtualOp) {
+        with_st(shared) { mut st =>
+            if resolve_main_idx(st, h) is .Some(idx) {
+                st.widgets[idx].vview_ops += 1u64
+                st.counters.prop_mutations += 1u64
+                match op {
+                    .BindText { .. } | .BindTooltip { .. } | .BindTexture { .. } | .BindIcon { .. }
+                    | .BindFraction { .. } | .BindVisible { .. } | .BindCssClass { .. }
+                    | .BindClickAction { .. } | .BindHoverClass { .. } => {
+                        st.widgets[idx].vview_binds += 1u64
+                    }
+                    .SetLen { len } => {
+                        st.widgets[idx].vview_len = len
+                    }
+                    .SetColumns { min_columns, max_columns } => {
+                        if min_columns > 0u32 { st.widgets[idx].vview_min_cols = min_columns }
+                        if max_columns > 0u32 { st.widgets[idx].vview_max_cols = max_columns }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
     fn container_op(op: u8, parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64) {
         if op != CONTAINER_CLEAR && child == 0u64 { return }
         with_st(shared) { mut st =>
@@ -1091,7 +1181,7 @@ pub layer TestBackend(): Backend, TestControl {
     }
 
     fn counters() -> TestCounters {
-        with_st(shared) { mut st => st.counters }
+        with_st(shared) { mut st => st.counters.clone() }
     }
 
     fn reset_counters() {
@@ -1252,6 +1342,73 @@ pub layer TestBackend(): Backend, TestControl {
                 push_event_locked(
                     mut st,
                     gobject.RawEvent { kind: gobject.EV_ROW_ACTIVATED, slot, a: row_idx.to_i64() },
+                    "",
+                )
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_scene_resize(key: str, width: i32, height: i32) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                st.widgets[idx].scene_w = width
+                st.widgets[idx].scene_h = height
+                push_event_locked(
+                    mut st,
+                    gobject.RawEvent { kind: gobject.EV_RESIZE, slot, a: width.to_i64(), b: height.to_i64() },
+                    "",
+                )
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_virtual_bind(key: str, index: u32) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                push_event_locked(
+                    mut st,
+                    gobject.RawEvent { kind: gobject.EV_ITEM_BIND, slot, a: index.to_i64() },
+                    "",
+                )
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_virtual_unbind(key: str, index: u32) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                push_event_locked(
+                    mut st,
+                    gobject.RawEvent { kind: gobject.EV_ITEM_UNBIND, slot, a: index.to_i64() },
+                    "",
+                )
+                return true
+            }
+            false
+        }
+    }
+
+    fn push_virtual_action(key: str, index: u32, action_id: u32) -> bool {
+        with_st(shared) { mut st =>
+            if find_live_idx_by_key(st, key) is .Some(idx) {
+                let slot = st.widgets[idx].slot
+                push_event_locked(
+                    mut st,
+                    gobject.RawEvent {
+                        kind: gobject.EV_ITEM_ACTION,
+                        slot,
+                        a: index.to_i64(),
+                        b: action_id.to_i64(),
+                    },
                     "",
                 )
                 return true

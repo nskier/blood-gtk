@@ -285,9 +285,14 @@ priv struct DeclCold<Msg: Discard> {
     canvas_prev_rev: Map<u64, u64> = Map.new<u64, u64>()
     canvas_cmd_pool: Vec<gtk.CanvasCmd> = []
     canvas_ranges: Vec<u64> = []
+    scene_prev_rev: Map<u64, u64> = Map.new<u64, u64>()
+    scene_cmd_pool: Vec<gtk.SceneCmd> = []
+    scene_stop_pool: Vec<gtk.ColorStop> = []
+    scene_ranges: Vec<(u64, u64)> = []
     probe_kind: u32 = 0u32
     probe_slot: u32 = 0u32
     probe_a: i64 = 0i64
+    probe_b: i64 = 0i64
     probe_text: str = ""
     probe_tag: str = ""
     probe_resolved: Option<Msg> = .None
@@ -340,6 +345,9 @@ priv fn clear_cold_inner<Msg>(mut c: DeclCold<Msg>) {
     if !c.vlist_payloads.is_empty() { c.vlist_payloads = [] }
     if !c.canvas_cmd_pool.is_empty() { c.canvas_cmd_pool.clear() }
     if !c.canvas_ranges.is_empty() { c.canvas_ranges.clear() }
+    if !c.scene_cmd_pool.is_empty() { c.scene_cmd_pool.clear() }
+    if !c.scene_stop_pool.is_empty() { c.scene_stop_pool.clear() }
+    if !c.scene_ranges.is_empty() { c.scene_ranges.clear() }
     c.probe_slot = 0u32
     if !c.probe_tag.is_empty() { c.probe_tag = "" }
     c.probe_resolved = .None
@@ -399,6 +407,7 @@ pub fn Decl.clear_all<Msg>(mut d: Decl<Msg>) {
     if !d.cold.is_empty() {
         d.cold[0u64].vlist_prev_rev.clear()
         d.cold[0u64].canvas_prev_rev.clear()
+        d.cold[0u64].scene_prev_rev.clear()
     }
 }
 
@@ -416,6 +425,7 @@ pub fn Decl.begin_probe<Msg>(mut d: Decl<Msg>, ev: gobject.RawEvent, text: str, 
     d.cold[0u64].probe_kind = ev.kind
     d.cold[0u64].probe_slot = ev.slot
     d.cold[0u64].probe_a = ev.a
+    d.cold[0u64].probe_b = ev.b
     d.cold[0u64].probe_text = text.clone()
     d.cold[0u64].probe_tag = tag.clone()
     d.cold[0u64].probe_resolved = .None
@@ -1855,6 +1865,162 @@ pub fn View.canvas<Msg>(
     let _ = v.push_node(
         .Canvas, key, .None, "", "", "", false, "", range_idx, .Horizontal, .None,
         0.0, width.to_f64(), height.to_f64(), 0.0, rev, false, false, .None,
+    )
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn View.push_scene_node<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    width: i32,
+    height: i32,
+    draw: gtk.SceneDraw,
+    rev: u64,
+    has_resize: bool,
+) {
+    if v.decl.probing {
+        v.last_node = NO_NODE
+        return
+    }
+    v.decl.ensure_cold()
+    let range_idx: i32 = -1i32
+    let kh = mix_key_hash(v.cur_key_hash, key)
+    let unchanged = match v.decl.cold[0u64].scene_prev_rev.lookup(kh) {
+        .Some(prev) => prev == rev
+        .None => false
+    }
+    if !unchanged {
+        let cmd_start = v.decl.cold[0u64].scene_cmd_pool.len().to_u32()
+        let cmd_n = draw.cmds.len()
+        let ci: u64 = 0u64
+        while ci < cmd_n {
+            v.decl.cold[0u64].scene_cmd_pool.push(draw.cmds[ci])
+            ci += 1u64
+        }
+        let stop_start = v.decl.cold[0u64].scene_stop_pool.len().to_u32()
+        let stop_n = draw.stops.len()
+        let si: u64 = 0u64
+        while si < stop_n {
+            v.decl.cold[0u64].scene_stop_pool.push(draw.stops[si])
+            si += 1u64
+        }
+        range_idx = v.decl.cold[0u64].scene_ranges.len().to_i32()
+        v.decl.cold[0u64].scene_ranges.push((
+            (cmd_start.to_u64() << 32u64) | (cmd_n & 4294967295u64),
+            (stop_start.to_u64() << 32u64) | (stop_n & 4294967295u64),
+        ))
+    }
+    let _ = v.push_node(
+        .Scene, key, .None, "", "", "", false, "", range_idx, .Horizontal, .None,
+        0.0, width.to_f64(), height.to_f64(), 0.0, rev, false, has_resize, .None,
+    )
+}
+
+/// GPU-accelerated GSK command-buffer paintable (`gtk.Scene` inside a `GtkPicture`).
+/// Skips copying & uploading commands completely when `rev` matches the previously committed frame.
+@inline(never)
+pub fn View.scene<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    width: i32,
+    height: i32,
+    draw: gtk.SceneDraw,
+    rev: u64,
+) {
+    v.push_scene_node(key, width, height, draw, rev, false)
+}
+
+/// GPU-accelerated GSK scene paintable that also dispatches `on_resize(width, height)` on allocation changes.
+@inline(never)
+pub fn View.scene_resized<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    width: i32,
+    height: i32,
+    draw: gtk.SceneDraw,
+    rev: u64,
+    on_resize: (i32, i32) -> Msg,
+) {
+    if v.match_probe(key, gobject.EV_RESIZE) {
+        let w = v.decl.cold[0u64].probe_a.to_i32()
+        let h = v.decl.cold[0u64].probe_b.to_i32()
+        v.decl.cold[0u64].probe_resolved = .Some(on_resize(w, h))
+        return
+    }
+    v.push_scene_node(key, width, height, draw, rev, true)
+}
+
+@inline(never)
+priv fn View.probe_virtual_view<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    on_event: VirtualEvent -> Msg,
+) -> bool {
+    if v.match_probe(key, gobject.EV_ITEM_BIND) {
+        let idx = v.decl.cold[0u64].probe_a.to_u32()
+        v.decl.cold[0u64].probe_resolved = .Some(on_event(.Bind { index: idx }))
+        return true
+    }
+    if v.match_probe(key, gobject.EV_ITEM_UNBIND) {
+        let idx = v.decl.cold[0u64].probe_a.to_u32()
+        v.decl.cold[0u64].probe_resolved = .Some(on_event(.Unbind { index: idx }))
+        return true
+    }
+    if v.match_probe(key, gobject.EV_ITEM_ACTION) {
+        let idx = v.decl.cold[0u64].probe_a.to_u32()
+        let act = v.decl.cold[0u64].probe_b.to_u32()
+        v.decl.cold[0u64].probe_resolved = .Some(on_event(.Action { index: idx, action_id: act }))
+        return true
+    }
+    false
+}
+
+/// Embed a template-and-slot virtualized `GtkGridView` (`gtk.VirtualView`) inside `adw.app`.
+/// Configure slot bindings and push items/textures via `cmds.vview(key, op)`.
+@inline(never)
+pub fn View.virtual_grid<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    ui_xml: str,
+    root_id: str,
+    options: gtk.GridOptions,
+    on_event: VirtualEvent -> Msg,
+) {
+    if v.probe_virtual_view(key, on_event) {
+        return
+    }
+    let sm: gtk.SelectionMode = match options.selection {
+        .None => .None
+        .Single => .Single
+    }
+    let _ = v.push_node(
+        .VirtualGrid, key, .None, ui_xml, root_id, "", false, "", 0i32, .Vertical, sm,
+        0.0, options.min_columns.to_f64(), options.max_columns.to_f64(), 0.0, 0u64, false, true, .None,
+    )
+}
+
+/// Embed a template-and-slot virtualized `GtkListView` (`gtk.VirtualView`) inside `adw.app`.
+/// Configure slot bindings and push items/textures via `cmds.vview(key, op)`.
+@inline(never)
+pub fn View.virtual_list<Msg>(
+    mut v: View<Msg>,
+    key: str,
+    ui_xml: str,
+    root_id: str,
+    selection: gtk.VirtualSelection,
+    on_event: VirtualEvent -> Msg,
+) {
+    if v.probe_virtual_view(key, on_event) {
+        return
+    }
+    let sm: gtk.SelectionMode = match selection {
+        .None => .None
+        .Single => .Single
+    }
+    let _ = v.push_node(
+        .VirtualList, key, .None, ui_xml, root_id, "", false, "", 0i32, .Vertical, sm,
+        0.0, 0.0, 0.0, 0.0, 0u64, false, true, .None,
     )
 }
 

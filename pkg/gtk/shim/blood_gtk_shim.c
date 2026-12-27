@@ -248,6 +248,11 @@ extern gpointer gtk_box_new(gint orientation, gint spacing);
 extern gpointer gtk_scrolled_window_new(void);
 extern gpointer gtk_label_new(const char *str);
 extern void gtk_label_set_text(gpointer label, const char *str);
+extern const char *gtk_label_get_text(gpointer label);
+extern gboolean gtk_widget_has_css_class(gpointer widget, const char *css_class);
+extern void gtk_list_box_remove(gpointer box, gpointer child);
+extern void gtk_list_box_insert(gpointer box, gpointer child, gint position);
+extern void gtk_event_controller_set_propagation_phase(gpointer controller, gint phase);
 
 extern gboolean gtk_toggle_button_get_active(gpointer btn);
 extern gboolean gtk_switch_get_active(gpointer sw);
@@ -472,26 +477,51 @@ static void on_gesture_click_pressed(gpointer gesture, gint n_press, double x, d
 
 typedef struct {
     int64_t target_tag;
-    uint32_t slot;
+    uint32_t drop_slot;
+    uint32_t motion_slot;
+    int32_t actions;
 } BloodDropCtx;
 
+static GQuark g_drop_ctx_q = 0;
+
 BLOOD_COLD
-static void free_drop_ctx(gpointer data, void *closure) {
-    (void)closure;
-    free(data);
+static int64_t pack_xy_f32(double x, double y) {
+    float fx = (float)x;
+    float fy = (float)y;
+    uint32_t bx = 0, by = 0;
+    memcpy(&bx, &fx, sizeof(uint32_t));
+    memcpy(&by, &fy, sizeof(uint32_t));
+    return (int64_t)(((uint64_t)bx << 32) | (uint64_t)by);
 }
 
 BLOOD_COLD
 static gboolean on_drop_received(gpointer target, const BloodGValue *val, double x, double y, gpointer user_data) {
     (void)target;
-    (void)x;
-    (void)y;
     BloodDropCtx *ctx = (BloodDropCtx *)user_data;
     if (!ctx || !val) return 0;
     const char *s = g_value_get_string(val);
     if (!s) return 0;
-    blood_gobj_push_event_cstr(26u, ctx->slot, ctx->target_tag, 0, s);
+    blood_gobj_push_event_cstr(26u, ctx->drop_slot, ctx->target_tag, pack_xy_f32(x, y), s);
     return 1;
+}
+
+BLOOD_COLD
+static gint on_drop_motion(gpointer target, double x, double y, gpointer user_data) {
+    (void)target;
+    BloodDropCtx *ctx = (BloodDropCtx *)user_data;
+    if (!ctx) return 0;
+    if (ctx->motion_slot != 0u) {
+        blood_gobj_push_event(32u, ctx->motion_slot, ctx->target_tag, pack_xy_f32(x, y), NULL, 0);
+    }
+    return ctx->actions;
+}
+
+BLOOD_COLD
+static void on_drop_leave(gpointer target, gpointer user_data) {
+    (void)target;
+    BloodDropCtx *ctx = (BloodDropCtx *)user_data;
+    if (!ctx || ctx->motion_slot == 0u) return;
+    blood_gobj_push_event(33u, ctx->motion_slot, ctx->target_tag, 0, NULL, 0);
 }
 
 // ---- Hot SWAR label setter (zero callee-save spills, zero PLT memcpy/memchr!) ----
@@ -517,6 +547,32 @@ void blood_gtk_label_set_text(uint64_t lbl, const uint8_t *ptr, size_t len) {
         return;
     }
     blood_gtk_label_set_text_slow(p_lbl, ptr, len);
+}
+
+BLOOD_COLD
+int32_t blood_gtk_label_set_text_if_changed(uint64_t lbl, const uint8_t *ptr, size_t len) {
+    if (!lbl) return 0;
+    gpointer p_lbl = (gpointer)(uintptr_t)lbl;
+    const char *cur = gtk_label_get_text(p_lbl);
+    if (cur != NULL) {
+        size_t cur_len = strlen(cur);
+        if (cur_len == len && (len == 0 || (ptr != NULL && memcmp(cur, ptr, len) == 0))) {
+            return 0;
+        }
+    }
+    blood_gtk_label_set_text(lbl, ptr, len);
+    return 1;
+}
+
+BLOOD_COLD
+void blood_gtk_listbox_move_row(uint64_t lb, uint64_t row, int32_t index) {
+    if (!lb || !row) return;
+    gpointer plb = (gpointer)(uintptr_t)lb;
+    gpointer prow = (gpointer)(uintptr_t)row;
+    (void)g_object_ref(prow);
+    gtk_list_box_remove(plb, prow);
+    gtk_list_box_insert(plb, prow, index);
+    g_object_unref(prow);
 }
 
 // ---- Minimal direct-API compatibility wrappers (used by bench/blood-direct & examples/plain-gtk) ----
@@ -621,14 +677,20 @@ uint64_t blood_gtk_connect_widget(uint64_t obj, uint32_t kind, uint32_t slot) {
 }
 
 BLOOD_COLD
-uint64_t blood_gtk_widget_connect_click(uint64_t w, uint32_t button, uint32_t slot) {
+uint64_t blood_gtk_widget_connect_click_phase(uint64_t w, uint32_t button, int32_t phase, uint32_t slot) {
     if (!w) return 0;
     gpointer gesture = gtk_gesture_click_new();
     if (!gesture) return 0;
     gtk_gesture_single_set_button(gesture, button);
+    gtk_event_controller_set_propagation_phase(gesture, phase);
     uint64_t hid = blood_gtk_connect_slot((uint64_t)(uintptr_t)gesture, "pressed", (GCallback)on_gesture_click_pressed, slot);
     gtk_widget_add_controller((gpointer)(uintptr_t)w, gesture);
     return hid;
+}
+
+BLOOD_COLD
+uint64_t blood_gtk_widget_connect_click(uint64_t w, uint32_t button, uint32_t slot) {
+    return blood_gtk_widget_connect_click_phase(w, button, 2 /* GTK_PHASE_BUBBLE */, slot);
 }
 
 BLOOD_COLD
@@ -662,8 +724,10 @@ void blood_gtk_widget_add_drag_source(
 }
 
 BLOOD_COLD
-void blood_gtk_widget_add_drop_target(uint64_t w, int64_t target_tag, uint32_t slot, int32_t actions) {
-    if (!w || slot == 0u) return;
+void blood_gtk_widget_add_drop_target_motion(
+    uint64_t w, int64_t target_tag, uint32_t drop_slot, uint32_t motion_slot, int32_t actions
+) {
+    if (!w || (drop_slot == 0u && motion_slot == 0u)) return;
     gpointer dt = gtk_drop_target_new(64UL, actions); // G_TYPE_STRING
     if (!dt) return;
     BloodDropCtx *ctx = (BloodDropCtx *)malloc(sizeof(BloodDropCtx));
@@ -672,9 +736,24 @@ void blood_gtk_widget_add_drop_target(uint64_t w, int64_t target_tag, uint32_t s
         return;
     }
     ctx->target_tag = target_tag;
-    ctx->slot = slot;
-    (void)g_signal_connect_data(dt, "drop", (GCallback)on_drop_received, ctx, free_drop_ctx, 0);
+    ctx->drop_slot = drop_slot;
+    ctx->motion_slot = motion_slot;
+    ctx->actions = actions;
+    if (!g_drop_ctx_q) g_drop_ctx_q = g_quark_from_static_string("blood-drop-ctx");
+    g_object_set_qdata_full(dt, g_drop_ctx_q, ctx, free);
+    if (drop_slot != 0u) {
+        (void)g_signal_connect_data(dt, "drop", (GCallback)on_drop_received, ctx, NULL, 0);
+    }
+    if (motion_slot != 0u) {
+        (void)g_signal_connect_data(dt, "motion", (GCallback)on_drop_motion, ctx, NULL, 0);
+        (void)g_signal_connect_data(dt, "leave", (GCallback)on_drop_leave, ctx, NULL, 0);
+    }
     gtk_widget_add_controller((gpointer)(uintptr_t)w, dt);
+}
+
+BLOOD_COLD
+void blood_gtk_widget_add_drop_target(uint64_t w, int64_t target_tag, uint32_t slot, int32_t actions) {
+    blood_gtk_widget_add_drop_target_motion(w, target_tag, slot, 0u, actions);
 }
 
 BLOOD_COLD

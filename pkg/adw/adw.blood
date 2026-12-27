@@ -242,6 +242,7 @@ pub extern service Sys {
     fn view_stack_set_visible_raw(stack: u64, @ptr name: [u8]) = "adw_view_stack_set_visible_child_name"
     fn view_stack_remove(stack: u64, child: u64) = "adw_view_stack_remove"
     fn view_stack_get_visible_name(stack: u64, mut dst: [u8]) -> u64 = "blood_adw_view_stack_get_visible_name"
+    fn view_stack_reorder_pages(stack: u64, children: [u64]) = "blood_adw_view_stack_reorder_pages"
     fn view_switcher_new_raw() -> u64 = "adw_view_switcher_new"
     fn view_switcher_set_stack(sw: u64, stack: u64) = "adw_view_switcher_set_stack"
     fn view_switcher_set_policy(sw: u64, policy: i32) = "adw_view_switcher_set_policy"
@@ -443,6 +444,80 @@ pub fn view_stack_visible_name(stack: gobject.Handle) -> str needs { Sys } {
     let n = Sys.view_stack_get_visible_name(stack.raw(), mut buf)
     if n == 0u64 { return "" }
     std.text.from_utf8_slice(buf.view_of()[0u64..n]) ?? ""
+}
+
+/// Reorder existing `AdwViewStack` pages in-place (preserving widgets, scroll positions, page metadata,
+/// and active tab, with intermediate tab-change signals suppressed automatically).
+pub fn view_stack_reorder_pages(stack: gobject.Handle, ordered_children: [gobject.Handle]) needs { Sys } {
+    if stack.is_null() || ordered_children.len() < 2u64 { return }
+    let raws = Vec.with_capacity<u64>(ordered_children.len())
+    let i: u64 = 0u64
+    while i < ordered_children.len() {
+        raws.push(ordered_children[i].raw())
+        i += 1u64
+    }
+    Sys.view_stack_reorder_pages(stack.raw(), raws.view_of())
+}
+
+/// Switch visible child of an `AdwViewStack` by Blood `str` name (stack-marshaled, zero heap alloc <256B).
+pub fn view_stack_set_visible(stack: gobject.Handle, name: str) needs { Sys } {
+    if stack.is_null() { return }
+    gtk.with_cstr(name) { b => Sys.view_stack_set_visible_raw(stack.raw(), b) }
+}
+
+/// Set `AdwNavigationPage` title from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn nav_page_set_title(page: gobject.Handle, title: str) needs { Sys } {
+    if page.is_null() { return }
+    gtk.with_cstr(title) { b => Sys.nav_page_set_title_raw(page.raw(), b) }
+}
+
+/// Set `AdwNavigationPage` tag from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn nav_page_set_tag(page: gobject.Handle, tag: str) needs { Sys } {
+    if page.is_null() { return }
+    gtk.with_cstr(tag) { b => Sys.nav_page_set_tag_raw(page.raw(), b) }
+}
+
+/// Set `AdwPreferencesGroup` title from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn prefs_group_set_title(group: gobject.Handle, title: str) needs { Sys } {
+    if group.is_null() { return }
+    gtk.with_cstr(title) { b => Sys.prefs_group_set_title_raw(group.raw(), b) }
+}
+
+/// Set (or clear with `""`) `AdwPreferencesGroup` description from a Blood `str`.
+pub fn prefs_group_set_description(group: gobject.Handle, desc: str) needs { Sys } {
+    if group.is_null() { return }
+    if desc.is_empty() {
+        Sys.prefs_group_set_desc_raw(group.raw(), .None)
+        return
+    }
+    gtk.with_cstr(desc) { b => Sys.prefs_group_set_desc_raw(group.raw(), .Some(b)) }
+}
+
+/// Set `AdwPreferencesRow` / `AdwActionRow` title from a Blood `str` (markup-safe).
+pub fn action_row_set_title(row: gobject.Handle, title: str) needs { Sys } {
+    if row.is_null() { return }
+    let b = gtk.to_cstr_bytes(title, true)
+    Sys.prefs_row_set_title_raw(row.raw(), b.view_of())
+}
+
+/// Set (or clear with `""`) `AdwActionRow` subtitle from a Blood `str` (markup-safe).
+pub fn action_row_set_subtitle(row: gobject.Handle, subtitle: str) needs { Sys } {
+    if row.is_null() { return }
+    let b = gtk.to_cstr_bytes(subtitle, true)
+    let opt: Option<[u8]> = if subtitle.is_empty() { .None } else { .Some(b.view_of()) }
+    Sys.action_row_set_subtitle_raw(row.raw(), opt)
+}
+
+/// Set `AdwBanner` title from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn banner_set_title(banner: gobject.Handle, title: str) needs { Sys } {
+    if banner.is_null() { return }
+    gtk.with_cstr(title) { b => Sys.banner_set_title_raw(banner.raw(), b) }
+}
+
+/// Set `AdwDialog` title from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn dialog_set_title(dlg: gobject.Handle, title: str) needs { Sys } {
+    if dlg.is_null() { return }
+    gtk.with_cstr(title) { b => Sys.dialog_set_title_raw(dlg.raw(), b) }
 }
 
 /// Create an `AdwDialog`, optionally connecting `EV_DIALOG_CLOSED` on `close_slot`.

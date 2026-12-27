@@ -165,6 +165,7 @@ pub extern service Sys {
     fn widget_remove_css_class(w: u64, cls: [u8]) = "blood_gtk_widget_remove_css_class"
     fn widget_add_css_class_raw(w: u64, @ptr cls: [u8]) = "gtk_widget_add_css_class"
     fn widget_remove_css_class_raw(w: u64, @ptr cls: [u8]) = "gtk_widget_remove_css_class"
+    fn widget_has_css_class_raw(w: u64, @ptr cls: [u8]) -> i32 = "gtk_widget_has_css_class"
     fn widget_set_margin_top(w: u64, m: i32) = "gtk_widget_set_margin_top"
     fn widget_set_margin_bottom(w: u64, m: i32) = "gtk_widget_set_margin_bottom"
     fn widget_set_margin_start(w: u64, m: i32) = "gtk_widget_set_margin_start"
@@ -189,8 +190,10 @@ pub extern service Sys {
     fn widget_set_focus_on_click(w: u64, focus_on_click: i32) = "gtk_widget_set_focus_on_click"
     fn widget_get_color(w: u64, mut out_rgba: [f32]) = "blood_gtk_widget_get_color"
     fn widget_connect_click(w: u64, button: u32, slot: u32) -> u64 = "blood_gtk_widget_connect_click"
+    fn widget_connect_click_phase(w: u64, button: u32, phase: i32, slot: u32) -> u64 = "blood_gtk_widget_connect_click_phase"
     fn widget_add_drag_source(w: u64, payload: [u8], icon_w: u64, actions: i32) = "blood_gtk_widget_add_drag_source"
     fn widget_add_drop_target(w: u64, target_tag: i64, slot: u32, actions: i32) = "blood_gtk_widget_add_drop_target"
+    fn widget_add_drop_target_motion(w: u64, target_tag: i64, drop_slot: u32, motion_slot: u32, actions: i32) = "blood_gtk_widget_add_drop_target_motion"
     fn widget_add_tick(w: u64, slot: u32) -> u32 = "blood_gtk_widget_add_tick"
     fn widget_connect_first_frame(w: u64, slot: u32) -> u32 = "blood_gtk_widget_connect_first_frame"
     fn widget_remove_tick(w: u64, tick_id: u32) = "gtk_widget_remove_tick_callback"
@@ -218,6 +221,7 @@ pub extern service Sys {
     fn label_new(text: [u8]) -> u64 = "blood_gtk_label_new"
     fn label_new_raw(@ptr text: [u8]) -> u64 = "gtk_label_new"
     fn label_set_text(lbl: u64, text: [u8]) = "blood_gtk_label_set_text"
+    fn label_set_text_if_changed(lbl: u64, text: [u8]) -> i32 = "blood_gtk_label_set_text_if_changed"
     fn label_set_xalign(lbl: u64, xalign: f32) = "gtk_label_set_xalign"
     fn label_set_wrap(lbl: u64, wrap: i32) = "gtk_label_set_wrap"
     fn label_set_selectable(lbl: u64, sel: i32) = "gtk_label_set_selectable"
@@ -303,6 +307,8 @@ pub extern service Sys {
     fn listbox_new_raw() -> u64 = "gtk_list_box_new"
     fn listbox_append(lb: u64, child: u64) = "gtk_list_box_append"
     fn listbox_remove(lb: u64, child: u64) = "gtk_list_box_remove"
+    fn listbox_insert(lb: u64, child: u64, position: i32) = "gtk_list_box_insert"
+    fn listbox_move_row(lb: u64, row: u64, index: i32) = "blood_gtk_listbox_move_row"
     fn listbox_set_selection_mode(lb: u64, mode: i32) = "gtk_list_box_set_selection_mode"
     fn listbox_get_row_at_index(lb: u64, idx: i32) -> u64 = "gtk_list_box_get_row_at_index"
     fn listbox_select_row(lb: u64, row: u64) = "gtk_list_box_select_row"
@@ -753,9 +759,15 @@ pub fn is_hovered(ev: gobject.RawEvent) -> bool {
 }
 
 /// Attach a `GtkGestureClick` to `w` (`button = 0` for any, `1` primary, `3` secondary) emitting `EV_PRESS`.
-pub fn widget_connect_click(w: gobject.Handle, slot: u32, button: u32 = 0u32) -> u64 needs { Sys } {
+/// Pass `phase: .Capture` when observing clicks on composite widgets like `AdwViewSwitcher`.
+pub fn widget_connect_click(
+    w: gobject.Handle,
+    slot: u32,
+    button: u32 = 0u32,
+    phase: PropagationPhase = .Bubble,
+) -> u64 needs { Sys } {
     if w.is_null() { return 0u64 }
-    Sys.widget_connect_click(w.raw(), button, slot)
+    Sys.widget_connect_click_phase(w.raw(), button, phase.raw(), slot)
 }
 
 /// Decode press count (`n_press`: 1 = single, 2 = double) from `gobject.EV_PRESS`.
@@ -763,16 +775,32 @@ pub fn press_count(ev: gobject.RawEvent) -> i32 {
     ev.a.to_i32()
 }
 
-/// Decode X coordinate from `gobject.EV_PRESS`.
+/// Decode X coordinate from `gobject.EV_PRESS`, `gobject.EV_DROP`, or `gobject.EV_DROP_MOTION`.
 pub fn press_x(ev: gobject.RawEvent) -> f32 {
     let bits = (ev.b.to_u64() >> 32u64).to_u32()
     std.f32.from_bits(bits)
 }
 
-/// Decode Y coordinate from `gobject.EV_PRESS`.
+/// Decode Y coordinate from `gobject.EV_PRESS`, `gobject.EV_DROP`, or `gobject.EV_DROP_MOTION`.
 pub fn press_y(ev: gobject.RawEvent) -> f32 {
     let bits = (ev.b.to_u64() & 0xFFFF_FFFFu64).to_u32()
     std.f32.from_bits(bits)
+}
+
+/// Decode cursor X coordinate from `gobject.EV_DROP` or `gobject.EV_DROP_MOTION`.
+pub fn drop_x(ev: gobject.RawEvent) -> f32 {
+    press_x(ev)
+}
+
+/// Decode cursor Y coordinate from `gobject.EV_DROP` or `gobject.EV_DROP_MOTION`.
+pub fn drop_y(ev: gobject.RawEvent) -> f32 {
+    press_y(ev)
+}
+
+/// Return `true` if a drop or drag-motion event occurred in the upper half of a widget of `height_px`.
+pub fn drop_is_top_half(ev: gobject.RawEvent, height_px: i32) -> bool {
+    if height_px <= 0i32 { return true }
+    drop_y(ev) < (height_px.to_f32() * 0.5f32)
 }
 
 /// Attach a `GtkDragSource` carrying UTF-8 `payload` (with optional `icon_widget` preview).
@@ -791,15 +819,156 @@ pub fn widget_add_drag_source(
     Sys.widget_add_drag_source(w.raw(), bytes, icon_raw, actions)
 }
 
-/// Attach a `GtkDropTarget` accepting UTF-8 strings and emitting `EV_DROP` with `target_tag`.
+/// Attach a `GtkDropTarget` accepting UTF-8 strings and emitting `EV_DROP` with `target_tag` and `(x, y)`.
+/// When `motion_slot != 0`, also emits `EV_DROP_MOTION` (with `(x, y)`) and `EV_DROP_LEAVE`.
 pub fn widget_add_drop_target(
     w: gobject.Handle,
     target_tag: i64,
     slot: u32,
     actions: i32 = DRAG_ACTION_MOVE,
+    motion_slot: u32 = 0u32,
 ) needs { Sys } {
-    if w.is_null() || slot == 0u32 { return }
-    Sys.widget_add_drop_target(w.raw(), target_tag, slot, actions)
+    if w.is_null() || (slot == 0u32 && motion_slot == 0u32) { return }
+    Sys.widget_add_drop_target_motion(w.raw(), target_tag, slot, motion_slot, actions)
+}
+
+/// Reorder `child` inside `box_h` directly after `after` (or to the start when `after` is `.None`).
+pub fn box_reorder_after(
+    box_h: gobject.Handle,
+    child: gobject.Handle,
+    after: Option<gobject.Handle> = .None,
+) needs { Sys } {
+    if box_h.is_null() || child.is_null() { return }
+    let sib = match after {
+        .Some(h) => h.raw()
+        .None => 0u64
+    }
+    Sys.box_reorder_child_after(box_h.raw(), child.raw(), sib)
+}
+
+/// Safely move an existing `GtkListBoxRow` to `index` in-place (handles ref-counting internally).
+pub fn listbox_move_row(lb: gobject.Handle, row: gobject.Handle, index: i32) needs { Sys } {
+    if lb.is_null() || row.is_null() { return }
+    Sys.listbox_move_row(lb.raw(), row.raw(), index)
+}
+
+/// Zero-heap NUL-terminated stack copy for strings `< 256` bytes, falling back to heap for longer strings.
+@overflow(wrap)
+pub fn with_cstr<R>(s: str, f: [u8] -> R from { f }) -> R {
+    let bs: [u8] = s
+    let n = bs.len()
+    if n < 256u64 {
+        let buf: [u8; 256] = [0u8; 256]
+        let i: u64 = 0u64
+        while i < n {
+            let c = bs[i]
+            buf[i] = if c == 0u8 { 32u8 } else { c }
+            i += 1u64
+        }
+        buf[n] = 0u8
+        return f(buf[0u64..n + 1u64])
+    }
+    let owned = to_cstr_bytes(s, false)
+    f(owned.view_of())
+}
+
+/// Query whether a widget currently has CSS class `cls` (stack-marshaled, zero heap alloc <256B).
+pub fn widget_has_css_class(w: gobject.Handle, cls: str) -> bool needs { Sys } {
+    if w.is_null() || cls.is_empty() { return false }
+    with_cstr(cls) { cb => Sys.widget_has_css_class_raw(w.raw(), cb) != 0i32 }
+}
+
+/// Idempotently add or remove CSS class `cls` on `w` (no-op if already in the desired state).
+pub fn widget_set_css_class(w: gobject.Handle, cls: str, enabled: bool) needs { Sys } {
+    if w.is_null() || cls.is_empty() { return }
+    with_cstr(cls) { cb =>
+        let has = Sys.widget_has_css_class_raw(w.raw(), cb) != 0i32
+        if enabled && !has {
+            Sys.widget_add_css_class_raw(w.raw(), cb)
+        } else if !enabled && has {
+            Sys.widget_remove_css_class_raw(w.raw(), cb)
+        }
+    }
+}
+
+/// Idempotently update widget visibility (no-op if unchanged).
+pub fn widget_set_visible_if_changed(w: gobject.Handle, visible: bool) needs { Sys } {
+    if w.is_null() { return }
+    let cur = Sys.widget_get_visible(w.raw()) != 0i32
+    if cur != visible {
+        Sys.widget_set_visible(w.raw(), if visible { 1i32 } else { 0i32 })
+    }
+}
+
+/// Update `GtkLabel` text only if it differs from the current text; returns `true` when mutated.
+pub fn label_set_text_if_changed(lbl: gobject.Handle, text: str) -> bool needs { Sys } {
+    if lbl.is_null() { return false }
+    let bytes: [u8] = text
+    Sys.label_set_text_if_changed(lbl.raw(), bytes) != 0i32
+}
+
+/// Set (or clear with `""`) a widget's tooltip text (stack-marshaled, zero heap alloc <256B).
+pub fn widget_set_tooltip(w: gobject.Handle, text: str) needs { Sys } {
+    if w.is_null() { return }
+    if text.is_empty() {
+        Sys.widget_set_tooltip_raw(w.raw(), .None)
+        return
+    }
+    with_cstr(text) { tb => Sys.widget_set_tooltip_raw(w.raw(), .Some(tb)) }
+}
+
+/// Set `GtkButton` label text from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn button_set_label(btn: gobject.Handle, label: str) needs { Sys } {
+    if btn.is_null() { return }
+    with_cstr(label) { b => Sys.button_set_label_raw(btn.raw(), b) }
+}
+
+/// Set `GtkButton` icon name from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn button_set_icon(btn: gobject.Handle, icon: str) needs { Sys } {
+    if btn.is_null() { return }
+    with_cstr(icon) { b => Sys.button_set_icon_name_raw(btn.raw(), b) }
+}
+
+/// Set `GtkEntry` placeholder text from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn entry_set_placeholder(ed: gobject.Handle, text: str) needs { Sys } {
+    if ed.is_null() { return }
+    with_cstr(text) { b => Sys.entry_set_placeholder_raw(ed.raw(), b) }
+}
+
+/// Set `GtkSearchEntry` placeholder text from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn search_entry_set_placeholder(ed: gobject.Handle, text: str) needs { Sys } {
+    if ed.is_null() { return }
+    with_cstr(text) { b => Sys.search_entry_set_placeholder_raw(ed.raw(), b) }
+}
+
+/// Set `GtkImage` icon name from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn image_set_icon(img: gobject.Handle, icon: str) needs { Sys } {
+    if img.is_null() { return }
+    with_cstr(icon) { b => Sys.image_set_icon_raw(img.raw(), b) }
+}
+
+/// Add a named child to a `GtkStack` from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn stack_add_named(stack: gobject.Handle, child: gobject.Handle, name: str) needs { Sys } {
+    if stack.is_null() || child.is_null() { return }
+    with_cstr(name) { b => let _ = Sys.stack_add_named_raw(stack.raw(), child.raw(), b) }
+}
+
+/// Switch visible child of a `GtkStack` by Blood `str` name (stack-marshaled, zero heap alloc <256B).
+pub fn stack_set_visible(stack: gobject.Handle, name: str) needs { Sys } {
+    if stack.is_null() { return }
+    with_cstr(name) { b => Sys.stack_set_visible_raw(stack.raw(), b) }
+}
+
+/// Set `GtkMenuButton` icon name from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn menu_button_set_icon(mb: gobject.Handle, icon: str) needs { Sys } {
+    if mb.is_null() { return }
+    with_cstr(icon) { b => Sys.menu_button_set_icon_raw(mb.raw(), b) }
+}
+
+/// Set `GtkMenuButton` label text from a Blood `str` (stack-marshaled, zero heap alloc <256B).
+pub fn menu_button_set_label(mb: gobject.Handle, label: str) needs { Sys } {
+    if mb.is_null() { return }
+    with_cstr(label) { b => Sys.menu_button_set_label_raw(mb.raw(), b) }
 }
 
 /// Create a `GtkSpinButton` with range and optional `EV_VALUE_CHANGED` slot.
@@ -874,4 +1043,29 @@ test "pixel_format_and_scroll_event_decoding" {
     assert is_hovered(hover_ev)
     let unhover_ev = gobject.RawEvent { kind: gobject.EV_STATE_FLAGS, slot: 12u32, a: 0i64, b: 2i64 }
     assert !is_hovered(unhover_ev)
+
+    assert PropagationPhase.None.raw() == 0i32
+    assert PropagationPhase.Capture.raw() == 1i32
+    assert PropagationPhase.Bubble.raw() == 2i32
+    assert PropagationPhase.Target.raw() == 3i32
+
+    let dx = std.f32.to_bits(32.0f32).to_u64()
+    let dy_top = std.f32.to_bits(12.0f32).to_u64()
+    let dy_bot = std.f32.to_bits(40.0f32).to_u64()
+    let drop_top = gobject.RawEvent {
+        kind: gobject.EV_DROP_MOTION,
+        slot: 13u32,
+        a: 5i64,
+        b: ((dx << 32u64) | dy_top).to_i64(),
+    }
+    let drop_bot = gobject.RawEvent {
+        kind: gobject.EV_DROP,
+        slot: 13u32,
+        a: 5i64,
+        b: ((dx << 32u64) | dy_bot).to_i64(),
+    }
+    assert drop_x(drop_top) == 32.0f32
+    assert drop_y(drop_top) == 12.0f32
+    assert drop_is_top_half(drop_top, 48i32)
+    assert !drop_is_top_half(drop_bot, 48i32)
 }

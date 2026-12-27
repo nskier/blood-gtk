@@ -46,6 +46,7 @@ pub struct TestRunner<S, Msg: Discard> {
     priv pending_alerts: Map<u32, Msg> = Map.new<u32, Msg>()
     priv pending_file_dialogs: Map<u32, str> = Map.new<u32, str>()
     priv pending_vlist_rows: Map<str, str> = Map.new<str, str>()
+    priv pending_vview_ops: Vec<(str, VirtualOp)> = []
     priv tick_id: u32 = 0u32
 }
 
@@ -131,6 +132,24 @@ priv fn TestRunner.flush_pending_vlists<S, Msg>(mut r: TestRunner<S, Msg>) needs
     }
 }
 
+/// Apply any queued `Cmds.vview` operations whose `.VirtualGrid`/`.VirtualList` widgets are now mounted.
+priv fn TestRunner.flush_pending_vviews<S, Msg>(mut r: TestRunner<S, Msg>) needs { Backend } {
+    if r.pending_vview_ops.is_empty() {
+        return
+    }
+    let queued: Vec<(str, VirtualOp)> = []
+    std.mem.swap(mut queued, mut r.pending_vview_ops)
+    let remaining: Vec<(str, VirtualOp)> = []
+    for pair in move queued {
+        let (k, op) = pair
+        match r.reconciler.vview_handle(k) {
+            .Some(h) => Backend.apply_virtual_op(h, op)
+            .None => remaining.push((move k, move op))
+        }
+    }
+    r.pending_vview_ops = move remaining
+}
+
 /// Execute `draw(state, mut view)` and commit minimal widget diffs to `Backend`.
 pub fn TestRunner.render<S, Msg: std.Storable>(
     mut r: TestRunner<S, Msg>,
@@ -147,6 +166,7 @@ pub fn TestRunner.render<S, Msg: std.Storable>(
         r.tick_id = 0u32
     }
     r.flush_pending_vlists()
+    r.flush_pending_vviews()
     stats
 }
 
@@ -234,6 +254,12 @@ pub fn TestRunner.dispatch<S, Msg: std.Storable>(
                             .None => {
                                 r.pending_vlist_rows.insert(move key, move rows_tsv)
                             }
+                        }
+                    }
+                    .VirtualViewOp { key, op } => {
+                        match r.reconciler.vview_handle(key) {
+                            .Some(h) => Backend.apply_virtual_op(h, op)
+                            .None => r.pending_vview_ops.push((move key, move op))
                         }
                     }
                     .Quit => {
@@ -413,6 +439,7 @@ pub fn TestRunner.close<S, Msg>(mut r: TestRunner<S, Msg>) needs { Backend } {
     r.pending_alerts.clear()
     r.pending_file_dialogs.clear()
     r.pending_vlist_rows.clear()
+    r.pending_vview_ops.clear()
 
     if r.tick_id != 0u32 {
         Backend.remove_frame_tick(r.win_handle, r.tick_id)

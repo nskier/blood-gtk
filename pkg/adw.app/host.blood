@@ -128,12 +128,15 @@ pub enum NodeKind {
     Banner
     VList
     Canvas
+    Scene
+    VirtualGrid
+    VirtualList
 }
 
 /// Returns true if this node kind defaults to expanding in both directions in GTK4.
 pub fn NodeKind.default_expand(k: NodeKind) -> bool {
     match k {
-        .ToolbarView | .SplitView | .PrefsPage | .StatusPage | .Scroll | .VList | .BottomSheet | .ViewStack | .ViewPage => true
+        .ToolbarView | .SplitView | .PrefsPage | .StatusPage | .Scroll | .VList | .BottomSheet | .ViewStack | .ViewPage | .Scene | .VirtualGrid | .VirtualList => true
         _ => false
     }
 }
@@ -222,12 +225,44 @@ pub enum PropOp {
     ListBoxSelection
     ComboRowSelected
     CanvasSize
+    SceneSize
     Orientation
 
     // Float props (`set_f64_prop`)
     ScaleValue
     ProgressFraction
     SpinRowValue
+}
+
+/// Event emitted by an embedded `v.virtual_grid` or `v.virtual_list` inside `adw.app`.
+@derive(Copy, Eq, Hash, Show)
+pub enum VirtualEvent {
+    Bind { index: u32 }
+    Unbind { index: u32 }
+    Action { index: u32, action_id: u32 }
+}
+
+/// Binding or live mutation command applied to a mounted `v.virtual_grid` / `v.virtual_list` via `Cmds.vview`.
+@derive(Eq, Show)
+pub enum VirtualOp {
+    BindText { widget_id: str, slot: u32, hide_when_empty: bool = false }
+    BindTooltip { widget_id: str, slot: u32 }
+    BindTexture { widget_id: str, slot: u32 }
+    BindIcon { widget_id: str, slot: u32 }
+    BindFraction { widget_id: str, slot: u32, hide_when_zero: bool = false }
+    BindVisible { widget_id: str, flag_bit: u32, invert: bool = false }
+    BindCssClass { widget_id: str, css_class: str, flag_bit: u32 }
+    BindClickAction { widget_id: str, action_id: u32 }
+    BindHoverClass { trigger_id: str, target_id: str, css_class: str }
+    BeginBatch
+    EndBatch
+    SetLen { len: u32 }
+    SetText { index: u32, slot: u32, text: str }
+    SetTexture { index: u32, slot: u32, texture: Option<gobject.Handle> }
+    SetFloat { index: u32, slot: u32, value: f64 }
+    SetFlags { index: u32, flags: u64 }
+    SetFlagBit { index: u32, flag_bit: u32, enabled: bool }
+    SetColumns { min_columns: u32, max_columns: u32 }
 }
 
 /// Owned widget handles for a single committed node.
@@ -339,6 +374,18 @@ pub service Backend {
     fn view_stack_add_page(handles: WidgetHandles, child: u64, name: str, title: str, icon: str)
     fn view_stack_update_page(handles: WidgetHandles, child: u64, title: str, icon: str)
     fn set_canvas_cmds(h: u64, cmds: [gtk.CanvasCmd])
+    fn set_scene(scene: u64, cmds: [gtk.SceneCmd], stops: [gtk.ColorStop])
+    fn create_virtual_view(
+        is_grid: bool,
+        key: str,
+        ui_xml: str,
+        root_id: str,
+        slot: u32,
+        min_cols: u32,
+        max_cols: u32,
+        selection: gtk.VirtualSelection,
+    ) -> WidgetHandles fails { gobject.GError }
+    fn apply_virtual_op(h: u64, op: VirtualOp)
 
     // Container operations (`CONTAINER_ATTACH`, `CONTAINER_DETACH`, `CONTAINER_CLEAR`)
     fn container_op(op: u8, parent_kind: NodeKind, parent: WidgetHandles, slot_role: ChildSlot, child: u64)

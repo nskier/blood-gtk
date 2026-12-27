@@ -1715,3 +1715,125 @@ test "dynamic_props_prefs_detach_view_page_update_dup_keys_and_atomic_drain" {
         assert TestControl.counters().live_widgets == 0u64
     }
 }
+
+
+// ============================================================================
+// Test 18: Embedded GPU `v.scene_resized` & `v.virtual_grid` + `Cmds.vview`
+// ============================================================================
+
+@derive(Copy, Eq, Show)
+pub enum HybridMsg {
+    InitGrid
+    SceneResized { w: i32, h: i32 }
+    GridEv { ev: VirtualEvent }
+}
+
+@derive(Copy)
+pub struct HybridState {
+    pub scene_rev: u64 = 1u64
+    pub last_w: i32 = 0i32
+    pub last_h: i32 = 0i32
+    pub bound_count: u64 = 0u64
+    pub unbound_count: u64 = 0u64
+    pub last_action_idx: u32 = 0u32
+    pub last_action_id: u32 = 0u32
+}
+
+priv const HYBRID_CARD_XML: str =
+    "<interface><object class=\"GtkBox\" id=\"root\"><child><object class=\"GtkLabel\" id=\"title\"/></child></object></interface>"
+
+pub fn draw_hybrid(s: HybridState, mut v: View<HybridMsg>) {
+    let sd = gtk.SceneDraw.new()
+    let bg = gtk.Rgba.rgb_u8(18u8, 20u8, 26u8)
+    let clear = gtk.Rgba { r: bg.r, g: bg.g, b: bg.b, a: 0.0f32 }
+    sd.fill_rect(0.0f32, 0.0f32, 800.0f32, 400.0f32, bg)
+    sd.linear_gradient(
+        0.0f32, 160.0f32, 800.0f32, 240.0f32,
+        0.0f32, 160.0f32, 0.0f32, 400.0f32,
+        [gtk.ColorStop.at(0.0f32, clear), gtk.ColorStop.at(1.0f32, bg)],
+    )
+    v.vbox("hybrid_root", 8i32) { mut v =>
+        v.scene_resized("hero_scene", 800i32, 400i32, sd, s.scene_rev, { w, h => .SceneResized { w, h } })
+        v.virtual_grid(
+            "poster_grid",
+            HYBRID_CARD_XML,
+            "root",
+            gtk.GridOptions { min_columns: 2u32, max_columns: 6u32 },
+            { ev => .GridEv { ev } },
+        )
+    }
+}
+
+pub fn on_hybrid(mut s: HybridState, move msg: HybridMsg, mut cmds: Cmds<HybridMsg>) {
+    match msg {
+        .InitGrid => {
+            cmds.vview("poster_grid", .BindText { widget_id: "title", slot: 0u32 })
+            cmds.vview("poster_grid", .BeginBatch)
+            cmds.vview("poster_grid", .SetLen { len: 24u32 })
+            cmds.vview("poster_grid", .SetText { index: 0u32, slot: 0u32, text: "Dune" })
+            cmds.vview("poster_grid", .EndBatch)
+        }
+        .SceneResized { w, h } => {
+            s.last_w = w
+            s.last_h = h
+            s.scene_rev += 1u64
+            let cols = if w >= 1200i32 { 8u32 } else { 4u32 }
+            cmds.vview("poster_grid", .SetColumns { min_columns: 2u32, max_columns: cols })
+        }
+        .GridEv { ev } => match ev {
+            .Bind { index: _ } => s.bound_count += 1u64
+            .Unbind { index: _ } => s.unbound_count += 1u64
+            .Action { index, action_id } => {
+                s.last_action_idx = index
+                s.last_action_id = action_id
+            }
+        }
+    }
+}
+
+test "scene_and_virtual_grid_embedded_in_adw_app" {
+    provide { TestBackend } {
+        let app = TestRunner.open<HybridState, HybridMsg>(RunConfig { title: "Hybrid" }, HybridState {})?
+
+        // Queue VirtualView ops BEFORE first render -> must flush in order right after mount!
+        app.dispatch(.InitGrid, on_hybrid)
+        let _ = app.render(draw_hybrid)?
+
+        let sc = must_widget("hero_scene")?
+        assert sc.kind == .Scene
+        assert sc.scene_w == 800i32 && sc.scene_h == 400i32
+        assert sc.scene_cmd_count == 2u64 && sc.scene_stop_count == 2u64
+        assert TestControl.counters().scene_uploads == 1u64
+
+        let gv = must_widget("poster_grid")?
+        assert gv.kind == .VirtualGrid
+        assert gv.vview_binds == 1u64
+        assert gv.vview_len == 24u32
+        assert gv.vview_ops == 5u64
+        assert gv.vview_max_cols == 6u32
+
+        // Warm render with unchanged scene_rev -> 0 extra scene uploads!
+        let st_warm = app.render(draw_hybrid)?
+        assert st_warm.prop_mutations == 0u64
+        assert TestControl.counters().scene_uploads == 1u64
+
+        // Simulated scene resize updates state, bumps scene_rev, and adapts grid columns!
+        assert TestControl.push_scene_resize("hero_scene", 1440i32, 600i32)
+        assert app.pump(draw_hybrid, on_hybrid)? == 1u64
+        assert app.state.last_w == 1440i32 && app.state.last_h == 600i32
+        assert TestControl.counters().scene_uploads == 2u64
+        assert must_widget("poster_grid")?.vview_max_cols == 8u32
+
+        // Simulated virtual grid bind / unbind / action events route cleanly into HybridMsg!
+        assert TestControl.push_virtual_bind("poster_grid", 3u32)
+        assert TestControl.push_virtual_unbind("poster_grid", 3u32)
+        assert TestControl.push_virtual_action("poster_grid", 5u32, 2u32)
+        assert app.pump(draw_hybrid, on_hybrid)? == 3u64
+        assert app.state.bound_count == 1u64
+        assert app.state.unbound_count == 1u64
+        assert app.state.last_action_idx == 5u32 && app.state.last_action_id == 2u32
+
+        app.close()
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}

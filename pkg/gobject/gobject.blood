@@ -34,6 +34,8 @@ pub const EV_POLICY_CHANGED: u32 = 28u32
 pub const EV_ITEM_BIND: u32 = 29u32
 pub const EV_ITEM_UNBIND: u32 = 30u32
 pub const EV_ITEM_ACTION: u32 = 31u32
+pub const EV_DROP_MOTION: u32 = 32u32
+pub const EV_DROP_LEAVE: u32 = 33u32
 
 /// Flat C-ABI event record drained from the GLib/GTK shim without per-event heap allocations.
 @repr(C) @derive(Copy, Eq, Show)
@@ -149,6 +151,23 @@ pub fn adopt_full<T>(raw: u64, what: str) -> Owned<T> fails { GError } {
 pub fn unref<T>(move obj: Owned<T>) needs { Sys } {
     let Owned { raw } = obj
     Sys.unref(raw)
+}
+
+/// Release an optional `Owned<T>` if present.
+pub fn unref_opt<T>(move obj: Option<Owned<T>>) needs { Sys } {
+    match obj {
+        .Some(o) => unref<T>(move o)
+        .None => ()
+    }
+}
+
+/// Release `old` if present and return `next` — convenient one-liner for replacing stored `Owned<T>` fields.
+pub fn replace_owned<T>(
+    move old: Option<Owned<T>>,
+    move next: Option<Owned<T>>,
+) -> Option<Owned<T>> needs { Sys } {
+    unref_opt<T>(move old)
+    next
 }
 
 /// Increment refcount and obtain an independent `+1` `Owned<T>` handle.

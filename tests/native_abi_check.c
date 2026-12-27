@@ -69,6 +69,10 @@ _Static_assert(GTK_STYLE_PROVIDER_PRIORITY_APPLICATION == 600, "GTK_STYLE_PROVID
 _Static_assert(GTK_STYLE_PROVIDER_PRIORITY_USER == 800, "GTK_STYLE_PROVIDER_PRIORITY_USER mismatch");
 _Static_assert(ADW_VIEW_SWITCHER_POLICY_NARROW == 0, "ADW_VIEW_SWITCHER_POLICY_NARROW mismatch");
 _Static_assert(ADW_VIEW_SWITCHER_POLICY_WIDE == 1, "ADW_VIEW_SWITCHER_POLICY_WIDE mismatch");
+_Static_assert(GTK_PHASE_NONE == 0, "GTK_PHASE_NONE mismatch");
+_Static_assert(GTK_PHASE_CAPTURE == 1, "GTK_PHASE_CAPTURE mismatch");
+_Static_assert(GTK_PHASE_BUBBLE == 2, "GTK_PHASE_BUBBLE mismatch");
+_Static_assert(GTK_PHASE_TARGET == 3, "GTK_PHASE_TARGET mismatch");
 
 int main(void) {
     printf("native_abi_check: OK (GTK %u.%u.%u, Adw %u.%u.%u)\n",

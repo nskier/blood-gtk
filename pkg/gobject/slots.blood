@@ -1,0 +1,238 @@
+/// Generational `u32` event-slot allocator (`SlotTable<T>`) and per-view/page lifetime scope (`SlotScope`).
+/// Replaces manual `u32` base+stride arithmetic in direct `pkg/gtk` + `pkg/adw` apps with collision-free,
+/// leak-free, stale-event-safe typed action routing (zero C overhead: fits in the existing `u32` slot).
+namespace gobject
+
+priv const SLOT_IDX_MASK: u32 = 0x00FF_FFFFu32
+priv const SLOT_GEN_SHIFT: u32 = 24u32
+
+@derive(Copy, Eq)
+priv struct SlotMeta {
+    gen: u8 = 0u8
+    occupied: bool = false
+}
+
+/// Generational `u32` slot router mapping GTK pull-mode event slots to typed application actions `T`.
+/// Packs a 24-bit index (`1..=16_777_215`) and an 8-bit generation tag into each `u32` slot so
+/// freed-and-recycled slots reject stale queued events automatically.
+pub struct SlotTable<T> {
+    priv meta: Vec<SlotMeta> = []
+    priv values: Vec<Option<T>> = []
+    priv free_list: Vec<u32> = []
+    priv live: u64 = 0u64
+}
+
+pub fn SlotTable.new<T>() -> SlotTable<T> {
+    SlotTable<T> { meta: [], values: [], free_list: [], live: 0u64 }
+}
+
+priv fn pack_slot(idx_1based: u32, gen: u8) -> u32 {
+    (gen.to_u32() << SLOT_GEN_SHIFT) | (idx_1based & SLOT_IDX_MASK)
+}
+
+priv fn unpack_idx(slot: u32) -> u32 {
+    slot & SLOT_IDX_MASK
+}
+
+priv fn unpack_gen(slot: u32) -> u8 {
+    ((slot >> SLOT_GEN_SHIFT) & 0xFFu32).to_u8()
+}
+
+/// Allocate a fresh non-zero `u32` event slot bound to `action`.
+@overflow(wrap)
+pub fn SlotTable.alloc<T>(mut t: SlotTable<T>, move action: T) -> u32 {
+    if !t.free_list.is_empty() {
+        let idx0 = t.free_list.pop() ?? 0u32
+        let i = idx0.to_u64()
+        let gen = t.meta[i].gen
+        t.meta[i].occupied = true
+        t.values[i] = .Some(action)
+        t.live += 1u64
+        return pack_slot(idx0 + 1u32, gen)
+    }
+    let idx0 = t.meta.len().to_u32()
+    t.meta.push(SlotMeta { gen: 1u8, occupied: true })
+    t.values.push(.Some(action))
+    t.live += 1u64
+    pack_slot(idx0 + 1u32, 1u8)
+}
+
+/// Borrow the action bound to `slot`, returning `.None` if `slot` is invalid, freed, or stale.
+pub fn SlotTable.get<T>(t: SlotTable<T>, slot: u32) -> Option<view T> {
+    let idx1 = unpack_idx(slot)
+    if idx1 == 0u32 { return .None }
+    let i = (idx1 - 1u32).to_u64()
+    if i >= t.meta.len() { return .None }
+    if !t.meta[i].occupied || t.meta[i].gen != unpack_gen(slot) {
+        return .None
+    }
+    match t.values[i] {
+        .Some(v) => .Some(v)
+        .None => .None
+    }
+}
+
+/// Clone the action bound to `slot`, returning `.None` if `slot` is invalid, freed, or stale.
+pub fn SlotTable.get_cloned<T: std.Clone>(t: SlotTable<T>, slot: u32) -> Option<T> {
+    let idx1 = unpack_idx(slot)
+    if idx1 == 0u32 { return .None }
+    let i = (idx1 - 1u32).to_u64()
+    if i >= t.meta.len() { return .None }
+    if !t.meta[i].occupied || t.meta[i].gen != unpack_gen(slot) {
+        return .None
+    }
+    match t.values[i] {
+        .Some(v) => .Some(v.clone())
+        .None => .None
+    }
+}
+
+/// Check whether `slot` currently points to a live entry of the matching generation.
+pub fn SlotTable.contains<T>(t: SlotTable<T>, slot: u32) -> bool {
+    let idx1 = unpack_idx(slot)
+    if idx1 == 0u32 { return false }
+    let i = (idx1 - 1u32).to_u64()
+    if i >= t.meta.len() { return false }
+    t.meta[i].occupied && t.meta[i].gen == unpack_gen(slot)
+}
+
+/// Update the action stored in a live `slot` without changing its `u32` token.
+pub fn SlotTable.replace<T>(mut t: SlotTable<T>, slot: u32, move action: T) -> bool {
+    let idx1 = unpack_idx(slot)
+    if idx1 == 0u32 { return false }
+    let i = (idx1 - 1u32).to_u64()
+    if i >= t.meta.len() { return false }
+    if !t.meta[i].occupied || t.meta[i].gen != unpack_gen(slot) {
+        return false
+    }
+    t.values[i] = .Some(action)
+    true
+}
+
+/// Free `slot`, bump its generation tag (invalidating stale queued events), and return its action.
+@overflow(wrap)
+pub fn SlotTable.take<T: std.Storable>(mut t: SlotTable<T>, slot: u32) -> Option<T> {
+    let idx1 = unpack_idx(slot)
+    if idx1 == 0u32 { return .None }
+    let i = (idx1 - 1u32).to_u64()
+    if i >= t.meta.len() { return .None }
+    if !t.meta[i].occupied || t.meta[i].gen != unpack_gen(slot) {
+        return .None
+    }
+    let next_gen = t.meta[i].gen + 1u8
+    let bumped = if next_gen == 0u8 { 1u8 } else { next_gen }
+    let old = std.mem.replace(mut t.values[i], .None)
+    t.meta[i].occupied = false
+    t.meta[i].gen = bumped
+    t.free_list.push(idx1 - 1u32)
+    if t.live > 0u64 { t.live -= 1u64 }
+    old
+}
+
+/// Free `slot` and bump its generation tag; returns `true` if the slot was live.
+pub fn SlotTable.free<T: std.Storable>(mut t: SlotTable<T>, slot: u32) -> bool {
+    match t.take(slot) {
+        .Some(_) => true
+        .None => false
+    }
+}
+
+/// Number of currently live slots.
+pub fn SlotTable.live_count<T>(t: SlotTable<T>) -> u64 {
+    t.live
+}
+
+/// Free all live slots while advancing their generation tags so queued stale events are rejected.
+@overflow(wrap)
+pub fn SlotTable.clear<T>(mut t: SlotTable<T>) {
+    let i: u64 = 0u64
+    while i < t.meta.len() {
+        if t.meta[i].occupied {
+            let next_gen = t.meta[i].gen + 1u8
+            t.meta[i].gen = if next_gen == 0u8 { 1u8 } else { next_gen }
+            t.meta[i].occupied = false
+            t.values[i] = .None
+            t.free_list.push(i.to_u32())
+        }
+        i += 1u64
+    }
+    t.live = 0u64
+}
+
+/// Lifetime tracker for all event slots owned by a single view, shelf, or dialog.
+/// Call `scope.release_all(mut table)` on teardown or rebuild to free every slot in one step.
+pub struct SlotScope {
+    priv slots: Vec<u32> = []
+}
+
+pub fn SlotScope.new() -> SlotScope {
+    SlotScope { slots: [] }
+}
+
+/// Allocate a slot in `table` and register it with this scope for bulk release.
+pub fn SlotScope.alloc<T>(mut sc: SlotScope, mut table: SlotTable<T>, move action: T) -> u32 {
+    let slot = table.alloc(move action)
+    sc.slots.push(slot)
+    slot
+}
+
+/// Number of slots currently tracked by this scope.
+pub fn SlotScope.len(sc: SlotScope) -> u64 {
+    sc.slots.len()
+}
+
+/// Free every slot tracked by this scope from `table` and empty the scope.
+pub fn SlotScope.release_all<T: std.Storable>(mut sc: SlotScope, mut table: SlotTable<T>) {
+    let i: u64 = 0u64
+    while i < sc.slots.len() {
+        let _ = table.free(sc.slots[i])
+        i += 1u64
+    }
+    sc.slots.clear()
+}
+
+@derive(Eq, Show)
+priv enum TestSlotAction {
+    Open { id: str }
+    Play { idx: u32 }
+}
+
+test "slot_table_generational_recycling_and_scope_release" {
+    let tbl = SlotTable.new<TestSlotAction>()
+    let s1 = tbl.alloc(.Open { id: "movie-1" })
+    let s2 = tbl.alloc(.Play { idx: 7u32 })
+    assert s1 != 0u32 && s2 != 0u32 && s1 != s2
+    assert tbl.live_count() == 2u64
+    assert tbl.get_cloned(s1) == .Some(.Open { id: "movie-1" })
+    assert tbl.replace(s1, .Open { id: "movie-1-updated" })
+    assert tbl.get_cloned(s1) == .Some(.Open { id: "movie-1-updated" })
+
+    // Free s1 -> stale token must fail lookup, and recycled token must have a new generation.
+    assert tbl.free(s1)
+    assert !tbl.free(s1)
+    assert tbl.get(s1) is .None
+    assert tbl.live_count() == 1u64
+
+    let s1_reused = tbl.alloc(.Play { idx: 99u32 })
+    assert s1_reused != s1
+    assert tbl.get(s1) is .None
+    assert tbl.get_cloned(s1_reused) == .Some(.Play { idx: 99u32 })
+
+    // Scoped bulk release for a dynamic shelf/view
+    let shelf = SlotScope.new()
+    let a = shelf.alloc(mut tbl, .Open { id: "a" })
+    let b = shelf.alloc(mut tbl, .Open { id: "b" })
+    assert shelf.len() == 2u64
+    assert tbl.live_count() == 4u64
+    shelf.release_all(mut tbl)
+    assert shelf.len() == 0u64
+    assert tbl.get(a) is .None
+    assert tbl.get(b) is .None
+    assert tbl.live_count() == 2u64
+    assert tbl.contains(s2)
+    assert tbl.contains(s1_reused)
+
+    tbl.clear()
+    assert tbl.live_count() == 0u64
+    assert !tbl.contains(s2)
+}

@@ -69,6 +69,8 @@ Use auto-keyed sugar for static layouts; use explicit keyed methods with stable 
 | `v.vlist(k, rows_tsv, rev, on_activate)` | — | `u32 -> Msg` (`"BADGE\tTITLE\tSUB\n"`) |
 | `v.vlist_slot(k, on_activate)` | — | `u32 -> Msg` (populated via `cmds.set_vlist_rows`) |
 | `v.canvas(k, w, h, cmds_slice, rev)` | — | none (`gtk.CanvasDraw`) |
+| `v.scene(k, w, h, draw, rev)` / `v.scene_resized(k, w, h, draw, rev, on_resize)` | — | `(i32, i32) -> Msg` (`gtk.SceneDraw` GPU paintable) |
+| `v.virtual_grid(k, ui_xml, root_id, opts, on_ev)` / `v.virtual_list(...)` | — | `VirtualEvent -> Msg` (mutated via `cmds.vview`) |
 
 ## Subscriptions & Shortcuts (Declared inside `draw`)
 
@@ -97,4 +99,5 @@ Use auto-keyed sugar for static layouts; use explicit keyed methods with stable 
 - `cmds.set_color_scheme(adw.ColorScheme)` — `.Default`, `.ForceLight`, `.PreferLight`, `.PreferDark`, `.ForceDark`
 - `cmds.open_file(tag, title)`, `cmds.save_file(tag, title, initial_name)`, `cmds.select_folder(tag, title)`
 - `cmds.set_vlist_rows(key, move rows_tsv)` — zero-retention upload to `v.vlist_slot(key, ...)`
+- `cmds.vview(key, VirtualOp)` — configure bindings (`BindText`, `BindTexture`, `BindClickAction`, ...) and mutate items (`SetLen`, `SetText`, `SetTexture`, `SetFlags`, `SetColumns`) on `v.virtual_grid` / `v.virtual_list`
 - `cmds.quit()` — closes window cleanly
