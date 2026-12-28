@@ -10,7 +10,7 @@ test -n "$PIN"
 grep -Fq "Blood \`$PIN\`" "$SKILL_DIR/SKILL.md" || { echo "FAIL: SKILL.md toolchain mismatch (expected $PIN)" >&2; exit 1; }
 grep -Fq "Blood](https://github.com/anomalyco/blood) \`$PIN\`" "$ROOT/README.md" || { echo "FAIL: README.md toolchain mismatch (expected $PIN)" >&2; exit 1; }
 grep -Fq "\`$PIN\`" "$ROOT/AGENTS.md" || { echo "FAIL: AGENTS.md toolchain mismatch (expected $PIN)" >&2; exit 1; }
-grep -Fq -- "--version $PIN" "$ROOT/.github/workflows/ci.yml" || { echo "FAIL: ci.yml toolchain mismatch (expected $PIN)" >&2; exit 1; }
+grep -Fq "blood-$PIN-linux-x86_64.tar.gz" "$ROOT/.github/workflows/ci.yml" || { echo "FAIL: ci.yml toolchain mismatch (expected $PIN)" >&2; exit 1; }
 
 echo "[2/4] Checking all referenced files in SKILL.md and AGENTS.md exist..."
 for rel in \

@@ -1,5 +1,6 @@
 Package {
     name: "adw.app"
+    version: "0.3.0"
     caps: []
     ffi: Ffi {}
     deps: [

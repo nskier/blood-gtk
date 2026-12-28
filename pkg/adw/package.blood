@@ -1,5 +1,6 @@
 Package {
     name: "adw"
+    version: "0.3.0"
     caps: []
     deps: [
         Dep { name: "gobject", allow_ffi: true },
