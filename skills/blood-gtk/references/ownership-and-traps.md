@@ -1,8 +1,8 @@
-# Blood `0.0.25` Ownership, Reconciler & GTK Traps
+# Blood `0.0.26` Ownership, Reconciler & GTK Traps
 
 ## 1. Borrowing, Moving, and Cloning in `draw` and `on`
 
-Blood `0.0.25` rejects moving out of a read-borrowed parameter (`[access] moved_read_param`):
+Blood `0.0.26` rejects moving out of a read-borrowed parameter (`[access] moved_read_param`):
 
 - **Closures receiving `str` or `FileResult`**: parameters are read borrows by default. Clone when moving into a `Msg` variant:
   ```blood

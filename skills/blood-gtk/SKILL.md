@@ -1,9 +1,9 @@
 ---
 name: blood-gtk
-description: Build, modify, or test GTK4 and Libadwaita desktop applications in Blood (`0.0.25`) using `blood-gtk` (`adw.app` Elm/TEA UI, headless `TestRunner`/`TestBackend` tests, plain GTK4 without Libadwaita, GIR bindings, or `.ui` templates).
+description: Build, modify, or test GTK4 and Libadwaita desktop applications in Blood (`0.0.26`) using `blood-gtk` (`adw.app` Elm/TEA UI, headless `TestRunner`/`TestBackend` tests, plain GTK4 without Libadwaita, GIR bindings, or `.ui` templates).
 ---
 
-Target toolchain: **Blood `0.0.25`**, Clang 18+ (`-std=c23`).
+Target toolchain: **Blood `0.0.26`**, Clang 18+ (`-std=c23`).
 
 ## 1. Choose the layer first
 
@@ -62,6 +62,6 @@ Done means: `blood check` passes, `blood lint` reports zero advices in app code,
 ## 4. Detailed references (load on demand)
 
 - **Widget catalog, sugar helpers, options structs, `Cmds`, and modifiers:** read [`references/widgets.md`](references/widgets.md).
-- **Blood `0.0.25` ownership, `linear Owned<T>`, controlled inputs, `v.memo`, and plain GTK4/GIR rules:** read [`references/ownership-and-traps.md`](references/ownership-and-traps.md).
+- **Blood `0.0.26` ownership, `linear Owned<T>`, controlled inputs, `v.memo`, and plain GTK4/GIR rules:** read [`references/ownership-and-traps.md`](references/ownership-and-traps.md).
 - **Headless `TestRunner` & `TestControl` testing recipes:** read [`references/headless-testing.md`](references/headless-testing.md).
 - **CI-compiled starter recipes:** see [`examples/`](examples/) (`counter`, `form_validation`, `list_detail`, `non_copy_msg`, `plain_gtk`).

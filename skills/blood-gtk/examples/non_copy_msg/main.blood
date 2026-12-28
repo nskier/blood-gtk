@@ -1,4 +1,4 @@
-/// Non-`Copy` `Msg` enum owning `str` / `Vec<str>` payloads in Blood 0.0.25.
+/// Non-`Copy` `Msg` enum owning `str` / `Vec<str>` payloads in Blood 0.0.26.
 namespace skill_non_copy
 
 @derive(Eq, Show)

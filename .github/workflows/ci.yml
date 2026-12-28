@@ -22,18 +22,18 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Install Blood 0.0.25 toolchain
+      - name: Install Blood 0.0.26 toolchain
         run: |
-          mkdir -p "$HOME/.blood/toolchains/v0.0.25" "$HOME/.blood/bin"
-          curl -fsSL -o /tmp/blood-0.0.25-linux-x86_64.tar.gz \
-            https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz
+          mkdir -p "$HOME/.blood/toolchains/v0.0.26" "$HOME/.blood/bin"
+          curl -fsSL -o /tmp/blood-0.0.26-linux-x86_64.tar.gz \
+            https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz
           curl -fsSL -o /tmp/SHA256SUMS.txt \
-            https://github.com/anomalyco/blood/releases/download/v0.0.25/SHA256SUMS.txt
-          (cd /tmp && grep 'blood-0.0.25-linux-x86_64.tar.gz$' SHA256SUMS.txt | sha256sum -c -)
-          echo "0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84  /tmp/blood-0.0.25-linux-x86_64.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/blood-0.0.25-linux-x86_64.tar.gz -C "$HOME/.blood/toolchains/v0.0.25"
-          rm -f /tmp/blood-0.0.25-linux-x86_64.tar.gz /tmp/SHA256SUMS.txt
-          ln -sfn toolchains/v0.0.25 "$HOME/.blood/default"
+            https://github.com/anomalyco/blood/releases/download/v0.0.26/SHA256SUMS.txt
+          (cd /tmp && grep 'blood-0.0.26-linux-x86_64.tar.gz$' SHA256SUMS.txt | sha256sum -c -)
+          echo "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6  /tmp/blood-0.0.26-linux-x86_64.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/blood-0.0.26-linux-x86_64.tar.gz -C "$HOME/.blood/toolchains/v0.0.26"
+          rm -f /tmp/blood-0.0.26-linux-x86_64.tar.gz /tmp/SHA256SUMS.txt
+          ln -sfn toolchains/v0.0.26 "$HOME/.blood/default"
           ln -sfn ../default/blood "$HOME/.blood/bin/blood"
           ln -sfn ../default/blood-dev "$HOME/.blood/bin/blood-dev"
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
@@ -87,7 +87,7 @@ jobs:
           REPO_URL="file://$PWD"
           rm -rf /tmp/ext-ci
           mkdir -p /tmp/ext-ci/app /tmp/ext-ci/plain
-          printf 'Workspace {\n    toolchain: "0.0.25"\n    members: ["app", "plain"]\n}\n' > /tmp/ext-ci/workspace.blood
+          printf 'Workspace {\n    toolchain: "0.0.26"\n    members: ["app", "plain"]\n}\n' > /tmp/ext-ci/workspace.blood
           cat > /tmp/ext-ci/app/package.blood << EOF
           Package {
               name: "app"
