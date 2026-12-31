@@ -683,3 +683,110 @@ test "flat_path_matches_cold_render_oracle" (seed: u64) {
         assert TestControl.counters().live_widgets == 0u64
     }
 }
+
+test "recycled_signal_slots_follow_live_owners_and_ignore_reserved_events" {
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        view.shortcut("app.save", "<Control>s", .Noop)
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        let slot = TestControl.shortcuts()[0u64].slot
+        assert !rec.is_shortcut_slot(0u32, "save")
+        assert rec.is_shortcut_slot(slot, "save")
+        assert rec.is_shortcut_slot(slot, "app.save")
+        assert !rec.is_shortcut_slot(slot, "other")
+        assert !rec.is_shortcut_slot(FRAME_TICK_SLOT, "save")
+        view.reset()
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        assert !rec.is_shortcut_slot(slot, "save")
+
+        view.reset()
+        let items: Vec<MenuItem> = [MenuItem { label: "Open", action: "app.open" }]
+        view.menu_button("action", "icon", "Open", items.view_of(), { _ => .Noop })
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        let menu = req_w("action")?
+        assert menu.slot == slot
+        assert !rec.is_shortcut_slot(slot, "save")
+        assert !rec.is_menu_action_slot(0u32, "open")
+        assert rec.is_menu_action_slot(slot, "open")
+        assert rec.is_menu_action_slot(slot, "app.open")
+        assert !rec.is_menu_action_slot(FRAME_TICK_SLOT, "open")
+
+        view.reset()
+        view.switch("action", false, { _ => .Noop })
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        let toggle = req_w("action")?
+        assert toggle.slot == slot
+        assert !rec.is_menu_action_slot(slot, "open")
+        rec.note_native_event(gobject.RawEvent { kind: gobject.EV_TOGGLED, slot: 0u32, a: 1i64 }, "")
+        rec.note_native_event(gobject.RawEvent { kind: gobject.EV_TOGGLED, slot: FRAME_TICK_SLOT, a: 1i64 }, "")
+        let unchanged = rec.commit_view(mut view, 0u64, 0u64)?
+        assert unchanged.prop_mutations == 0u64
+        rec.note_native_event(gobject.RawEvent { kind: gobject.EV_TOGGLED, slot, a: 1i64 }, "")
+        let restored = rec.commit_view(mut view, 0u64, 0u64)?
+        assert restored.prop_mutations == 1u64
+        rec.close(0u64)
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+priv fn count_dispatch(mut state: u64, move msg: u64, mut cmds: Cmds<u64>) {
+    state = state * 10u64 + msg
+    if msg == 1u64 {
+        cmds.send(2u64)
+        cmds.send(3u64)
+    } else if msg == 2u64 {
+        cmds.send(4u64)
+    }
+}
+
+test "dispatch_has_no_heap_work_without_commands_and_keeps_breadth_first_order" {
+    provide { TestBackend } {
+        let app = TestRunner.open<u64, u64>(RunConfig {}, 0u64)?
+        defer app.close()
+        let before = std.perf.heap_allocs()
+        for _ in 0..100u64 { app.dispatch(0u64, count_dispatch) }
+        assert std.perf.heap_allocs() == before
+        app.dispatch(1u64, count_dispatch)
+        assert app.state == 1234u64
+    }
+}
+
+test "view_stack_updates_metadata_and_keeps_memoized_pages_on_reorder" {
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        for frame in 0..10u64 {
+            let reversed = frame >= 5u64
+            let active = if frame < 4u64 { "left" } else { "right" }
+            let title = if frame < 2u64 { "" } else { "New title" }
+            let icon = if frame < 3u64 { "" } else { "document-new-symbolic" }
+            let switcher = frame != 6u64
+            view.reset()
+            view.view_stack("stack", active, switcher, { _ => .Noop }) { mut v =>
+                for j in 0..2u64 {
+                    if (j == 0u64) == reversed {
+                        v.memo("stable", 1u64) { mut v =>
+                            v.view_page("right", "R", "r") { mut v => v.label("in_r", "B") }
+                        }
+                    } else {
+                        v.view_page("left", title, icon) { mut v => v.label("in_l", "A") }
+                    }
+                }
+            }
+            let stats = rec.commit_view(mut view, 0u64, 0u64)?
+            assert stats.duplicate_keys == 0u64
+            assert stats.nodes_memo_skipped == (if frame == 0u64 { 0u64 } else { 1u64 })
+            let stack = req_w("stack")?
+            let pos = if reversed { 1u64 } else { 0u64 }
+            assert stack.page_names[pos] == "left" && stack.page_names[1u64 - pos] == "right"
+            assert stack.page_titles[pos] == title && stack.page_icons[pos] == icon
+            assert stack.with_switcher == switcher && stack.visible_page == active
+            if frame > 7u64 {
+                assert stats.prop_mutations == 0u64 && stats.widgets_created == 0u64
+            }
+        }
+        rec.close(0u64)
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
