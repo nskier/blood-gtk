@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include "blood_gtk_live.h"
 #if defined(__GLIBC__)
 #include <malloc.h>
 #endif
@@ -38,7 +39,6 @@ typedef void *gpointer;
 typedef void (*GCallback)(void);
 typedef void (*GClosureNotify)(gpointer data, void *closure);
 typedef void (*GDestroyNotify)(gpointer data);
-typedef void (*GWeakNotify)(gpointer data, gpointer where_the_object_was);
 typedef void (*GClassInitFunc)(gpointer g_class, gpointer class_data);
 typedef void (*GInstanceInitFunc)(gpointer instance, gpointer g_class);
 typedef void (*GInterfaceInitFunc)(gpointer g_iface, gpointer iface_data);
@@ -75,8 +75,6 @@ extern gpointer g_object_new(GType object_type, const char *first_property_name,
 extern gpointer g_object_ref(gpointer obj);
 extern gpointer g_object_ref_sink(gpointer obj);
 extern void g_object_unref(gpointer obj);
-extern void g_object_weak_ref(gpointer obj, GWeakNotify notify, gpointer data);
-extern void g_object_weak_unref(gpointer obj, GWeakNotify notify, gpointer data);
 extern gpointer g_hash_table_new(GHashFunc hash, GEqualFunc equal);
 extern void g_hash_table_unref(gpointer table);
 extern guint g_hash_table_size(gpointer table);
@@ -154,9 +152,6 @@ enum {
     BLOOD_VVIEW_FLAG_BIND_MASK =
         (1u << BLOOD_BIND_VISIBLE) | (1u << BLOOD_BIND_CSS_CLASS),
 
-    BLOOD_VVIEW_LIVE_EMPTY = 0xFFFFFFFFu,
-    BLOOD_VVIEW_LIVE_TOMB  = 0xFFFFFFFEu,
-
     COL_TEXT = 0,
     COL_TEXTURE = COL_TEXT + BLOOD_VVIEW_MAX_TEXTS,
     COL_FLOAT = COL_TEXTURE + BLOOD_VVIEW_MAX_TEXTURES,
@@ -216,17 +211,9 @@ typedef struct BloodVViewCell {
 } BloodVViewCell;
 
 typedef struct {
-    uint32_t pos;
-    gpointer obj;
-} BloodSlotLiveEntry;
-
-typedef struct {
     uint8_t parent_instance[24];
     BloodVViewState *st;
-    uint32_t live_count;
-    uint32_t live_used;
-    uint32_t live_cap;
-    BloodSlotLiveEntry *live_table;
+    BloodLiveIndex live;
 } BloodSlotModel;
 
 struct BloodVViewState {
@@ -492,68 +479,7 @@ static void vview_state_unref(gpointer data) {
     free(st);
 }
 
-// ---- Weak-ref live-item identity table for GListModel compliance ----
-static inline uint32_t slot_pos_hash(uint32_t pos) {
-    uint32_t h = pos * 2654435761u;
-    return h ^ (h >> 16);
-}
-
-static void on_slot_item_disposed(gpointer data, gpointer where_the_object_was) {
-    BloodSlotModel *self = (BloodSlotModel *)data;
-    if (!self || !self->live_table || self->live_cap == 0u) return;
-    for (uint32_t i = 0; i < self->live_cap; i++) {
-        if (self->live_table[i].obj == where_the_object_was) {
-            self->live_table[i].pos = BLOOD_VVIEW_LIVE_TOMB;
-            self->live_table[i].obj = NULL;
-            if (self->live_count > 0u) self->live_count--;
-            return;
-        }
-    }
-}
-
-BLOOD_COLD
-static bool slot_live_rehash(BloodSlotModel *self, uint32_t new_cap) {
-    BloodSlotLiveEntry *nt = (BloodSlotLiveEntry *)malloc((size_t)new_cap * sizeof(BloodSlotLiveEntry));
-    if (!nt) return false;
-    for (uint32_t i = 0; i < new_cap; i++) {
-        nt[i].pos = BLOOD_VVIEW_LIVE_EMPTY;
-        nt[i].obj = NULL;
-    }
-    uint32_t mask = new_cap - 1u;
-    uint32_t used = 0;
-    for (uint32_t i = 0; i < self->live_cap; i++) {
-        BloodSlotLiveEntry e = self->live_table[i];
-        if (e.obj != NULL && e.pos < BLOOD_VVIEW_LIVE_TOMB) {
-            uint32_t idx = slot_pos_hash(e.pos) & mask;
-            while (nt[idx].pos != BLOOD_VVIEW_LIVE_EMPTY) {
-                idx = (idx + 1u) & mask;
-            }
-            nt[idx] = e;
-            used++;
-        }
-    }
-    free(self->live_table);
-    self->live_table = nt;
-    self->live_cap = new_cap;
-    self->live_count = used;
-    self->live_used = used;
-    return true;
-}
-
-static void slot_model_drop_tail(BloodSlotModel *self, uint32_t new_len) {
-    if (!self || !self->live_table || self->live_count == 0u) return;
-    for (uint32_t i = 0; i < self->live_cap; i++) {
-        BloodSlotLiveEntry *e = &self->live_table[i];
-        if (e->obj != NULL && e->pos >= new_len && e->pos < BLOOD_VVIEW_LIVE_TOMB) {
-            gpointer obj = e->obj;
-            e->pos = BLOOD_VVIEW_LIVE_TOMB;
-            e->obj = NULL;
-            if (self->live_count > 0u) self->live_count--;
-            g_object_weak_unref(obj, on_slot_item_disposed, self);
-        }
-    }
-}
-
+// ---- Shared O(1) live-item identity table for GListModel compliance ----
 static GType slot_model_get_item_type(gpointer list) { (void)list; return 80UL; }
 
 static guint slot_model_get_n_items(gpointer list) {
@@ -564,63 +490,13 @@ static guint slot_model_get_n_items(gpointer list) {
 static gpointer slot_model_get_item(gpointer list, guint position) {
     BloodSlotModel *self = (BloodSlotModel *)list;
     if (!self || !self->st || position >= self->st->len) return NULL;
-    if (self->live_table != NULL && self->live_cap > 0u) {
-        uint32_t mask = self->live_cap - 1u;
-        uint32_t idx = slot_pos_hash(position) & mask;
-        for (;;) {
-            BloodSlotLiveEntry *e = &self->live_table[idx];
-            if (e->pos == position && e->obj != NULL) {
-                return g_object_ref(e->obj);
-            }
-            if (e->pos == BLOOD_VVIEW_LIVE_EMPTY) break;
-            idx = (idx + 1u) & mask;
-        }
-    }
-    gpointer obj = g_object_new(80UL, NULL);
-    if (!obj) return NULL;
-    if (self->live_cap == 0u) {
-        if (!slot_live_rehash(self, 64u)) return obj;
-    } else if ((self->live_used + 1u) * 10u >= self->live_cap * 7u) {
-        uint32_t target = (self->live_count * 2u >= self->live_cap) ? (self->live_cap * 2u) : self->live_cap;
-        if (!slot_live_rehash(self, target)) return obj;
-    }
-    uint32_t mask = self->live_cap - 1u;
-    uint32_t idx = slot_pos_hash(position) & mask;
-    uint32_t first_tomb = UINT32_MAX;
-    for (;;) {
-        uint32_t p = self->live_table[idx].pos;
-        if (p == BLOOD_VVIEW_LIVE_EMPTY) {
-            uint32_t ins = (first_tomb != UINT32_MAX) ? first_tomb : idx;
-            if (ins == idx) self->live_used++;
-            self->live_table[ins].pos = position;
-            self->live_table[ins].obj = obj;
-            self->live_count++;
-            g_object_weak_ref(obj, on_slot_item_disposed, self);
-            return obj;
-        }
-        if (p == BLOOD_VVIEW_LIVE_TOMB && first_tomb == UINT32_MAX) {
-            first_tomb = idx;
-        }
-        idx = (idx + 1u) & mask;
-    }
+    return blood_gtk_live_get(&self->live, position);
 }
 
 BLOOD_COLD
 static void slot_model_finalize(gpointer obj) {
     BloodSlotModel *self = (BloodSlotModel *)obj;
-    if (self->live_table) {
-        for (uint32_t i = 0; i < self->live_cap; i++) {
-            if (self->live_table[i].obj != NULL) {
-                g_object_weak_unref(self->live_table[i].obj, on_slot_item_disposed, self);
-                self->live_table[i].obj = NULL;
-            }
-        }
-        free(self->live_table);
-        self->live_table = NULL;
-        self->live_cap = 0;
-        self->live_count = 0;
-        self->live_used = 0;
-    }
+    blood_gtk_live_clear(&self->live);
     if (self->st) {
         if (self->st->model == self) self->st->model = NULL;
         vview_state_unref(self->st);
@@ -1189,7 +1065,7 @@ void blood_gtk_vview_end_batch(uint64_t view_h) {
         vview_flush_range(st, dirty_begin, dirty_end, UINT32_MAX, UINT32_MAX);
     }
     if (st->model) {
-        if (st->len < old_len) slot_model_drop_tail(st->model, st->len);
+        if (st->len < old_len) blood_gtk_live_drop_tail(&st->model->live, st->len);
         if (old_len > 0u || st->len > 0u) {
             g_list_model_items_changed(st->model, 0u, old_len, st->len);
         }
@@ -1208,7 +1084,7 @@ void blood_gtk_vview_set_len(uint64_t view_h, uint32_t new_len) {
     st->len = new_len;
     if (!st->batching && st->model) {
         if (new_len < old_len) {
-            slot_model_drop_tail(st->model, new_len);
+            blood_gtk_live_drop_tail(&st->model->live, new_len);
             g_list_model_items_changed(st->model, new_len, old_len - new_len, 0u);
         } else if (new_len > old_len) {
             g_list_model_items_changed(st->model, old_len, 0u, new_len - old_len);
