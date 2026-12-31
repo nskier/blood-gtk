@@ -112,6 +112,10 @@ extern void gdk_paintable_snapshot(gpointer paintable, gpointer snapshot, double
 extern void gdk_paintable_invalidate_contents(gpointer paintable);
 extern void gdk_paintable_invalidate_size(gpointer paintable);
 
+extern gpointer gtk_snapshot_new(void);
+extern gpointer gtk_snapshot_free_to_node(gpointer snap);
+extern void gtk_snapshot_append_node(gpointer snap, gpointer node);
+extern void gsk_render_node_unref(gpointer node);
 extern void gtk_snapshot_append_color(gpointer snap, const BloodGdkRGBA *color, const BloodRect *bounds);
 extern void gtk_snapshot_append_texture(gpointer snap, gpointer texture, const BloodRect *bounds);
 extern void gtk_snapshot_append_linear_gradient(
@@ -204,6 +208,9 @@ typedef struct {
     int32_t last_w;
     int32_t last_h;
     uint32_t resize_slot;
+    bool replayed;
+    bool has_paintables;
+    gpointer cached_node;
 } BloodScenePaintable;
 
 static BloodGObjectClass *g_scene_parent_class = NULL;
@@ -232,17 +239,8 @@ static void scene_make_rounded_rect(BloodGskRoundedRect *out, float x, float y, 
     out->corner[3].width = r3; out->corner[3].height = r3;
 }
 
-static void scene_snapshot(gpointer paintable, gpointer snap, double width, double height) {
-    BloodScenePaintable *self = (BloodScenePaintable *)paintable;
-    if (!self || width <= 0.0 || height <= 0.0) return;
-
-    int32_t iw = (int32_t)(width + 0.5);
-    int32_t ih = (int32_t)(height + 0.5);
-    if (self->resize_slot != 0u && (iw != self->last_w || ih != self->last_h)) {
-        self->last_w = iw;
-        self->last_h = ih;
-        blood_gobj_push_event(24u, self->resize_slot, (int64_t)iw, (int64_t)ih, NULL, 0);
-    }
+static void scene_replay(const BloodScenePaintable *self, gpointer snap) {
+    if (self->cmd_count == 0u || !self->cmds) return;
 
     enum { BLOOD_SCENE_MAX_STACK = 64 };
     uint8_t stack_kind[BLOOD_SCENE_MAX_STACK]; // 0 = push_*, 1 = save
@@ -386,6 +384,41 @@ static void scene_snapshot(gpointer paintable, gpointer snap, double width, doub
     }
 }
 
+static void scene_snapshot(gpointer paintable, gpointer snap, double width, double height) {
+    BloodScenePaintable *self = (BloodScenePaintable *)paintable;
+    if (!self || width <= 0.0 || height <= 0.0) return;
+
+    int32_t iw = (int32_t)(width + 0.5);
+    int32_t ih = (int32_t)(height + 0.5);
+    if (self->resize_slot != 0u && (iw != self->last_w || ih != self->last_h)) {
+        self->last_w = iw;
+        self->last_h = ih;
+        blood_gobj_push_event(24u, self->resize_slot, (int64_t)iw, (int64_t)ih, NULL, 0);
+    }
+
+    if (self->cached_node) {
+        gtk_snapshot_append_node(snap, self->cached_node);
+        return;
+    }
+    if (self->cmd_count == 0u || !self->cmds) return;
+
+    // Lazily retain an immutable GskRenderNode on repeated paints of unchanged static scenes.
+    // Scenes containing nested GdkPaintable commands bypass caching because nested paintables
+    // can invalidate and repaint independently of parent submissions.
+    if (self->replayed && !self->has_paintables) {
+        gpointer local = gtk_snapshot_new();
+        scene_replay(self, local);
+        gpointer node = gtk_snapshot_free_to_node(local);
+        if (node) {
+            self->cached_node = node;
+            gtk_snapshot_append_node(snap, self->cached_node);
+        }
+    } else {
+        scene_replay(self, snap);
+        self->replayed = true;
+    }
+}
+
 static guint scene_get_flags(gpointer p) { (void)p; return 0u; }
 
 static gint scene_get_intrinsic_width(gpointer p) {
@@ -416,8 +449,24 @@ static void scene_paintable_iface_init(gpointer iface, gpointer data) {
 }
 
 BLOOD_COLD
+static void scene_dispose(gpointer obj) {
+    BloodScenePaintable *self = (BloodScenePaintable *)obj;
+    if (self->cached_node) {
+        gsk_render_node_unref(self->cached_node);
+        self->cached_node = NULL;
+    }
+    if (g_scene_parent_class && g_scene_parent_class->dispose) {
+        g_scene_parent_class->dispose(obj);
+    }
+}
+
+BLOOD_COLD
 static void scene_finalize(gpointer obj) {
     BloodScenePaintable *self = (BloodScenePaintable *)obj;
+    if (self->cached_node) {
+        gsk_render_node_unref(self->cached_node);
+        self->cached_node = NULL;
+    }
     if (self->cmds) {
         scene_unref_handles(self->cmds, self->cmd_count);
         free(self->cmds);
@@ -441,6 +490,7 @@ static void scene_class_init(gpointer klass, gpointer class_data) {
     (void)class_data;
     g_scene_parent_class = (BloodGObjectClass *)g_type_class_peek_parent(klass);
     BloodGObjectClass *oc = (BloodGObjectClass *)klass;
+    oc->dispose = scene_dispose;
     oc->finalize = scene_finalize;
 }
 
@@ -494,6 +544,10 @@ void blood_gtk_scene_submit(
     if (!scene) return;
     BloodScenePaintable *self = (BloodScenePaintable *)(uintptr_t)scene;
 
+    if (!cmds) cmd_len = 0u;
+    if (!stops) stop_len = 0u;
+    if (cmd_len > SIZE_MAX / sizeof(BloodSceneCmd) || stop_len > SIZE_MAX / sizeof(BloodGskColorStop)) return;
+
     // Ensure destination buffers BEFORE touching refcounts so OOM leaves existing scene intact.
     if (cmd_len > self->cmd_cap) {
         size_t ncap = cmd_len < 16u ? 16u : cmd_len;
@@ -511,28 +565,37 @@ void blood_gtk_scene_submit(
     }
 
     // Ref all incoming handles BEFORE unreffing previous handles (safe for self-reuse!).
-    if (cmds && cmd_len > 0) {
+    bool has_paintables = false;
+    if (cmd_len > 0u) {
         for (size_t i = 0; i < cmd_len; i++) {
             uint32_t k = cmds[i].kind;
             if ((k == BLOOD_SCENE_TEXTURE || k == BLOOD_SCENE_PAINTABLE) && cmds[i].handle != 0) {
+                if (k == BLOOD_SCENE_PAINTABLE) has_paintables = true;
                 (void)g_object_ref((gpointer)(uintptr_t)cmds[i].handle);
             }
         }
     }
 
-    if (self->cmds && self->cmd_count > 0) {
+    if (self->cached_node) {
+        gsk_render_node_unref(self->cached_node);
+        self->cached_node = NULL;
+    }
+    self->replayed = false;
+    self->has_paintables = has_paintables;
+
+    if (self->cmds && self->cmd_count > 0u) {
         scene_unref_handles(self->cmds, self->cmd_count);
     }
 
-    if (cmds && cmd_len > 0) {
+    if (cmd_len > 0u) {
         memcpy(self->cmds, cmds, cmd_len * sizeof(BloodSceneCmd));
     }
-    self->cmd_count = cmds ? cmd_len : 0u;
+    self->cmd_count = cmd_len;
 
-    if (stops && stop_len > 0) {
+    if (stop_len > 0u) {
         memcpy(self->stops, stops, stop_len * sizeof(BloodGskColorStop));
     }
-    self->stop_count = stops ? stop_len : 0u;
+    self->stop_count = stop_len;
 
     gdk_paintable_invalidate_contents(self);
 }
