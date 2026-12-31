@@ -80,10 +80,10 @@ Package {
     name: "my_app"
     entry: "my_app.main"
     deps: [
-        Dep { name: "gobject", source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.2.0", path: "pkg/gobject" }, allow_ffi: true },
-        Dep { name: "gtk",     source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.2.0", path: "pkg/gtk" },     allow_ffi: true },
-        Dep { name: "adw",     source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.2.0", path: "pkg/adw" },     allow_ffi: true },
-        Dep { name: "adw.app", source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.2.0", path: "pkg/adw.app" }, allow_ffi: true },
+        Dep { name: "gobject", source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.5.0", path: "pkg/gobject" }, allow_ffi: true },
+        Dep { name: "gtk",     source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.5.0", path: "pkg/gtk" },     allow_ffi: true },
+        Dep { name: "adw",     source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.5.0", path: "pkg/adw" },     allow_ffi: true },
+        Dep { name: "adw.app", source: .Git { url: "https://github.com/nskier/blood-gtk.git", tag: "v0.5.0", path: "pkg/adw.app" }, allow_ffi: true },
     ]
 }
 ```
@@ -104,21 +104,21 @@ blood test --release
 
 ## Benchmarks
 
-Measured on **Blood `0.0.28`** against C23, C23 + `.ui` (`GtkBuilder`), Rust `gtk4-rs`, and Rust `Relm4` on Fedora 45 (Ryzen 7 5700X, Wayland, GTK 4.24.2, Libadwaita 1.10.0) with full LTO and native CPU tuning on all stacks. The 100K list and declarative rows compare each stack's idiomatic optimized approach (Blood uses `BloodVListModel` and direct reconciler steps; C/Rust use `GtkStringList` and `Relm4` uses `GMainContext` dispatch). Full methodology, workspace `blood check` timings (`3.85 s` cold / `0.008 s` warm across 14 packages), caveats, and raw data are in [`bench/RESULTS.md`](bench/RESULTS.md).
+Measured on **Blood `0.0.28`** against C23, C23 + `.ui` (`GtkBuilder`), Rust `gtk4-rs`, and Rust `Relm4` on Fedora 45 (Ryzen 7 5700X, Wayland, GTK 4.24.2, Libadwaita 1.10.0) with full LTO and native CPU tuning on all stacks. The 100K list and declarative rows compare each stack's idiomatic optimized approach (Blood uses `BloodVListModel` and direct reconciler steps; C/Rust use `GtkStringList` and `Relm4` uses `GMainContext` dispatch). Full methodology, workspace `blood check` timings (`3.93 s` cold / `0.011 s` warm across 14 packages), caveats, and raw data are in [`bench/RESULTS.md`](bench/RESULTS.md).
 
 | Metric | C23 | C23 + `.ui` | Rust `gtk4-rs` | Rust `Relm4` | Blood `direct` | Blood `adw.app` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Stripped binary | **27.4 KB** | 43.4 KB | 365.5 KB | 469.7 KB | 190.6 KB | 318.6 KB |
-| Clean build (offline, full LTO) | 1.07 s | **0.91 s** | 67.84 s | 71.46 s | 4.20 s | 4.60 s |
-| 1-line incremental (med. of 3) | **0.81 s** | 0.84 s | 4.32 s | 5.58 s | 1.58 s | 1.93 s |
-| Startup Cairo (20x interleaved) | 139.9 ms | 144.1 ms | 142.8 ms | **138.1 ms** | 140.4 ms | 138.6 ms |
-| Startup Vulkan (20x interleaved) | 385.5 ms | 387.6 ms | **384.6 ms** | 387.3 ms | 384.8 ms | 385.4 ms |
-| RAM 100K total (Cairo / Vulkan) | 90.5 / 191.7 MB | 90.8 / 191.9 MB | 91.3 / 192.2 MB | 90.8 / 193.2 MB | **69.6 / 170.8 MB** | 69.7 / 171.6 MB |
-| Net 100K dirty delta (Cairo / Vulk) | +28.6 / +29.1 MB | +28.5 / +29.4 MB | +28.6 / +29.0 MB | +28.6 / +28.8 MB | **+8.9** / +9.7 MB | +9.0 / **+9.7 MB** |
-| `update-single` (1/50 labels) | 0.619 µs | 0.532 µs | 0.486 µs | 7.405 µs | **0.440 µs** | 0.734 µs (memo) / 1.422 µs |
-| `update-batch50` (50/50 labels) | 28.90 µs | 29.01 µs | 26.71 µs | 36.52 µs | **23.54 µs** | 24.10 µs |
-| 100K filter compute (`ERR` / `vulkan`) | 5.22 / 3.20 ms | 5.09 / 3.16 ms | 2.67 / 2.23 ms | 2.72 / 2.32 ms | 0.89 / 0.98 ms | **0.84 / 0.95 ms** |
-| 100K filter + `GtkListView` refresh | 79.44 / 77.82 ms | 79.11 / 79.65 ms | 79.95 / 78.47 ms | 75.92 / 77.34 ms | **1.55 / 8.33 ms** | 1.72 / 13.55 ms |
+| Stripped binary | **27.4 KB** | 43.4 KB | 365.5 KB | 469.7 KB | 194.6 KB | 318.6 KB |
+| Clean build (offline, full LTO) | 1.00 s | **0.79 s** | 62.64 s | 72.98 s | 2.65 s | 2.97 s |
+| 1-line incremental (med. of 3) | **0.75 s** | 0.79 s | 4.29 s | 5.74 s | 1.60 s | 1.70 s |
+| Startup Cairo (20x interleaved) | 152.5 ms | 152.3 ms | 150.2 ms | 153.3 ms | 151.7 ms | **147.9 ms** |
+| Startup Vulkan (20x interleaved) | 434.2 ms | 430.3 ms | 419.2 ms | 431.2 ms | **417.6 ms** | 437.0 ms |
+| RAM 100K total (Cairo / Vulkan) | 90.5 / 192.1 MB | 90.6 / 192.4 MB | 91.2 / 192.8 MB | 91.2 / 192.7 MB | 69.7 / **171.6 MB** | **69.5** / 171.7 MB |
+| Net 100K dirty delta (Cairo / Vulk) | +28.6 / +29.0 MB | +28.5 / +29.0 MB | +28.6 / +29.8 MB | +28.5 / +28.6 MB | **+8.9** / +9.9 MB | +9.0 / **+9.9 MB** |
+| `update-single` (1/50 labels) | 0.538 µs | 0.548 µs | 0.498 µs | 9.566 µs | **0.466 µs** | 0.729 µs (memo) / 1.488 µs |
+| `update-batch50` (50/50 labels) | 28.38 µs | 28.45 µs | 26.39 µs | 35.68 µs | **22.42 µs** | 24.10 µs |
+| 100K filter compute (`ERR` / `vulkan`) | 5.17 / 3.18 ms | 5.10 / 3.15 ms | 2.65 / 2.21 ms | 2.73 / 2.31 ms | 0.90 / 1.00 ms | **0.84 / 0.96 ms** |
+| 100K filter + `GtkListView` refresh | 76.77 / 76.91 ms | 76.67 / 76.61 ms | 74.06 / 74.64 ms | 74.03 / 75.10 ms | **1.47** / 8.64 ms | 1.76 / **8.62 ms** |
 
 ## License
 
