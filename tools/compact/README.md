@@ -1,0 +1,57 @@
+# Compact Release Builds
+
+`tools/build-compact.sh` is an opt-in Linux release helper for **Blood `0.0.28`**. It wraps standard supported `blood build` flags, builds into a temporary directory alongside the target path, runs `strip --strip-all` (unless `--no-strip` is passed), and atomically replaces the output binary only after both build and strip succeed.
+
+## Usage
+
+Run from the workspace root:
+
+```sh
+./tools/build-compact.sh counter.main -o target/counter-compact
+./tools/build-compact.sh --opt z plain_gtk.main -o target/plain-gtk-z
+./tools/build-compact.sh --opt 3 showcase.main -o target/showcase-fast
+./tools/build-compact.sh --no-strip gir_gallery.main -o target/gir-gallery-unstripped
+```
+
+### Flags
+
+| Flag | Description |
+| --- | --- |
+| `--opt s\|z\|2\|3` | LLVM optimization level passed to `blood build --opt` (default: `s`). Also accepts `--opt=VAL`. |
+| `-o PATH`, `--output PATH` | Output executable path (required). Also accepts `-o=PATH` / `--output=PATH`. |
+| `--no-strip` | Skip post-link `strip --strip-all` on the output binary. |
+| `-h`, `--help` | Show usage text and exit. |
+
+### Underlying command & environment
+
+For every invocation, the helper runs:
+
+```sh
+blood build "$entry" --release --opt "$opt" --lto full --strip-blame -o "$tmp/app"
+```
+
+- **Atomic replacement:** Output is built and stripped inside a `mktemp -d` staging directory in `dirname "$out"` and moved into place with `mv -fT`, so a failed build or strip never clobbers an existing binary.
+- **Safe stripping:** By default, `strip --strip-all` removes remaining symbol tables without touching ELF section headers. Pass `--no-strip` to skip this step.
+- **Optional `mold` integration:** If `mold` is on `PATH` and `BLOOD_USE_MOLD` is unset, the script exports `BLOOD_USE_MOLD=1` for Blood's driver (set `BLOOD_USE_MOLD=0` to disable). No custom compiler wrapper is used.
+- **Target CPU & parallelism:** Standard Blood environment variables such as `BLOOD_CPU` (e.g. `BLOOD_CPU=native` for local builds, default `x86-64-v3`) and `BLOOD_JOBS` pass through unchanged.
+- **Runtime behavior:** Runtime checks, RELRO, immediate binding (`BIND_NOW`), and a non-executable stack remain enabled, and plain GTK4 apps (`plain_gtk.main`) retain zero `libadwaita-1` linkage. Because `--strip-blame` removes blame diagnostics, keep a standard `--release` (or `--dev`) build for debugging.
+
+## Optimization Profiles
+
+| `--opt` | Behavior |
+| --- | --- |
+| `s` (default) | Balanced size optimization with loop vectorization still available |
+| `z` | Smallest code size; may slow compute-heavy loops |
+| `2` | Standard speed-oriented optimization |
+| `3` | Aggressive loop/inline optimization; larger binary |
+
+## Measured Binary Sizes
+
+Measured on x86-64 Linux (Fedora 45, Clang 23.1.8, GNU binutils 2.47, Blood `0.0.28`, default `x86-64-v3` target) against plain `blood build <entry> --release`:
+
+| Entry | `blood build --release` | `--opt 3` | `--opt 2` | `--opt s` (default) | `--opt z` | `--opt s` vs `--release` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `plain_gtk.main` | 257,208 B (251.2 KB) | 174,736 B (170.6 KB) | 158,352 B (154.6 KB) | **129,680 B (126.6 KB)** | 121,488 B (118.6 KB) | -49.6% |
+| `gir_gallery.main` | 289,976 B (283.2 KB) | 203,408 B (198.6 KB) | 187,024 B (182.6 KB) | **158,352 B (154.6 KB)** | 146,064 B (142.6 KB) | -45.4% |
+| `counter.main` | 437,432 B (427.2 KB) | 334,480 B (326.6 KB) | 318,096 B (310.6 KB) | **277,136 B (270.6 KB)** | 256,656 B (250.6 KB) | -36.6% |
+| `showcase.main` | 527,624 B (515.3 KB) | 416,480 B (406.7 KB) | 396,000 B (386.7 KB) | **334,560 B (326.7 KB)** | 305,808 B (298.6 KB) | -36.6% |
