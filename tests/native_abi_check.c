@@ -91,13 +91,18 @@ _Static_assert(
     _Generic(&gsk_render_node_unref, void (*)(GskRenderNode *): 1, default: 0),
     "gsk_render_node_unref signature mismatch"
 );
+_Static_assert(
+    _Generic(&gsk_render_node_draw, void (*)(GskRenderNode *, cairo_t *): 1, default: 0),
+    "gsk_render_node_draw signature mismatch"
+);
 
 int main(void) {
     GtkSnapshot *(*fn_snap_new)(void) = gtk_snapshot_new;
     GskRenderNode *(*fn_snap_free)(GtkSnapshot *) = gtk_snapshot_free_to_node;
     void (*fn_snap_append)(GtkSnapshot *, GskRenderNode *) = gtk_snapshot_append_node;
     void (*fn_node_unref)(GskRenderNode *) = gsk_render_node_unref;
-    if (!fn_snap_new || !fn_snap_free || !fn_snap_append || !fn_node_unref) return 1;
+    void (*fn_node_draw)(GskRenderNode *, cairo_t *) = gsk_render_node_draw;
+    if (!fn_snap_new || !fn_snap_free || !fn_snap_append || !fn_node_unref || !fn_node_draw) return 1;
     printf("native_abi_check: OK (GTK %u.%u.%u, Adw %u.%u.%u)\n",
            gtk_get_major_version(), gtk_get_minor_version(), gtk_get_micro_version(),
            adw_get_major_version(), adw_get_minor_version(), adw_get_micro_version());
