@@ -77,15 +77,6 @@ pub fn TestRunner.open<S, Msg: std.Storable + std.Clone>(
     }
     let (win_handle, toast_overlay) = win_pair
 
-    let ev_buf: Vec<gobject.RawEvent> = Vec.with_capacity<gobject.RawEvent>(256u64)
-    for _ in 0..256u64 {
-        ev_buf.push(gobject.RawEvent {})
-    }
-    let text_buf: Vec<u8> = Vec.with_capacity<u8>(65536u64)
-    for _ in 0..65536u64 {
-        text_buf.push(0u8)
-    }
-
     TestRunner<S, Msg> {
         state,
         running: true,
@@ -96,8 +87,8 @@ pub fn TestRunner.open<S, Msg: std.Storable + std.Clone>(
         reconciler: Reconciler.new(),
         view: View.begin<Msg>(Decl.new<Msg>()),
         cmds: Cmds.new<Msg>(),
-        ev_buf,
-        text_buf,
+        ev_buf: [],
+        text_buf: [],
     }
 }
 
@@ -176,10 +167,17 @@ pub fn TestRunner.dispatch<S, Msg: std.Storable>(
     move msg: Msg,
     on: (mut S, move Msg, mut Cmds<Msg>) -> (),
 ) needs { Backend } {
-    let queue: Vec<Msg> = []
-    queue.push(move msg)
+    r.cmds.clear()
+    on(mut r.state, move msg, mut r.cmds)
+    if r.cmds.is_empty() {
+        return
+    }
 
-    let guard: u64 = 0u64
+    let queue: Vec<Msg> = []
+    let emitted = r.cmds.take_all()
+    r.execute_cmds(move emitted, mut queue)
+
+    let guard: u64 = 1u64
     while !queue.is_empty() && guard < 1024u64 {
         guard += 1u64
         let batch: Vec<Msg> = []
@@ -188,87 +186,105 @@ pub fn TestRunner.dispatch<S, Msg: std.Storable>(
         for cur in move batch {
             r.cmds.clear()
             on(mut r.state, move cur, mut r.cmds)
+            if !r.cmds.is_empty() {
+                let em = r.cmds.take_all()
+                r.execute_cmds(move em, mut queue)
+            }
+        }
+    }
+}
 
-            let emitted = r.cmds.take_all()
-            for cmd in move emitted {
-                match move cmd {
-                    .Send { msg: next_msg } => {
-                        queue.push(move next_msg)
-                    }
-                    .After { delay_ms, msg: delayed_msg } => {
-                        let slot = r.next_timer_slot
-                        r.next_timer_slot += 1u32
-                        let src_id = Backend.timeout_once(delay_ms, slot, 0i64)
-                        r.pending_timers.insert(slot, PendingTimer<Msg> {
-                            source_id: src_id,
-                            msg: delayed_msg,
-                        })
-                    }
-                    .Toast { title, timeout_sec } => {
-                        Backend.show_toast(r.toast_overlay, title, timeout_sec)
-                    }
-                    .Alert { heading, body, cancel_label, confirm_label, appearance, on_confirm } => {
-                        let slot = r.next_alert_slot
-                        r.next_alert_slot += 1u32
-                        r.pending_alerts.insert(slot, move on_confirm)
-                        Backend.present_alert(
-                            r.win_handle,
-                            heading,
-                            body,
-                            cancel_label,
-                            confirm_label,
-                            appearance,
-                            slot,
-                        )
-                    }
-                    .SetColorScheme { scheme } => {
-                        Backend.set_color_scheme(scheme)
-                    }
-                    .OpenFile { tag, title } => {
-                        let slot = r.next_file_slot
-                        r.next_file_slot += 1u32
-                        r.pending_file_dialogs.insert(slot, tag.clone())
-                        Backend.present_file_dialog(r.win_handle, .Open, tag, title, "", slot)
-                    }
-                    .SaveFile { tag, title, initial_name } => {
-                        let slot = r.next_file_slot
-                        r.next_file_slot += 1u32
-                        r.pending_file_dialogs.insert(slot, tag.clone())
-                        Backend.present_file_dialog(r.win_handle, .Save, tag, title, initial_name, slot)
-                    }
-                    .SelectFolder { tag, title } => {
-                        let slot = r.next_file_slot
-                        r.next_file_slot += 1u32
-                        r.pending_file_dialogs.insert(slot, tag.clone())
-                        Backend.present_file_dialog(r.win_handle, .SelectFolder, tag, title, "", slot)
-                    }
-                    .SetVListRows { key, rows_tsv } => {
-                        match r.reconciler.vlist_handle(key) {
-                            .Some(h) => {
-                                let big = rows_tsv.len() >= 4194304u64
-                                Backend.set_vlist_rows(h, rows_tsv)
-                                if big {
-                                    let _ = std.mem.trim_heap()
-                                }
-                            }
-                            .None => {
-                                r.pending_vlist_rows.insert(move key, move rows_tsv)
-                            }
+@inline(never)
+priv fn TestRunner.execute_cmds<S, Msg: std.Storable>(
+    mut r: TestRunner<S, Msg>,
+    move emitted: Vec<Cmd<Msg>>,
+    mut queue: Vec<Msg>,
+) needs { Backend } {
+    for cmd in move emitted {
+        match move cmd {
+            .Send { msg: next_msg } => {
+                queue.push(move next_msg)
+            }
+            .After { delay_ms, msg: delayed_msg } => {
+                let slot = r.next_timer_slot
+                r.next_timer_slot += 1u32
+                let src_id = Backend.timeout_once(delay_ms, slot, 0i64)
+                r.pending_timers.insert(slot, PendingTimer<Msg> {
+                    source_id: src_id,
+                    msg: delayed_msg,
+                })
+            }
+            .Toast { title, timeout_sec } => {
+                Backend.show_toast(r.toast_overlay, title, timeout_sec)
+            }
+            .Alert { heading, body, cancel_label, confirm_label, appearance, on_confirm } => {
+                let slot = r.next_alert_slot
+                r.next_alert_slot += 1u32
+                r.pending_alerts.insert(slot, move on_confirm)
+                Backend.present_alert(
+                    r.win_handle,
+                    heading,
+                    body,
+                    cancel_label,
+                    confirm_label,
+                    appearance,
+                    slot,
+                )
+            }
+            .SetColorScheme { scheme } => {
+                Backend.set_color_scheme(scheme)
+            }
+            .OpenFile { tag, title } => {
+                let slot = r.next_file_slot
+                r.next_file_slot += 1u32
+                r.pending_file_dialogs.insert(slot, tag.clone())
+                Backend.present_file_dialog(r.win_handle, .Open, tag, title, "", slot)
+            }
+            .SaveFile { tag, title, initial_name } => {
+                let slot = r.next_file_slot
+                r.next_file_slot += 1u32
+                r.pending_file_dialogs.insert(slot, tag.clone())
+                Backend.present_file_dialog(r.win_handle, .Save, tag, title, initial_name, slot)
+            }
+            .SelectFolder { tag, title } => {
+                let slot = r.next_file_slot
+                r.next_file_slot += 1u32
+                r.pending_file_dialogs.insert(slot, tag.clone())
+                Backend.present_file_dialog(r.win_handle, .SelectFolder, tag, title, "", slot)
+            }
+            .SetVListRows { key, rows_tsv } => {
+                match r.reconciler.vlist_handle(key) {
+                    .Some(h) => {
+                        let big = rows_tsv.len() >= 4194304u64
+                        Backend.set_vlist_rows(h, rows_tsv)
+                        if big {
+                            let _ = std.mem.trim_heap()
                         }
                     }
-                    .VirtualViewOp { key, op } => {
-                        match r.reconciler.vview_handle(key) {
-                            .Some(h) => Backend.apply_virtual_op(h, op)
-                            .None => r.pending_vview_ops.push((move key, move op))
-                        }
-                    }
-                    .Quit => {
-                        r.running = false
-                        Backend.window_close(r.win_handle)
+                    .None => {
+                        r.pending_vlist_rows.insert(move key, move rows_tsv)
                     }
                 }
             }
+            .VirtualViewOp { key, op } => {
+                match r.reconciler.vview_handle(key) {
+                    .Some(h) => Backend.apply_virtual_op(h, op)
+                    .None => r.pending_vview_ops.push((move key, move op))
+                }
+            }
+            .Quit => {
+                r.running = false
+                Backend.window_close(r.win_handle)
+            }
         }
+    }
+}
+
+@inline(never)
+priv fn TestRunner.ensure_poll_buffers<S, Msg>(mut r: TestRunner<S, Msg>) {
+    if r.ev_buf.is_empty() {
+        r.ev_buf = Vec.filled<gobject.RawEvent>(256u64, gobject.RawEvent {})
+        r.text_buf = Vec.filled<u8>(65536u64, 0u8)
     }
 }
 
@@ -292,6 +308,9 @@ priv fn TestRunner.poll_and_process<S, Msg: std.Storable + std.Clone>(
     draw: (S, mut View<Msg>) -> (),
     on: (mut S, move Msg, mut Cmds<Msg>) -> (),
 ) -> u64 needs { Backend } {
+    if r.ev_buf.is_empty() {
+        r.ensure_poll_buffers()
+    }
     let text_written: u64 = 0u64
     let count = Backend.poll_events(may_block, mut r.ev_buf, mut r.text_buf, mut text_written)
     if count == 0u64 {

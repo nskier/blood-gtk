@@ -78,10 +78,16 @@ priv fn mix_key_hash_long(h: u64, key: str) -> u64 {
     ((acc ^ (acc >> 33u64)) * 14029467366897019727u64 ^ (acc >> 29u64)) | 1u64
 }
 
-/// Hierarchical 64-bit key hash (fast inline 64-bit mix for <=16B keys, cold xxh64 fallback).
+/// Keep a single copy of the variable-length key mixer across widget builders.
+/// Label loops use the inline variant to keep repeated short keys cheap.
+@inline(never)
+priv fn mix_key_hash(parent_hash: u64, key: str) -> u64 {
+    mix_key_inline(parent_hash, key)
+}
+
 @inline(always)
 @overflow(wrap)
-priv fn mix_key_hash(parent_hash: u64, key: str) -> u64 {
+priv fn mix_key_inline(parent_hash: u64, key: str) -> u64 {
     let b: [u8] = key
     let n = b.len()
     let h = parent_hash ^ 11400714819323198485u64
@@ -184,6 +190,7 @@ priv fn span_bytes(pool: std.bytes.Bytes, span: StrSpan) -> [u8] {
 }
 
 /// Materialize a `StrSpan` into an owned `str` (only called on cold path when a prop changed).
+@inline(never)
 priv fn span_to_str(pool: std.bytes.Bytes, span: StrSpan) -> str {
     if span.len == 0u32 {
         return ""
@@ -301,7 +308,7 @@ priv struct DeclCold<Msg: Discard> {
 /// Flat declaration buffer reused across frames to avoid heap churn.
 /// Contains zero closures so `Decl<Msg>` and `View<Msg>` are 100% `std.Storable`.
 pub struct Decl<Msg: Discard> {
-    pub text_pool: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4096u64)
+    pub text_pool: std.bytes.Bytes = std.bytes.Bytes.with_capacity(512u64)
     pub nodes: Vec<DeclNode> = []
 
     // Retained slot -> click Msg table (shares Vec<u64> & Map<u64, u64> monomorphizations)
@@ -362,7 +369,7 @@ pub fn Decl.new<Msg>() -> Decl<Msg> {
     let sm: Vec<Option<Msg>> = []
     sm.push(.None) // slot 0 is reserved as "no signal"
     Decl<Msg> {
-        nodes: Vec.with_capacity<DeclNode>(64u64),
+        nodes: Vec.with_capacity<DeclNode>(16u64),
         slot_msgs: sm,
     }
 }
@@ -655,7 +662,8 @@ priv fn View.push_node<Msg>(
     let parent_kh = if kind == .Shortcut { SHORTCUT_KEY_HASH } else { v.cur_key_hash }
     let kh = mix_key_hash(parent_kh, key)
     let ks = push_str_span(mut v.decl.text_pool, key)
-    let sp1 = push_str_span(mut v.decl.text_pool, s1)
+    // A ViewPage uses its name for both widget lookup and the native page.
+    let sp1 = if kind == .ViewPage { ks } else { push_str_span(mut v.decl.text_pool, s1) }
     let sp2 = push_str_span(mut v.decl.text_pool, s2)
     let sp3 = push_str_span(mut v.decl.text_pool, s3)
     let spt = push_str_span(mut v.decl.text_pool, tooltip)
@@ -1423,7 +1431,7 @@ pub fn View.label<Msg>(mut v: View<Msg>, key: str, text: [u8]) {
     }
     let idx_u64 = v.decl.nodes.len()
     let idx = idx_u64.to_u32()
-    let kh = mix_key_hash(v.cur_key_hash, key)
+    let kh = mix_key_inline(v.cur_key_hash, key)
     let tag = warm_key_tag(kh, .Label)
     let ks = if idx_u64 < v.decl.prev_warm_keys.len() && v.decl.prev_warm_keys[idx_u64] == tag {
         StrSpan {}
