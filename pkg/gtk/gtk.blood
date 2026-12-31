@@ -424,6 +424,8 @@ pub extern service Sys {
     fn vview_set_texture(view: u64, idx: u32, slot: u32, tex: u64) = "blood_gtk_vview_set_texture"
     fn vview_set_float(view: u64, idx: u32, slot: u32, value: f64) = "blood_gtk_vview_set_float"
     fn vview_set_flags(view: u64, idx: u32, flags: u64) = "blood_gtk_vview_set_flags"
+    fn vview_set_floats(view: u64, start: u32, slot: u32, values: [f64]) -> u32 = "blood_gtk_vview_set_floats"
+    fn vview_set_flags_range(view: u64, start: u32, flags: [u64]) -> u32 = "blood_gtk_vview_set_flags_range"
     fn vview_set_flag_bit(view: u64, idx: u32, bit: u32, on: i32) = "blood_gtk_vview_set_flag_bit"
 }
 

@@ -222,10 +222,229 @@ extern uint32_t blood_gtk_vview_len(uint64_t v);
 extern void blood_gtk_vview_set_text(uint64_t v, uint32_t idx, uint32_t slot, const uint8_t *ptr, size_t len);
 extern void blood_gtk_vview_set_texture(uint64_t v, uint32_t idx, uint32_t slot, uint64_t tex_h);
 extern void blood_gtk_vview_set_float(uint64_t v, uint32_t idx, uint32_t slot, double value);
+extern uint32_t blood_gtk_vview_set_floats(uint64_t v, uint32_t start, uint32_t slot, const double *values, size_t count);
+extern uint32_t blood_gtk_vview_set_flags_range(uint64_t v, uint32_t start, const uint64_t *flags, size_t count);
 extern void blood_gtk_vview_set_flags(uint64_t v, uint32_t idx, uint64_t flags);
 extern void blood_gtk_vview_set_flag_bit(uint64_t v, uint32_t idx, uint32_t bit, int32_t on);
 extern void *gtk_grid_view_get_model(void *gv);
 extern void *gtk_no_selection_get_model(void *sel);
+extern void g_object_add_weak_pointer(void *object, void **weak_pointer_location);
+extern void *gtk_window_new(void);
+extern void gtk_window_destroy(void *window);
+extern void gtk_window_set_child(void *window, void *child);
+extern void gtk_window_present(void *window);
+extern void *gtk_widget_get_first_child(void *widget);
+extern void *gtk_widget_get_next_sibling(void *widget);
+extern const char *gtk_label_get_text(void *label);
+extern int32_t gtk_widget_has_css_class(void *widget, const char *name);
+extern double gtk_progress_bar_get_fraction(void *bar);
+extern int32_t g_main_context_iteration(void *ctx, int32_t may_block);
+
+static void *find_child(void *root, const char *type) {
+    if (blood_gobj_is_a(root, (const uint8_t *)type, strlen(type))) return root;
+    for (void *w = gtk_widget_get_first_child(root); w; w = gtk_widget_get_next_sibling(w)) {
+        void *found = find_child(w, type);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static void test_virtual_view_live_rows(void) {
+    static const uint8_t xml[] =
+        "<interface><object class=\"GtkBox\" id=\"row\">"
+        "<child><object class=\"GtkLabel\" id=\"label\"/></child>"
+        "<child><object class=\"GtkProgressBar\" id=\"bar\"/></child>"
+        "</object></interface>";
+    uint64_t v = blood_gtk_vview_new(0, xml, sizeof(xml) - 1, (const uint8_t *)"row", 3, 0, 0, 0, 0);
+    assert(v);
+    void *view = (void *)(uintptr_t)v;
+    blood_gtk_vview_add_bind(v, 1, (const uint8_t *)"label", 5, NULL, 0, NULL, 0, 7, 0);
+    blood_gtk_vview_add_bind(v, 5, (const uint8_t *)"bar", 3, NULL, 0, NULL, 0, 3, 0);
+    blood_gtk_vview_add_bind(v, 7, (const uint8_t *)"label", 5, NULL, 0, (const uint8_t *)"active", 6, 63, 0);
+    blood_gtk_vview_begin_batch(v);
+    blood_gtk_vview_set_len(v, 1000000);
+    blood_gtk_vview_set_text(v, 0, 7, (const uint8_t *)"first", 5);
+    double fractions[130] = { 0.25, 0.75 };
+    assert(blood_gtk_vview_set_floats(v, 0, 3, fractions, 130) == 130);
+    assert(blood_gtk_vview_set_floats(v, 0, 4, fractions, 130) == 0);
+    assert(blood_gtk_vview_set_floats(v, UINT32_MAX, 3, fractions, 130) == 0);
+    assert(blood_gtk_vview_set_floats(v, 999999, 3, fractions, 130) == 1);
+    blood_gtk_vview_set_flags(v, 0, 1ULL << 63);
+    /* Drop both a partial and a whole page, and retain the first row. */
+    blood_gtk_vview_set_text(v, 1, 7, (const uint8_t *)"old", 3);
+    blood_gtk_vview_set_text(v, 999999, 7, (const uint8_t *)"last", 4);
+    blood_gtk_vview_set_len(v, 1);
+    blood_gtk_vview_set_len(v, 2);
+    blood_gtk_vview_end_batch(v);
+    void *win = gtk_window_new();
+    gtk_window_set_child(win, view);
+    gtk_window_present(win);
+    for (int i = 0; i < 100 && g_main_context_iteration(NULL, 0); ++i) {}
+    void *label = find_child(view, "GtkLabel");
+    void *bar = find_child(view, "GtkProgressBar");
+    assert(label && bar && !strcmp(gtk_label_get_text(label), "first"));
+    assert(gtk_widget_has_css_class(label, "active") && gtk_progress_bar_get_fraction(bar) == 0.25);
+    void *row2 = gtk_widget_get_next_sibling(gtk_widget_get_first_child(view));
+    assert(row2);
+    void *label2 = find_child(row2, "GtkLabel");
+    assert(label2 && !strcmp(gtk_label_get_text(label2), ""));
+    blood_gtk_vview_set_text(v, 0, 7, (const uint8_t *)"a\0b", 3);
+    blood_gtk_vview_set_float(v, 0, 3, 1.5);
+    blood_gtk_vview_set_flag_bit(v, 0, 63, 0);
+    blood_gtk_vview_set_text(v, 1, 7, (const uint8_t *)"second", 6);
+    assert(!strcmp(gtk_label_get_text(label), "a b") && !strcmp(gtk_label_get_text(label2), "second"));
+    assert(!gtk_widget_has_css_class(label, "active") && gtk_progress_bar_get_fraction(bar) == 1.0);
+    /* Shared string reuse across rows, including embedded NUL matching sanitized cache. */
+    blood_gtk_vview_set_text(v, 1, 7, (const uint8_t *)"a b", 3);
+    blood_gtk_vview_set_text(v, 0, 7, (const uint8_t *)"a\0b", 3);
+    assert(!strcmp(gtk_label_get_text(label), "a b") && !strcmp(gtk_label_get_text(label2), "a b"));
+    blood_gtk_vview_set_text(v, 0, 7, (const uint8_t *)"diff", 4);
+    assert(!strcmp(gtk_label_get_text(label), "diff") && !strcmp(gtk_label_get_text(label2), "a b"));
+    blood_gtk_vview_set_text(v, 1, 7, NULL, 0);
+    assert(!strcmp(gtk_label_get_text(label), "diff") && !strcmp(gtk_label_get_text(label2), ""));
+    uint64_t flags[] = { 1ULL << 63, 1ULL << 63 };
+    assert(blood_gtk_vview_set_flags_range(v, 1, flags, 2) == 1);
+    assert(!gtk_widget_has_css_class(label, "active") && gtk_widget_has_css_class(label2, "active"));
+    assert(blood_gtk_vview_set_floats(v, 0, 3, fractions, 130) == 2);
+    assert(gtk_progress_bar_get_fraction(bar) == 0.25);
+    blood_gtk_vview_set_len(v, 4);
+    assert(blood_gtk_vview_set_flags_range(v, 0, (uint64_t[4]){1ULL << 63, 0, 0, 0}, 4) == 4);
+    assert(gtk_widget_has_css_class(label, "active") && !gtk_widget_has_css_class(label2, "active"));
+    /* Batch bulk update on existing visible rows refreshes live widgets without unbind/rebind. */
+    blood_gtk_vview_begin_batch(v);
+    assert(blood_gtk_vview_set_floats(v, 0, 3, (double[2]){0.5, 0.8}, 2) == 2);
+    assert(blood_gtk_vview_set_flags_range(v, 0, (uint64_t[2]){0, 1ULL << 63}, 2) == 2);
+    blood_gtk_vview_end_batch(v);
+    assert(gtk_progress_bar_get_fraction(bar) == 0.5);
+    assert(!gtk_widget_has_css_class(label, "active") && gtk_widget_has_css_class(label2, "active"));
+    /* Overwrite existing non-zero page with an all-zero slice and verify live clear. */
+    assert(blood_gtk_vview_set_floats(v, 0, 3, (double[2]){0.0, 0.0}, 2) == 2);
+    assert(blood_gtk_vview_set_flags_range(v, 0, (uint64_t[2]){0, 0}, 2) == 2);
+    assert(gtk_progress_bar_get_fraction(bar) == 0.0);
+    assert(!gtk_widget_has_css_class(label, "active") && !gtk_widget_has_css_class(label2, "active"));
+    /* Batch text update on surviving bound cell after clear + regrow. */
+    blood_gtk_vview_set_len(v, 0);
+    blood_gtk_vview_set_len(v, 1);
+    label = find_child(view, "GtkLabel");
+    assert(label && !strcmp(gtk_label_get_text(label), ""));
+    blood_gtk_vview_begin_batch(v);
+    blood_gtk_vview_set_text(v, 0, 7, (const uint8_t *)"batch", 5);
+    blood_gtk_vview_end_batch(v);
+    label = find_child(view, "GtkLabel");
+    assert(label && !strcmp(gtk_label_get_text(label), "batch"));
+    gtk_window_destroy(win);
+}
+
+static void test_virtual_view_sparse_and_bulk(void) {
+    static const uint8_t xml[] =
+        "<interface><object class=\"GtkBox\" id=\"row\">"
+        "<child><object class=\"GtkLabel\" id=\"label\"/></child>"
+        "<child><object class=\"GtkProgressBar\" id=\"bar\"/></child>"
+        "<child><object class=\"GtkPicture\" id=\"pic\"/></child>"
+        "</object></interface>";
+    uint64_t v = blood_gtk_vview_new(0, xml, sizeof(xml) - 1, (const uint8_t *)"row", 3, 0, 0, 0, 0);
+    assert(v);
+    g_object_ref_sink((void *)(uintptr_t)v);
+    blood_gtk_vview_add_bind(v, 1, (const uint8_t *)"label", 5, NULL, 0, NULL, 0, 0, 0);
+    blood_gtk_vview_add_bind(v, 3, (const uint8_t *)"pic", 3, NULL, 0, NULL, 0, 0, 0);
+    blood_gtk_vview_add_bind(v, 5, (const uint8_t *)"bar", 3, NULL, 0, NULL, 0, 0, 0);
+    blood_gtk_vview_add_bind(v, 7, (const uint8_t *)"label", 5, NULL, 0, (const uint8_t *)"on", 2, 0, 0);
+
+    blood_gtk_vview_set_len(v, 4096u);
+
+    /* Sparse bulk all-zero writes on untouched pages succeed without failing or allocating. */
+    double *zero_f = (double *)calloc(2500u, sizeof(double));
+    uint64_t *zero_flags = (uint64_t *)calloc(2500u, sizeof(uint64_t));
+    assert(zero_f && zero_flags);
+    assert(blood_gtk_vview_set_floats(v, 0u, 0u, zero_f, 2500u) == 2500u);
+    assert(blood_gtk_vview_set_flags_range(v, 500u, zero_flags, 2500u) == 2500u);
+    assert(blood_gtk_vview_set_floats(v, 0u, 0u, zero_f, 0u) == 0u);
+    assert(blood_gtk_vview_set_floats(v, 0u, 0u, NULL, 10u) == 0u);
+    assert(blood_gtk_vview_set_flags_range(v, 0u, NULL, 10u) == 0u);
+    assert(blood_gtk_vview_set_flags_range(v, 4096u, zero_flags, 10u) == 0u);
+    free(zero_f);
+    free(zero_flags);
+
+    /* Cross-page bulk numeric & flags writes spanning 1024-row boundaries (page 0 -> 1 -> 2). */
+    double *vals = (double *)malloc(1035u * sizeof(double));
+    uint64_t *flgs = (uint64_t *)malloc(1035u * sizeof(uint64_t));
+    assert(vals && flgs);
+    for (uint32_t i = 0; i < 1035u; ++i) {
+        vals[i] = (i & 1u) ? 0.5 : 0.0;
+        flgs[i] = (i & 1u) ? 1ULL : 0ULL;
+    }
+    assert(blood_gtk_vview_set_floats(v, 1020u, 0u, vals, 1035u) == 1035u);
+    assert(blood_gtk_vview_set_flags_range(v, 1020u, flgs, 1035u) == 1035u);
+    free(vals);
+    free(flgs);
+
+    /* Shared string reuse across 256-row text page boundaries + long (>256B) string with NUL. */
+    for (uint32_t i = 0; i < 600u; ++i) {
+        blood_gtk_vview_set_text(v, i, 0u, (const uint8_t *)"shared-row", 10u);
+    }
+    blood_gtk_vview_set_text(v, 255u, 0u, (const uint8_t *)"edge\0two", 8u);
+    blood_gtk_vview_set_text(v, 256u, 0u, (const uint8_t *)"edge two", 8u);
+    blood_gtk_vview_set_text(v, 511u, 0u, (const uint8_t *)"edge\0two", 8u);
+    uint8_t long_str[300];
+    memset(long_str, 'Z', sizeof(long_str));
+    long_str[150] = '\0';
+    blood_gtk_vview_set_text(v, 512u, 0u, long_str, sizeof(long_str));
+
+    /* Partial-page and whole-page truncation verified via weak pointers on GdkTextures
+     * placed around the 1024-row value page boundary (1023, 1024, 1025). */
+    uint8_t px[16] = { 0 };
+    void *t1023 = (void *)(uintptr_t)blood_gtk_texture_from_pixels(px, sizeof(px), 2, 2, 5, 8);
+    void *t1024 = (void *)(uintptr_t)blood_gtk_texture_from_pixels(px, sizeof(px), 2, 2, 5, 8);
+    void *t1025 = (void *)(uintptr_t)blood_gtk_texture_from_pixels(px, sizeof(px), 2, 2, 5, 8);
+    assert(t1023 && t1024 && t1025);
+    void *w1023 = t1023, *w1024 = t1024, *w1025 = t1025;
+    g_object_add_weak_pointer(t1023, &w1023);
+    g_object_add_weak_pointer(t1024, &w1024);
+    g_object_add_weak_pointer(t1025, &w1025);
+
+    blood_gtk_vview_set_texture(v, 1023u, 0u, (uint64_t)(uintptr_t)t1023);
+    blood_gtk_vview_set_texture(v, 1024u, 0u, (uint64_t)(uintptr_t)t1024);
+    blood_gtk_vview_set_texture(v, 1025u, 0u, (uint64_t)(uintptr_t)t1025);
+    blood_gobj_unref(t1023);
+    blood_gobj_unref(t1024);
+    blood_gobj_unref(t1025);
+    assert(w1023 != NULL && w1024 != NULL && w1025 != NULL);
+
+    /* Partial-page truncation inside page 1 drops row 1025, keeps 1023 & 1024. */
+    blood_gtk_vview_set_len(v, 1025u);
+    assert(w1025 == NULL && w1024 != NULL && w1023 != NULL);
+    /* Whole-page truncation drops page 1 (row 1024), keeps row 1023. */
+    blood_gtk_vview_set_len(v, 1024u);
+    assert(w1024 == NULL && w1023 != NULL);
+    /* Partial-page truncation inside page 0 drops row 1023. */
+    blood_gtk_vview_set_len(v, 1023u);
+    assert(w1023 == NULL);
+
+    /* Partial text-page truncation (row 256 dropped, 255 kept) followed by regrow. */
+    blood_gtk_vview_set_len(v, 256u);
+    blood_gtk_vview_set_len(v, 512u);
+    blood_gtk_vview_set_text(v, 256u, 0u, (const uint8_t *)"regrown", 7u);
+
+    /* Large allocation (>256 KiB across numeric & flag pages) followed by clear (malloc_trim path). */
+    blood_gtk_vview_set_len(v, 40000u);
+    double ones[1024];
+    uint64_t masks[1024];
+    for (uint32_t i = 0; i < 1024u; ++i) {
+        ones[i] = 0.5;
+        masks[i] = 1ULL;
+    }
+    for (uint32_t off = 0; off < 40000u; off += 1024u) {
+        assert(blood_gtk_vview_set_floats(v, off, 0u, ones, 1024u) > 0u);
+        assert(blood_gtk_vview_set_flags_range(v, off, masks, 1024u) > 0u);
+    }
+    blood_gtk_vview_set_len(v, 0u);
+    assert(blood_gtk_vview_len(v) == 0u);
+    blood_gtk_vview_set_len(v, 4u);
+    blood_gtk_vview_set_text(v, 0u, 0u, (const uint8_t *)"reused", 6u);
+    assert(blood_gtk_vview_len(v) == 4u);
+
+    blood_gobj_unref((void *)(uintptr_t)v);
+}
 
 static void test_event_queue_wrap_and_growth(void) {
     /* Run before any other pushes so both rings start at their initial capacity. */
@@ -359,24 +578,6 @@ static void test_close_request_survives_flood_and_tick_coalesces(void) {
     assert(evs[3].kind == 9 && evs[3].slot == 777 && evs[3].a == 999);
 }
 
-extern void *gtk_window_new(void);
-extern void gtk_window_destroy(void *window);
-extern void gtk_window_set_child(void *window, void *child);
-extern void gtk_window_present(void *window);
-extern void *gtk_widget_get_first_child(void *widget);
-extern void *gtk_widget_get_next_sibling(void *widget);
-extern const char *gtk_label_get_text(void *label);
-extern int32_t g_main_context_iteration(void *ctx, int32_t may_block);
-
-static void *find_child(void *root, const char *type) {
-    if (blood_gobj_is_a(root, (const uint8_t *)type, strlen(type))) return root;
-    for (void *w = gtk_widget_get_first_child(root); w; w = gtk_widget_get_next_sibling(w)) {
-        void *found = find_child(w, type);
-        if (found) return found;
-    }
-    return NULL;
-}
-
 static void test_vlist_live_labels(void) {
     void *view = blood_gtk_vlist_new(0);
     void *win = gtk_window_new();
@@ -416,6 +617,8 @@ static void test_live_gtk_builder_vlist_and_widgets(void) {
     }
     adw_init();
     test_vlist_live_labels();
+    test_virtual_view_live_rows();
+    test_virtual_view_sparse_and_bulk();
 
     /* 1. Recoverable GtkBuilder: invalid XML returns NULL without aborting */
     const char *bad_xml = "<interface><object class=\"NonExistentWidget\" id=\"x\"/></interface>";
