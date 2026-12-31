@@ -229,6 +229,20 @@ pub fn vview_set_flags(view: gobject.Handle, idx: u32, flags: u64) needs { Sys }
     Sys.vview_set_flags(view.raw(), idx, flags)
 }
 
+/// Copy consecutive values to float slot `0..3`, starting at row `start`.
+/// Returns the number written. Stops at the end of the model or on allocation failure.
+pub fn vview_set_floats(view: gobject.Handle, start: u32, slot: u32, values: [f64]) -> u32 needs { Sys } {
+    if view.is_null() { return 0u32 }
+    Sys.vview_set_floats(view.raw(), start, slot, values)
+}
+
+/// Replace all 64 flag bits on consecutive rows starting at `start`.
+/// Returns the number written. Stops at the end of the model or on allocation failure.
+pub fn vview_set_flags_range(view: gobject.Handle, start: u32, flags: [u64]) -> u32 needs { Sys } {
+    if view.is_null() { return 0u32 }
+    Sys.vview_set_flags_range(view.raw(), start, flags)
+}
+
 /// Set or clear a single flag bit (`0..63`) for item `idx` (live-updates visible cell in O(1)).
 pub fn vview_set_flag_bit(view: gobject.Handle, idx: u32, flag_bit: u32, on: bool) needs { Sys } {
     if view.is_null() { return }
