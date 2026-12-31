@@ -1,4 +1,4 @@
-/// Deterministic Blood 0.0.26 code generator for GTK4 and Libadwaita GIR metadata.
+/// Deterministic Blood 0.0.28 code generator for GTK4 and Libadwaita GIR metadata.
 /// Emits pure, zero-`std.Unsafe` enums, bitfields, C records, interface/class hierarchy
 /// upcasts (`<implements>` + ancestor chains), typed signal/property constants & void
 /// signal connectors, and direct C-symbol constructor/method bindings (`GirSys`/`GirSys`).
@@ -53,7 +53,7 @@ priv fn format_shard_suffix(index_one_based: u64) -> str {
     }
 }
 
-/// Returns true if `ident` is a reserved Blood 0.0.26 keyword or contextual keyword
+/// Returns true if `ident` is a reserved Blood 0.0.28 keyword or contextual keyword
 /// that should be escaped when generating identifiers.
 pub fn is_blood_keyword(ident: str) -> bool {
     ident == "type"

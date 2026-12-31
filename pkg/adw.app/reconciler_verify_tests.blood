@@ -1,6 +1,6 @@
 /// Randomized differential & property-based verification tests for `adw.app.Reconciler`.
 ///
-/// Uses Blood 0.0.26's built-in seeded `std.Tape` (`test "..." (seed: u64)`) to hammer
+/// Uses Blood 0.0.28's built-in seeded `std.Tape` (`test "..." (seed: u64)`) to hammer
 /// the optimized SoA + flat-path + lazy-memo reconciler against simple reference oracles
 /// across hundreds of randomized structural mutations, kind swaps, memo hits/misses,
 /// controlled-input rejections, and steady-frame flat-path transitions.
