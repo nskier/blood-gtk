@@ -790,3 +790,481 @@ test "view_stack_updates_metadata_and_keeps_memoized_pages_on_reorder" {
         assert TestControl.counters().live_widgets == 0u64
     }
 }
+
+// ============================================================================
+// Mixed-Tree Flat Path, Memoized ViewStack, and Two-Phase Fallback Tests
+// ============================================================================
+
+priv struct MixedFlatState {
+    tv_title: str = "Mixed"
+    spacing: i32 = 4i32
+    header_at_end: bool = false
+    lbl_text: str = "short"
+    lbl_margin: bool = false
+    lbl_accent: bool = false
+    btn_text: str = "Go"
+    sw_active: bool = false
+    ent_text: str = "hello"
+    grp_title: str = "Prefs"
+    grp_desc: str = "Desc"
+    sr_active: bool = false
+    vs_visible: str = "p1"
+    vs_switcher: bool = true
+    p1_title: str = "One"
+    p1_icon: str = "go-home-symbolic"
+    p1_body: str = "Body 1"
+    lb_wired: bool = true
+    lb_selected: i32 = 0i32
+    tail_is_switch: bool = false
+    tail_active: bool = false
+    tail_label: str = "Tail"
+    memo_rev: u64 = 1u64
+    memo_text: str = "Memo-1"
+}
+
+priv fn draw_mixed_flat(s: MixedFlatState, mut v: View<FlatDiffMsg>) {
+    v.toolbar_view("m_tv", s.tv_title, "") { mut v =>
+        if s.header_at_end {
+            v.header_end { mut v => v.button("m_hbtn", "Hdr", .Noop) }
+        } else {
+            v.header_start { mut v => v.button("m_hbtn", "Hdr", .Noop) }
+        }
+        v.vbox("m_root", s.spacing) { mut v =>
+            v.label("m_lbl", s.lbl_text)
+            if s.lbl_margin { v.margin_all(12i32) }
+            if s.lbl_accent { v.css("accent") }
+            v.button("m_btn", s.btn_text, .Noop)
+            v.switch("m_sw", s.sw_active, { _ => .Noop })
+            v.entry("m_ent", "ph", s.ent_text, { _ => .Noop })
+            v.prefs_page("m_pp") { mut v =>
+                v.prefs_group("m_grp", s.grp_title, s.grp_desc) { mut v =>
+                    v.switch_row("m_sr", "Toggle", "Sub", s.sr_active, { _ => .Noop })
+                }
+            }
+            v.view_stack("m_vs", s.vs_visible, s.vs_switcher, { _ => .Noop }) { mut v =>
+                v.view_page("p1", s.p1_title, s.p1_icon) { mut v =>
+                    v.label("m_p1_l", s.p1_body)
+                }
+                v.view_page("p2", "Two", "system-run-symbolic") { mut v =>
+                    v.label("m_p2_l", "Body 2")
+                }
+            }
+            if s.lb_wired {
+                v.listbox("m_lb", .Single, s.lb_selected, { _ => .Noop }) { mut v =>
+                    v.label("m_lb_r0", "Row 0")
+                    v.label("m_lb_r1", "Row 1")
+                }
+            } else {
+                v.listbox_static("m_lb", .None) { mut v =>
+                    v.label("m_lb_r0", "Row 0")
+                    v.label("m_lb_r1", "Row 1")
+                }
+            }
+            if s.tail_is_switch {
+                v.switch("m_tail", s.tail_active, { _ => .Noop })
+            } else {
+                v.button("m_tail", s.tail_label, .Noop)
+            }
+            v.memo("m_memo", s.memo_rev) { mut v =>
+                v.label("m_memo_l", s.memo_text)
+            }
+        }
+    }
+}
+
+@derive(Eq, Show)
+priv struct MixedFlatSnapshot {
+    tv_title: str
+    spacing: i32
+    header_start_len: u64
+    header_end_len: u64
+    lbl_text: str
+    lbl_margin_top: i32
+    lbl_accent: bool
+    btn_text: str
+    sw_active: bool
+    ent_text: str
+    grp_title: str
+    grp_desc: str
+    sr_active: bool
+    vs_visible: str
+    vs_switcher: bool
+    p1_title: str
+    p1_icon: str
+    p1_body: str
+    lb_wired: bool
+    lb_selected: i32
+    tail_kind: NodeKind
+    tail_text: str
+    tail_active: bool
+    memo_text: str
+}
+
+priv fn snapshot_mixed_flat() -> MixedFlatSnapshot needs { TestControl } fails { std.NotFound } {
+    let tv = req_w("m_tv")?
+    let root = req_w("m_root")?
+    let lbl = req_w("m_lbl")?
+    let btn = req_w("m_btn")?
+    let sw = req_w("m_sw")?
+    let ent = req_w("m_ent")?
+    let grp = req_w("m_grp")?
+    let sr = req_w("m_sr")?
+    let vs = req_w("m_vs")?
+    let p1l = req_w("m_p1_l")?
+    let lb = req_w("m_lb")?
+    let tail = req_w("m_tail")?
+    let ml = req_w("m_memo_l")?
+    MixedFlatSnapshot {
+        tv_title: tv.title,
+        spacing: root.spacing,
+        header_start_len: tv.header_start.len(),
+        header_end_len: tv.header_end.len(),
+        lbl_text: lbl.text,
+        lbl_margin_top: lbl.margin_top,
+        lbl_accent: lbl.css_classes.contains("accent"),
+        btn_text: btn.text,
+        sw_active: sw.active,
+        ent_text: ent.text,
+        grp_title: grp.title,
+        grp_desc: grp.desc,
+        sr_active: sr.active,
+        vs_visible: vs.visible_page,
+        vs_switcher: vs.with_switcher,
+        p1_title: vs.page_titles[0u64].clone(),
+        p1_icon: vs.page_icons[0u64].clone(),
+        p1_body: p1l.text,
+        lb_wired: lb.slot != 0u32,
+        lb_selected: lb.selected_idx,
+        tail_kind: tail.kind,
+        tail_text: tail.text,
+        tail_active: tail.active,
+        memo_text: ml.text,
+    }
+}
+
+priv fn cold_snapshot_mixed(s: MixedFlatState) -> MixedFlatSnapshot fails { gobject.GError, std.NotFound } {
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        draw_mixed_flat(s, mut view)
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        let snap = snapshot_mixed_flat()?
+        rec.close(0u64)
+        snap
+    }
+}
+
+test "mixed_widget_steady_frames_stay_on_flat_path_and_exclude_rev_widgets" {
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        let state = MixedFlatState {}
+
+        // Frame 0 mounts everything; Frame 1 hits the memo and arms `flat_ready`.
+        draw_mixed_flat(state, mut view)
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        view.reset()
+        draw_mixed_flat(state, mut view)
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        assert rec.flat_ready
+        let steady_gen = rec.gen
+
+        // Steady frames mutating mixed widget props (inline/spilled Label, modifiers, Button,
+        // Switch, Entry, PrefsGroup, SwitchRow, ViewStack switcher, ViewPage child, ListBox selection).
+        for step in 0..4u64 {
+            state.tv_title = if step % 2u64 == 0u64 { "Steady" } else { "Longer steady toolbar title" }
+            state.spacing = ((step + 1u64) * 4u64).to_i32()
+            state.lbl_text = if step == 1u64 || step == 2u64 { "spilled-label-exceeding-sixteen-bytes" } else { "short-${step}" }
+            state.lbl_margin = step == 1u64 || step == 3u64
+            state.lbl_accent = step == 2u64 || step == 3u64
+            state.btn_text = "Click ${step}"
+            state.sw_active = step % 2u64 == 1u64
+            state.ent_text = "input-${step}"
+            state.grp_title = "Group ${step}"
+            state.grp_desc = "Desc ${step}"
+            state.sr_active = step >= 2u64
+            state.vs_switcher = step != 1u64
+            state.p1_body = "Page body ${step}"
+            state.lb_selected = (step % 2u64).to_i32()
+            state.tail_label = "Tail ${step}"
+
+            view.reset()
+            draw_mixed_flat(state, mut view)
+            let stats = rec.commit_view(mut view, 0u64, 0u64)?
+            assert rec.gen == steady_gen
+            assert stats.duplicate_keys == 0u64
+            assert stats.widgets_created == 0u64 && stats.widgets_removed == 0u64
+            assert snapshot_mixed_flat()? == cold_snapshot_mixed(state.clone())?
+        }
+
+        // Identical frame on flat path performs zero mutations.
+        view.reset()
+        draw_mixed_flat(state, mut view)
+        let noop = rec.commit_view(mut view, 0u64, 0u64)?
+        assert rec.gen == steady_gen
+        assert noop.prop_mutations == 0u64
+
+        rec.close(0u64)
+        assert TestControl.counters().live_widgets == 0u64
+    }
+
+    // Revision-sensitive widgets (VList, Canvas, Scene) must stay excluded from flat_ready.
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        for _ in 0..2u64 {
+            view.reset()
+            view.vbox("r", 0i32) { mut v =>
+                v.vlist("vl", "A\tTitle\tSub", 1u64, { _ => .Noop })
+            }
+            let _ = rec.commit_view(mut view, 0u64, 0u64)?
+            assert !rec.flat_ready
+        }
+        rec.close(0u64)
+        assert TestControl.counters().live_widgets == 0u64
+    }
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        let empty_cmds: Vec<gtk.CanvasCmd> = []
+        for _ in 0..2u64 {
+            view.reset()
+            view.vbox("r", 0i32) { mut v =>
+                v.canvas("cv", 100i32, 80i32, empty_cmds.view_of(), 1u64)
+            }
+            let _ = rec.commit_view(mut view, 0u64, 0u64)?
+            assert !rec.flat_ready
+        }
+        rec.close(0u64)
+        assert TestControl.counters().live_widgets == 0u64
+    }
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        let empty_scene = gtk.SceneDraw {}
+        for _ in 0..2u64 {
+            view.reset()
+            view.vbox("r", 0i32) { mut v =>
+                v.scene("sc", 100i32, 80i32, empty_scene, 1u64)
+            }
+            let _ = rec.commit_view(mut view, 0u64, 0u64)?
+            assert !rec.flat_ready
+        }
+        rec.close(0u64)
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+test "flat_view_stack_updates_metadata_and_keeps_memoized_pages_on_reorder" {
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        for frame in 0..10u64 {
+            let reversed = frame >= 6u64
+            let active = if frame < 5u64 { "left" } else { "right" }
+            let title = if frame < 3u64 { "Left" } else { "New title" }
+            let icon = if frame < 4u64 { "go-home-symbolic" } else { "document-new-symbolic" }
+            let switcher = frame != 2u64 && frame != 7u64
+            let inner_text = if frame == 2u64 { "Flat inner update" } else { "A" }
+            view.reset()
+            view.view_stack("stack", active, switcher, { _ => .Noop }) { mut v =>
+                for j in 0..2u64 {
+                    if (j == 0u64) == reversed {
+                        v.memo("stable", 1u64) { mut v =>
+                            v.view_page("right", "R", "r") { mut v => v.label("in_r", "B") }
+                        }
+                    } else {
+                        v.view_page("left", title, icon) { mut v => v.label("in_l", inner_text) }
+                    }
+                }
+            }
+            let gen_before = rec.gen
+            let stats = rec.commit_view(mut view, 0u64, 0u64)?
+            assert stats.duplicate_keys == 0u64
+            assert stats.nodes_memo_skipped == (if frame == 0u64 { 0u64 } else { 1u64 })
+            // Frame 2 changes only switcher + inner label -> must stay on the flat path!
+            if frame == 2u64 {
+                assert rec.gen == gen_before
+                assert stats.prop_mutations == 2u64
+            }
+            // Frames 7..8 toggle switcher only -> must stay on the flat path with 1 mutation!
+            if frame == 7u64 || frame == 8u64 {
+                assert rec.gen == gen_before
+                assert stats.prop_mutations == 1u64 && stats.widgets_created == 0u64
+            }
+            // Frame 9 is a steady no-op frame -> must stay on the flat path with 0 mutations!
+            if frame == 9u64 {
+                assert rec.gen == gen_before
+                assert stats.prop_mutations == 0u64 && stats.widgets_created == 0u64
+            }
+            let stack = req_w("stack")?
+            let pos = if reversed { 1u64 } else { 0u64 }
+            assert stack.page_names[pos] == "left" && stack.page_names[1u64 - pos] == "right"
+            assert stack.page_titles[pos] == title && stack.page_icons[pos] == icon
+            assert stack.with_switcher == switcher && stack.visible_page == active
+            assert req_w("in_l")?.text == inner_text
+        }
+        rec.close(0u64)
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+test "flat_mid_tree_fallback_leaves_earlier_nodes_untouched_and_matches_cold" {
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        let state = MixedFlatState {}
+
+        // Warm up until flat_ready is armed.
+        draw_mixed_flat(state, mut view)
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        view.reset()
+        draw_mixed_flat(state, mut view)
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        assert rec.flat_ready
+
+        // Exercise 7 distinct mid-tree fallback triggers where earlier nodes ALSO change props:
+        // 0: ViewStack visible page change
+        // 1: ViewPage title + icon change
+        // 2: ListBox wiring change (wired -> static)
+        // 3: ListBox wiring change (static -> wired)
+        // 4: Later node kind swap (Button -> Switch)
+        // 5: Header button child_slot change (HeaderStart -> HeaderEnd)
+        // 6: Later Memo miss (rev bump)
+        for scenario in 0..7u64 {
+            assert rec.flat_ready
+            let prev_lbl = state.lbl_text.clone()
+            let prev_btn = state.btn_text.clone()
+            let prev_sw = state.sw_active
+            let prev_ent = state.ent_text.clone()
+            let prev_spacing = state.spacing
+
+            // Mutate earlier nodes on EVERY scenario!
+            state.spacing = ((scenario + 2u64) * 4u64).to_i32()
+            state.lbl_text = if scenario % 2u64 == 0u64 { "earl-${scenario}" } else { "earlier-spilled-label-${scenario}" }
+            state.lbl_accent = scenario % 2u64 == 0u64
+            state.btn_text = "Btn-${scenario}"
+            state.sw_active = !state.sw_active
+            state.ent_text = "Ent-${scenario}"
+            state.grp_title = "Grp-${scenario}"
+
+            // Trigger a later-node fallback condition!
+            if scenario == 0u64 {
+                state.vs_visible = "p2"
+            } else if scenario == 1u64 {
+                state.p1_title = "Renamed"
+                state.p1_icon = "view-grid-symbolic"
+            } else if scenario == 2u64 {
+                state.lb_wired = false
+            } else if scenario == 3u64 {
+                state.lb_wired = true
+                state.lb_selected = 1i32
+            } else if scenario == 4u64 {
+                state.tail_is_switch = true
+                state.tail_active = true
+            } else if scenario == 5u64 {
+                state.header_at_end = true
+            } else {
+                state.memo_rev += 1u64
+                state.memo_text = "Memo-2"
+            }
+
+            view.reset()
+            draw_mixed_flat(state, mut view)
+
+            // Phase 1 check: try_commit_flat MUST reject with ZERO widget, cache, or stats mutations!
+            let muts_before = TestControl.counters().prop_mutations
+            let flat_stats = ReconcileStats {}
+            assert !try_commit_flat(mut rec, view.decl, mut flat_stats)
+            assert flat_stats.prop_mutations == 0u64
+            assert TestControl.counters().prop_mutations == muts_before
+            assert req_w("m_lbl")?.text == prev_lbl
+            assert req_w("m_btn")?.text == prev_btn
+            assert req_w("m_sw")?.active == prev_sw
+            assert req_w("m_ent")?.text == prev_ent
+            assert req_w("m_root")?.spacing == prev_spacing
+
+            // Commit MUST fall back cleanly to commit_slow and match a fresh cold render identically!
+            let gen_before = rec.gen
+            let stats = rec.commit_view(mut view, 0u64, 0u64)?
+            assert rec.gen == gen_before + 1u64
+            assert stats.duplicate_keys == 0u64
+            assert snapshot_mixed_flat()? == cold_snapshot_mixed(state.clone())?
+
+            // Immediately re-rendering the identical state MUST produce zero mutations (zero stale cache!)
+            // and re-arm flat_ready cleanly.
+            view.reset()
+            draw_mixed_flat(state, mut view)
+            let noop = rec.commit_view(mut view, 0u64, 0u64)?
+            assert noop.prop_mutations == 0u64
+            assert noop.widgets_created == 0u64
+            assert noop.widgets_removed == 0u64
+            assert rec.flat_ready
+        }
+
+        rec.close(0u64)
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
+
+test "flat_mixed_differential_oracle" (seed: u64) {
+    let tape = std.tape.fresh_biased(seed)
+    provide { TestBackend } {
+        let rec = Reconciler.new()
+        let view = View.begin<FlatDiffMsg>(Decl.new<FlatDiffMsg>())
+        let state = MixedFlatState {}
+
+        draw_mixed_flat(state, mut view)
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+        view.reset()
+        draw_mixed_flat(state, mut view)
+        let _ = rec.commit_view(mut view, 0u64, 0u64)?
+
+        let step: u64 = 0u64
+        while step < 50u64 {
+            // Randomly mutate earlier steady props and occasionally combine with structural fallbacks.
+            state.tv_title = pick_text(mut tape)
+            state.spacing = (tape.pick(5u64) * 4u64).to_i32()
+            state.lbl_text = pick_text(mut tape)
+            state.lbl_margin = tape.pick(2u64) == 1u64
+            state.lbl_accent = tape.pick(2u64) == 1u64
+            state.btn_text = pick_text(mut tape)
+            state.sw_active = tape.pick(2u64) == 1u64
+            state.ent_text = pick_text(mut tape)
+            state.grp_title = pick_text(mut tape)
+            state.sr_active = tape.pick(2u64) == 1u64
+            state.vs_switcher = tape.pick(2u64) == 1u64
+            state.p1_body = pick_text(mut tape)
+            state.lb_selected = tape.pick(2u64).to_i32()
+            state.tail_active = tape.pick(2u64) == 1u64
+            state.tail_label = pick_text(mut tape)
+
+            let trig = tape.pick(10u64)
+            if trig == 0u64 {
+                state.vs_visible = if state.vs_visible == "p1" { "p2" } else { "p1" }
+            } else if trig == 1u64 {
+                state.p1_title = pick_text(mut tape)
+                state.p1_icon = if tape.pick(2u64) == 0u64 { "go-home-symbolic" } else { "view-grid-symbolic" }
+            } else if trig == 2u64 {
+                state.lb_wired = !state.lb_wired
+            } else if trig == 3u64 {
+                state.tail_is_switch = !state.tail_is_switch
+            } else if trig == 4u64 {
+                state.header_at_end = !state.header_at_end
+            } else if trig == 5u64 {
+                state.memo_rev += 1u64
+                state.memo_text = pick_text(mut tape)
+            }
+
+            view.reset()
+            draw_mixed_flat(state, mut view)
+            let stats = rec.commit_view(mut view, 0u64, 0u64)?
+            assert stats.duplicate_keys == 0u64
+            assert snapshot_mixed_flat()? == cold_snapshot_mixed(state.clone())?
+            step += 1u64
+        }
+
+        rec.close(0u64)
+        assert TestControl.counters().live_widgets == 0u64
+    }
+}
