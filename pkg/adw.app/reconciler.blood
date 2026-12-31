@@ -62,34 +62,12 @@ priv struct FlatEntry {
     meta: u32 = 0u32
 }
 
-@inline(always)
-priv fn kind_flat_tag(k: NodeKind) -> u32 {
-    match k {
-        .Memo => 1u32
-        .VBox => 2u32
-        .HBox => 3u32
-        .Scroll => 4u32
-        .ToolbarView => 5u32
-        .Label => 6u32
-        _ => 0u32
-    }
-}
-
+/// Pack `(parent, child_slot)` into 32 bits (29-bit parent index, 3-bit slot tag).
+/// Exact widget kind is validated directly against `r.hot[c_idx].kind`, enabling mixed-widget flat frames.
 @inline(always)
 @overflow(wrap)
-priv fn pack_node_meta(parent: u32, cs: ChildSlot, kind: NodeKind) -> u32 {
-    let kt = kind_flat_tag(kind)
-    if kt == 0u32 {
-        return 0u32
-    }
-    let p: u32 = if parent == NO_NODE {
-        16777215u32
-    } else if parent < 16777215u32 {
-        parent
-    } else {
-        return 0u32
-    }
-    (p << 8u32) | (slot_tag_u32(cs) << 4u32) | kt
+priv fn pack_node_meta(parent: u32, cs: ChildSlot) -> u32 {
+    (parent << 3u32) | slot_tag_u32(cs)
 }
 
 @inline(always)
@@ -766,11 +744,11 @@ priv fn sync_toolbar_props<Msg>(
     }
 }
 
-/// Single-borrow cold property updater for `reconcile_node` (common + kind-specific props).
+/// Single-borrow cold property updater for `reconcile_node` and flat steady frames (common + kind-specific props).
 @inline(never)
 @overflow(wrap)
 priv fn reconcile_props_single_borrow<Msg>(
-    mut decl: Decl<Msg>,
+    decl: Decl<Msg>,
     app_handle: u64,
     mut hn: HotNode,
     mut node: CommittedNode,
@@ -1141,15 +1119,6 @@ priv fn reconcile_props_single_borrow<Msg>(
         _ => {}
     }
     node.layout_packed = new_lp
-    if has_cold {
-        if kind == .VList && new_int1 != -2i32 {
-            decl.cold[0u64].vlist_prev_rev.insert(dn.key_hash, dn.rev)
-        } else if kind == .Canvas {
-            decl.cold[0u64].canvas_prev_rev.insert(dn.key_hash, dn.rev)
-        } else if kind == .Scene {
-            decl.cold[0u64].scene_prev_rev.insert(dn.key_hash, dn.rev)
-        }
-    }
     if new_flags != old_flags {
         hn.flags = new_flags
     }
@@ -1869,7 +1838,16 @@ priv fn Reconciler.reconcile_node<Msg>(
         return r.reconcile_memo_miss(mut decl, c_idx, dn, is_new, win_handle, gen, mut stats)?
     }
 
-    reconcile_props_single_borrow(mut decl, r.app_handle, mut r.hot[c_idx], mut r.nodes[c_idx], dn, is_new, mut stats)
+    reconcile_props_single_borrow(decl, r.app_handle, mut r.hot[c_idx], mut r.nodes[c_idx], dn, is_new, mut stats)
+    if !decl.cold.is_empty() {
+        if kind == .VList && dn.int1 != -2i32 {
+            decl.cold[0u64].vlist_prev_rev.insert(dn.key_hash, dn.rev)
+        } else if kind == .Canvas {
+            decl.cold[0u64].canvas_prev_rev.insert(dn.key_hash, dn.rev)
+        } else if kind == .Scene {
+            decl.cold[0u64].scene_prev_rev.insert(dn.key_hash, dn.rev)
+        }
+    }
 
     if kind.is_container() {
         r.reconcile_container_children(mut decl, c_idx, dn, kind, is_new, win_handle, gen, mut stats)?
@@ -1988,34 +1966,119 @@ priv fn free_vlist_payloads<Msg>(mut cold: DeclCold<Msg>) {
     }
 }
 
-/// Single-node step for flat linear steady-frame diff.
-/// Reads scalar fields directly from `dnodes[idx]` and borrows `mut hn: HotNode` in place —
-/// ZERO 64-byte `DeclNode`/`HotNode` stack copies, ZERO YMM/`vzeroupper`, ZERO `r.nodes` access!
-/// Returns: `0` = structural/memo mismatch (abort to recursive), `1` = done, `2` = cold helper.
+/// Cold read-only validator for kinds with post-child or wiring fallback conditions on the flat path.
+/// Never mutates any native widget or cached reconciler state.
+@inline(never)
+@overflow(wrap)
+priv fn Reconciler.validate_flat_special<Msg>(
+    r: Reconciler,
+    decl: Decl<Msg>,
+    c_idx: u64,
+    dn: DeclNode,
+) -> bool {
+    match dn.kind {
+        .ViewStack => span_eq_str(decl.text_pool, dn.str1, r.nodes[c_idx].str1)
+        .ViewPage => {
+            if dn.extra_idx == NO_NODE || decl.cold.is_empty() {
+                return false
+            }
+            let eu = dn.extra_idx.to_u64()
+            span_eq_str(decl.text_pool, dn.str1, r.nodes[c_idx].str1)
+                && span_eq_str(decl.text_pool, decl.cold[0u64].extras[eu].str2, r.nodes[c_idx].str2)
+                && span_eq_str(decl.text_pool, decl.cold[0u64].extras[eu].str3, r.nodes[c_idx].str3)
+        }
+        .ListBox => {
+            let new_slot = if dn.extra_idx != NO_NODE && !decl.cold.is_empty() {
+                decl.cold[0u64].extras[dn.extra_idx.to_u64()].node_slot
+            } else {
+                0u32
+            }
+            new_slot == r.nodes[c_idx].slot
+        }
+        _ => false
+    }
+}
+
+/// Phase 1 of two-phase flat steady-frame reconciliation (strictly read-only validation).
+/// Checks every structural, memo, exclusion, and post-child fallback condition across all `0..n`
+/// nodes without mutating any native widget, `HotNode`, `CommittedNode`, or `ReconcileStats`.
 @inline(always)
 @overflow(wrap)
-priv fn step_flat_hot(
+priv fn Reconciler.validate_flat<Msg>(
+    r: Reconciler,
+    decl: Decl<Msg>,
+) -> bool {
+    if !r.flat_ready || !decl.memo_order_valid {
+        return false
+    }
+    let dnodes = decl.nodes.view_of()
+    let n = dnodes.len()
+    if n == 0u64
+        || n > 536870911u64 // 29 bits for parent index, reserving all-ones for NO_NODE roots
+        || n != r.flat_map.len()
+        || decl.memo_cursor != decl.memo_order.len()
+    {
+        return false
+    }
+    let hot_len = r.hot.len()
+    let i: u64 = 0u64
+    while i < n {
+        let fe = r.flat_map[i]
+        let c_idx = fe.c_idx.to_u64()
+        if c_idx >= hot_len {
+            return false
+        }
+        let kind = dnodes[i].kind
+        if !r.hot[c_idx].alive
+            || r.hot[c_idx].key_hash != dnodes[i].key_hash
+            || r.hot[c_idx].kind != kind
+            || fe.meta != pack_node_meta(dnodes[i].parent, dnodes[i].child_slot)
+        {
+            return false
+        }
+        match kind {
+            .Memo => {
+                let dflags = dnodes[i].flags
+                if ((dflags | r.hot[c_idx].flags) & FLAG_HAS_COMMON_MOD) != 0u32
+                    || (dflags & FLAG_MEMO_HIT) == 0u32
+                    || r.hot[c_idx].text_lo != dnodes[i].rev
+                {
+                    return false
+                }
+            }
+            .VList | .Scene | .Canvas => return false
+            .ViewStack | .ViewPage | .ListBox => {
+                if !r.validate_flat_special(decl, c_idx, dnodes[i]) {
+                    return false
+                }
+            }
+            _ => {}
+        }
+        i += 1u64
+    }
+    true
+}
+
+/// Phase 2 hot-path step for flat linear steady-frame diff (called only after `validate_flat` succeeds).
+/// Reads scalar fields directly from `dnodes[idx]` and borrows `mut hn: HotNode` in place —
+/// ZERO 64-byte `DeclNode`/`HotNode` stack copies, ZERO YMM/`vzeroupper`, ZERO `r.nodes` access!
+/// Returns `true` if handled on the hot path, `false` if `sync_flat_cold_node` is needed.
+@inline(always)
+@overflow(wrap)
+priv fn apply_flat_hot(
     dnodes: [DeclNode],
     idx: u64,
-    expected_meta: u32,
     mut hn: HotNode,
     mut stats: ReconcileStats,
-) -> u8 needs { Backend } {
-    if !hn.alive || hn.key_hash != dnodes[idx].key_hash {
-        return 0u8
-    }
-    let kind = dnodes[idx].kind
-    if expected_meta != pack_node_meta(dnodes[idx].parent, dnodes[idx].child_slot, kind) {
-        return 0u8
-    }
+) -> bool needs { Backend } {
     let dflags = dnodes[idx].flags
     if ((dflags | hn.flags) & FLAG_HAS_COMMON_MOD) != 0u32 {
-        return 0u8
+        return false
     }
-    match kind {
+    match dnodes[idx].kind {
         .Label => {
             if (dflags & FLAG_INLINE_TEXT) == 0u32 {
-                return 2u8
+                return false
             }
             let n_i32 = dnodes[idx].int1
             let nlen = n_i32.to_u8()
@@ -2024,7 +2087,7 @@ priv fn step_flat_hot(
             let nhi = sp1.off.to_u64() | (sp1.len.to_u64() << 32u64)
             if hn.text_len != nlen || hn.text_lo != nlo || hn.text_hi != nhi {
                 if hn.text_len == LABEL_SPILL_LEN {
-                    return 2u8
+                    return false
                 }
                 emit_inline_label_text(hn.main_handle, n_i32.to_u64(), nlo, nhi)
                 hn.text_len = nlen
@@ -2042,17 +2105,9 @@ priv fn step_flat_hot(
                 hn.xalign = -1.0f32
                 stats.prop_mutations += 1u64
             }
-            if (((dflags & ~FLAG_INLINE_TEXT) ^ hn.flags) & (FLAG_WRAP | FLAG_SELECTABLE)) != 0u32 {
-                return 2u8
-            }
-            1u8
+            (((dflags & ~FLAG_INLINE_TEXT) ^ hn.flags) & (FLAG_WRAP | FLAG_SELECTABLE)) == 0u32
         }
-        .Memo => {
-            if (dflags & FLAG_MEMO_HIT) == 0u32 || hn.text_lo != dnodes[idx].rev {
-                return 0u8
-            }
-            1u8
-        }
+        .Memo | .Scroll | .PrefsPage | .ViewPage => true
         .VBox | .HBox => {
             let sp_i32 = dnodes[idx].int1
             let sp = sp_i32.to_u64()
@@ -2061,9 +2116,8 @@ priv fn step_flat_hot(
                 hn.text_lo = sp
                 stats.prop_mutations += 1u64
             }
-            1u8
+            true
         }
-        .Scroll => 1u8
         .ToolbarView => {
             if (dflags & FLAG_INLINE_TEXT) != 0u32 {
                 let nlen = dnodes[idx].int1.to_u8()
@@ -2071,16 +2125,16 @@ priv fn step_flat_hot(
                 let sp1 = dnodes[idx].str1
                 let nhi = sp1.off.to_u64() | (sp1.len.to_u64() << 32u64)
                 if hn.text_len == nlen && hn.text_lo == nlo && hn.text_hi == nhi {
-                    return 1u8
+                    return true
                 }
             }
-            2u8
+            false
         }
-        _ => 0u8
+        _ => false
     }
 }
 
-/// Out-of-line cold dispatcher for `try_commit_flat` (keeps `try_commit_flat` small and free of `r.nodes` COW!).
+/// Out-of-line cold dispatcher for Phase 2 of `try_commit_flat` (keeps hot loop free of `r.nodes` access).
 @inline(never)
 @overflow(wrap)
 priv fn Reconciler.sync_flat_cold_node<Msg>(
@@ -2089,56 +2143,41 @@ priv fn Reconciler.sync_flat_cold_node<Msg>(
     c_idx: u64,
     dn: DeclNode,
     mut stats: ReconcileStats,
-) -> bool needs { Backend } {
-    if dn.kind == .Label {
-        sync_label_cold_node(decl, mut r.hot[c_idx], mut r.nodes[c_idx], dn, mut stats)
-        return true
+) needs { Backend } {
+    if ((dn.flags | r.hot[c_idx].flags) & FLAG_HAS_COMMON_MOD) == 0u32 {
+        if dn.kind == .Label {
+            sync_label_cold_node(decl, mut r.hot[c_idx], mut r.nodes[c_idx], dn, mut stats)
+            return
+        }
+        if dn.kind == .ToolbarView {
+            sync_toolbar_props(decl, mut r.hot[c_idx], mut r.nodes[c_idx], dn, false, mut stats)
+            return
+        }
     }
-    if dn.kind == .ToolbarView {
-        sync_toolbar_props(decl, mut r.hot[c_idx], mut r.nodes[c_idx], dn, false, mut stats)
-        return true
-    }
-    false
+    reconcile_props_single_borrow(decl, r.app_handle, mut r.hot[c_idx], mut r.nodes[c_idx], dn, false, mut stats)
 }
 
-/// Zero-recursion flat linear steady-frame reconciler!
-/// Streams `0..n` in L1 order with zero recursion, zero `GError` frames, zero `seen_gen` writes,
-/// zero 64B struct copies, and zero `r.nodes` access on Labels/Boxes/Scroll/Memos!
-/// Falls back cleanly (100% idempotent) to `commit_slow` on any structural mismatch.
+/// Zero-recursion two-phase flat linear steady-frame reconciler!
+/// Phase 1 validates every structural, memo, exclusion, and post-child invariant across `0..n`
+/// with zero mutations. Phase 2 applies property diffs ONLY after Phase 1 returns true,
+/// guaranteeing clean fallback to `commit_slow` with zero half-updated caches.
 @inline
 @overflow(wrap)
-priv fn Reconciler.try_commit_flat<Msg>(
+priv fn try_commit_flat<Msg>(
     mut r: Reconciler,
     decl: Decl<Msg>,
     mut stats: ReconcileStats,
 ) -> bool needs { Backend } {
-    if !r.flat_ready || !decl.memo_order_valid {
+    if !r.validate_flat(decl) {
         return false
     }
     let dnodes = decl.nodes.view_of()
     let n = dnodes.len()
-    if n == 0u64
-        || n != r.flat_map.len()
-        || decl.memo_cursor != decl.memo_order.len()
-    {
-        return false
-    }
-    let hot_len = r.hot.len()
     let i: u64 = 0u64
     while i < n {
-        let fe = r.flat_map[i]
-        let c_idx = fe.c_idx.to_u64()
-        if c_idx >= hot_len {
-            return false
-        }
-        let rc = step_flat_hot(dnodes, i, fe.meta, mut r.hot[c_idx], mut stats)
-        if rc == 0u8 {
-            return false
-        }
-        if rc == 2u8 {
-            if !r.sync_flat_cold_node(decl, c_idx, dnodes[i], mut stats) {
-                return false
-            }
+        let c_idx = r.flat_map[i].c_idx.to_u64()
+        if !apply_flat_hot(dnodes, i, mut r.hot[c_idx], mut stats) {
+            r.sync_flat_cold_node(decl, c_idx, dnodes[i], mut stats)
         }
         i += 1u64
     }
@@ -2151,7 +2190,7 @@ priv fn Reconciler.try_commit_flat<Msg>(
 priv fn Reconciler.rebuild_flat_meta<Msg>(mut r: Reconciler, decl: Decl<Msg>) {
     let n = decl.nodes.len()
     r.flat_ready = false
-    if n == 0u64 || r.visited_in_gen != r.live_count || r.flat_map.len() < n {
+    if n == 0u64 || n > 536870911u64 || r.visited_in_gen != r.live_count || r.flat_map.len() < n {
         return
     }
     let covered: u64 = 0u64
@@ -2162,12 +2201,18 @@ priv fn Reconciler.rebuild_flat_meta<Msg>(mut r: Reconciler, decl: Decl<Msg>) {
         let c_idx = c32.to_u64()
         if c_idx >= r.hot.len() { return }
         let dn = decl.nodes[i]
-        let m = pack_node_meta(dn.parent, dn.child_slot, dn.kind)
-        if m == 0u32 || ((dn.flags | r.hot[c_idx].flags) & FLAG_HAS_COMMON_MOD) != 0u32 {
-            return
+        // Revision-sensitive widgets update revision maps and release large payloads on commit_slow.
+        match dn.kind {
+            .VList | .Scene | .Canvas => return
+            _ => {}
         }
+        let m = pack_node_meta(dn.parent, dn.child_slot)
         if dn.kind == .Memo {
-            if (dn.flags & FLAG_MEMO_HIT) == 0u32 { return }
+            if (dn.flags & FLAG_MEMO_HIT) == 0u32
+                || ((dn.flags | r.hot[c_idx].flags) & FLAG_HAS_COMMON_MOD) != 0u32
+            {
+                return
+            }
             covered += 1u64 + r.hot[c_idx].text_hi
         } else {
             covered += 1u64
@@ -2291,7 +2336,7 @@ pub fn Reconciler.commit<Msg>(
     }
 
     Backend.begin_batch()
-    if r.try_commit_flat(decl, mut stats) {
+    if try_commit_flat(mut r, decl, mut stats) {
         Backend.end_batch()
         if decl.warm_keys_dirty {
             rebuild_warm_keys(mut decl)
