@@ -100,6 +100,26 @@ _Static_assert(
     _Generic(&gsk_render_node_draw, void (*)(GskRenderNode *, cairo_t *): 1, default: 0),
     "gsk_render_node_draw signature mismatch"
 );
+_Static_assert(sizeof(gboolean) == sizeof(int32_t), "gboolean size mismatch");
+_Static_assert(sizeof(guint) == sizeof(unsigned int), "guint size mismatch");
+_Static_assert(_Generic((&g_hash_table_new), GHashTable *(*)(GHashFunc, GEqualFunc): 1, default: 0), "g_hash_table_new ABI mismatch");
+_Static_assert(_Generic((&g_hash_table_unref), void (*)(GHashTable *): 1, default: 0), "g_hash_table_unref ABI mismatch");
+_Static_assert(_Generic((&g_hash_table_size), guint (*)(GHashTable *): 1, default: 0), "g_hash_table_size ABI mismatch");
+_Static_assert(_Generic((&g_hash_table_foreach), void (*)(GHashTable *, GHFunc, gpointer): 1, default: 0), "g_hash_table_foreach ABI mismatch");
+_Static_assert(_Generic((&g_hash_table_lookup), gpointer (*)(GHashTable *, gconstpointer): 1, default: 0), "g_hash_table_lookup ABI mismatch");
+_Static_assert(_Generic((&g_hash_table_insert), gboolean (*)(GHashTable *, gpointer, gpointer): 1, default: 0), "g_hash_table_insert ABI mismatch");
+_Static_assert(_Generic((&g_hash_table_remove), gboolean (*)(GHashTable *, gconstpointer): 1, default: 0), "g_hash_table_remove ABI mismatch");
+_Static_assert(_Generic((&g_object_add_weak_pointer), void (*)(GObject *, gpointer *): 1, default: 0), "g_object_add_weak_pointer ABI mismatch");
+_Static_assert(_Generic((&gtk_window_new), GtkWidget *(*)(void): 1, default: 0), "gtk_window_new ABI mismatch");
+_Static_assert(_Generic((&gtk_window_destroy), void (*)(GtkWindow *): 1, default: 0), "gtk_window_destroy ABI mismatch");
+_Static_assert(_Generic((&gtk_window_set_child), void (*)(GtkWindow *, GtkWidget *): 1, default: 0), "gtk_window_set_child ABI mismatch");
+_Static_assert(_Generic((&gtk_window_present), void (*)(GtkWindow *): 1, default: 0), "gtk_window_present ABI mismatch");
+_Static_assert(_Generic((&gtk_widget_get_first_child), GtkWidget *(*)(GtkWidget *): 1, default: 0), "gtk_widget_get_first_child ABI mismatch");
+_Static_assert(_Generic((&gtk_widget_get_next_sibling), GtkWidget *(*)(GtkWidget *): 1, default: 0), "gtk_widget_get_next_sibling ABI mismatch");
+_Static_assert(_Generic((&gtk_label_get_text), const char *(*)(GtkLabel *): 1, default: 0), "gtk_label_get_text ABI mismatch");
+_Static_assert(_Generic((&gtk_widget_has_css_class), gboolean (*)(GtkWidget *, const char *): 1, default: 0), "gtk_widget_has_css_class ABI mismatch");
+_Static_assert(_Generic((&gtk_progress_bar_get_fraction), double (*)(GtkProgressBar *): 1, default: 0), "gtk_progress_bar_get_fraction ABI mismatch");
+_Static_assert(_Generic((&g_main_context_iteration), gboolean (*)(GMainContext *, gboolean): 1, default: 0), "g_main_context_iteration ABI mismatch");
 
 int main(void) {
     GtkSnapshot *(*fn_snap_new)(void) = gtk_snapshot_new;
