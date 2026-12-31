@@ -1,6 +1,7 @@
 /* ASan + UBSan native harness testing the headerless C23 shims directly against live
  * GLib, GTK4, and Libadwaita under G_DEBUG=fatal-criticals,fatal-warnings. */
 #include <assert.h>
+#include <cairo/cairo.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +23,8 @@ extern size_t blood_gobj_drain_events(BloodRawEvent *out_events, size_t out_cap,
                                       uint8_t *out_text, size_t out_text_cap,
                                       size_t *out_text_written);
 extern uint64_t blood_gobj_dropped_events(void);
+extern uint64_t blood_gobj_poll_events(int32_t, BloodRawEvent *, size_t, uint8_t *, size_t, uint64_t *);
+extern uint32_t blood_gobj_idle_wake(uint32_t, int64_t);
 extern int32_t blood_gobj_is_a(void *obj, const uint8_t *type_name, size_t len);
 extern void blood_gobj_unref(void *obj);
 
@@ -153,6 +156,61 @@ extern void gsk_render_node_unref(void *node);
 extern void gdk_paintable_snapshot(void *paintable, void *snap, double width, double height);
 extern int32_t gdk_paintable_get_intrinsic_width(void *paintable);
 extern int32_t gdk_paintable_get_intrinsic_height(void *paintable);
+extern void gsk_render_node_draw(void *node, cairo_t *cr);
+
+static void scene_pixels(uint64_t scene, uint32_t *pixels, int width, int height) {
+    void *snap = gtk_snapshot_new();
+    gdk_paintable_snapshot((void *)(uintptr_t)scene, snap, width, height);
+    void *node = gtk_snapshot_free_to_node(snap);
+    assert(node);
+    memset(pixels, 0, (size_t)width * height * sizeof(*pixels));
+    cairo_surface_t *surface = cairo_image_surface_create_for_data(
+        (unsigned char *)pixels, CAIRO_FORMAT_ARGB32, width, height, 4 * width);
+    cairo_t *cr = cairo_create(surface);
+    gsk_render_node_draw(node, cr);
+    assert(cairo_status(cr) == CAIRO_STATUS_SUCCESS);
+    cairo_destroy(cr);
+    cairo_surface_flush(surface);
+    cairo_surface_destroy(surface);
+    gsk_render_node_unref(node);
+}
+
+static void test_retained_scene(void) {
+    uint64_t parent = blood_gtk_scene_new(0);
+    uint64_t child = blood_gtk_scene_new(0);
+    TestSceneCmd commands[64] = {0};
+    uint32_t pixels[64];
+    for (unsigned i = 0; i < 64; ++i) {
+        commands[i] = (TestSceneCmd){ .x = (float)(i % 8), .y = (float)(i / 8), .w = 1, .h = 1, .r = 1, .a = 1 };
+    }
+    blood_gtk_scene_submit(child, commands, 64, NULL, 0);
+    for (int i = 0; i < 3; ++i) {
+        scene_pixels(child, pixels, 8, 8);
+        for (int j = 0; j < 64; ++j) assert(pixels[j] == 0xffff0000u);
+    }
+    /* A nested paintable can change without a new submission to its parent. */
+    TestSceneCmd nested[8] = {{ .kind = 2, .handle = child, .w = 8, .h = 8 }};
+    blood_gtk_scene_submit(parent, nested, 8, NULL, 0);
+    for (int i = 0; i < 3; ++i) scene_pixels(parent, pixels, 8, 8);
+    assert(pixels[63] == 0xffff0000u);
+    commands[63].g = 1;
+    blood_gtk_scene_submit(child, commands, 64, NULL, 0);
+    scene_pixels(parent, pixels, 8, 8);
+    assert(pixels[63] == 0xffffff00u);
+    /* Empty scene (cmd_count == 0) must not UB and produces a NULL render node. */
+    blood_gtk_scene_submit(parent, NULL, 0, NULL, 0);
+    void *empty = gtk_snapshot_new();
+    gdk_paintable_snapshot((void *)(uintptr_t)parent, empty, 8, 8);
+    assert(!gtk_snapshot_free_to_node(empty));
+    /* Fresh scene (cmds == NULL, cmd_count == 0) must also snapshot cleanly without UB. */
+    uint64_t fresh = blood_gtk_scene_new(0);
+    void *fresh_snap = gtk_snapshot_new();
+    gdk_paintable_snapshot((void *)(uintptr_t)fresh, fresh_snap, 16, 12);
+    assert(!gtk_snapshot_free_to_node(fresh_snap));
+    blood_gobj_unref((void *)(uintptr_t)fresh);
+    blood_gobj_unref((void *)(uintptr_t)parent);
+    blood_gobj_unref((void *)(uintptr_t)child);
+}
 
 /* Template-and-Slot VirtualView (GtkGridView + GtkListView) */
 extern uint64_t blood_gtk_vview_new(int32_t is_grid, const uint8_t *xml, size_t xml_len, const uint8_t *root, size_t root_len, uint32_t slot, uint32_t min_cols, uint32_t max_cols, int32_t single_select);
@@ -168,6 +226,48 @@ extern void blood_gtk_vview_set_flags(uint64_t v, uint32_t idx, uint64_t flags);
 extern void blood_gtk_vview_set_flag_bit(uint64_t v, uint32_t idx, uint32_t bit, int32_t on);
 extern void *gtk_grid_view_get_model(void *gv);
 extern void *gtk_no_selection_get_model(void *sel);
+
+static void test_event_queue_wrap_and_growth(void) {
+    /* Run before any other pushes so both rings start at their initial capacity. */
+    blood_gobj_reset_queue();
+    BloodRawEvent evs[128];
+    uint8_t out[2048];
+    size_t written = 0;
+    char payload[16];
+    for (unsigned i = 0; i < 120; ++i) {
+        if (i == 64) {
+            assert(blood_gobj_drain_events(evs, 45, out, sizeof(out), &written) == 45);
+            assert(written == 45 * sizeof(payload));
+        }
+        memset(payload, 'A' + (int)(i % 26), sizeof(payload));
+        blood_gobj_push_event(i == 71 ? 10 : 3, i, 0, 0, payload, sizeof(payload));
+    }
+    /* A tick in the wrapped prefix must still coalesce after both rings grow. */
+    blood_gobj_push_event(10, 71, 123, 456, NULL, 0);
+    assert(blood_gobj_drain_events(evs, 128, out, sizeof(out), &written) == 75);
+    assert(written == 75 * sizeof(payload));
+    for (unsigned j = 0; j < 75; ++j) {
+        assert(evs[j].slot == j + 45 && evs[j].text_off == j * sizeof(payload));
+        assert(evs[j].text_len == sizeof(payload));
+        memset(payload, 'A' + (int)((j + 45) % 26), sizeof(payload));
+        assert(!memcmp(out + evs[j].text_off, payload, sizeof(payload)));
+    }
+    assert(evs[26].a == 123 && evs[26].b == 456);
+
+    /* Split a UTF-8 scalar across the 2048-byte ring boundary. After clamping
+       to 4 bytes, a one-byte event still fits and must skip the discarded tail. */
+    memset(out, 'X', sizeof(out));
+    blood_gobj_push_event(3, 0, 0, 0, (const char *)out, 2000);
+    blood_gobj_push_event(3, 1, 0, 0, (const char *)out, 46);
+    assert(blood_gobj_drain_events(evs, 1, out, sizeof(out), &written) == 1);
+    const char emoji[] = "\xf0\x9f\x98\x80\xf0\x9f\x98\x80";
+    blood_gobj_push_event(3, 2, 0, 0, emoji, 8);
+    blood_gobj_push_event(3, 3, 0, 0, "!", 1);
+    assert(blood_gobj_drain_events(evs, 1, out, sizeof(out), &written) == 1);
+    assert(blood_gobj_drain_events(evs, 2, out, 5, &written) == 2);
+    assert(written == 5 && evs[0].text_len == 4 && evs[1].text_off == 4);
+    assert(!memcmp(out, emoji, 4) && out[4] == '!' && blood_gobj_dropped_events() == 1);
+}
 
 static void test_event_queue_atomic_drain(void) {
     blood_gobj_reset_queue();
@@ -242,6 +342,21 @@ static void test_close_request_survives_flood_and_tick_coalesces(void) {
     n = blood_gobj_drain_events(evs, 16, txt, sizeof(txt), &written);
     assert(n == 1);
     assert(evs[0].kind == 10 && evs[0].slot == 42 && evs[0].a == 500 * 16667);
+
+    /* Verify poll_events dispatches ready idle sources alongside coalesced tick slots */
+    blood_gobj_push_event(1, 42, 0, 0, NULL, 0);
+    for (int i = 1; i <= 50; ++i) {
+        blood_gobj_push_event(10, 42, i, 0, NULL, 0);
+        blood_gobj_push_event(10, 58, -i, 0, NULL, 0);
+    }
+    assert(blood_gobj_idle_wake(777, 999));
+    uint64_t poll_written = 0;
+    n = blood_gobj_poll_events(1, evs, 16, txt, sizeof(txt), &poll_written);
+    assert(n == 4 && poll_written == 0);
+    assert(evs[0].kind == 1 && evs[0].a == 0);
+    assert(evs[1].slot == 42 && evs[1].a == 50);
+    assert(evs[2].slot == 58 && evs[2].a == -50);
+    assert(evs[3].kind == 9 && evs[3].slot == 777 && evs[3].a == 999);
 }
 
 static void test_live_gtk_builder_vlist_and_widgets(void) {
@@ -550,17 +665,35 @@ static void test_live_gtk_builder_vlist_and_widgets(void) {
     /* Re-submit with same texture to verify ref-before-unref safety */
     blood_gtk_scene_submit(scene, scmds, 10, stops, 3);
 
-    void *snap = gtk_snapshot_new();
-    gdk_paintable_snapshot((void *)(uintptr_t)scene, snap, 640.0, 360.0);
-    void *node = gtk_snapshot_free_to_node(snap);
-    if (node) gsk_render_node_unref(node);
+    /* Compare original direct replay, first cached render, and subsequent cache reuse */
+    size_t pixel_bytes = 640 * 360 * sizeof(uint32_t);
+    uint32_t *first_frame = (uint32_t *)malloc(pixel_bytes);
+    uint32_t *later_frame = (uint32_t *)malloc(pixel_bytes);
+    assert(first_frame != NULL && later_frame != NULL);
+    scene_pixels(scene, first_frame, 640, 360);
+    for (int i = 0; i < 2; ++i) {
+        scene_pixels(scene, later_frame, 640, 360);
+        assert(!memcmp(first_frame, later_frame, pixel_bytes));
+    }
+    free(first_frame);
+    free(later_frame);
+
+    /* Resize notification must still fire before returning from cached_node */
+    void *resize_snap = gtk_snapshot_new();
+    gdk_paintable_snapshot((void *)(uintptr_t)scene, resize_snap, 800.0, 450.0);
+    void *resize_node = gtk_snapshot_free_to_node(resize_snap);
+    if (resize_node) gsk_render_node_unref(resize_node);
+
+    test_retained_scene();
 
     ev_n = blood_gobj_drain_events(evs, 8, ev_txt, sizeof(ev_txt), &ev_tw);
     int saw_resize = 0;
+    int saw_cached_resize = 0;
     for (size_t i = 0; i < ev_n; ++i) {
         if (evs[i].kind == 24 && evs[i].slot == 801 && evs[i].a == 640 && evs[i].b == 360) saw_resize = 1;
+        if (evs[i].kind == 24 && evs[i].slot == 801 && evs[i].a == 800 && evs[i].b == 450) saw_cached_resize = 1;
     }
-    assert(saw_resize == 1);
+    assert(saw_resize == 1 && saw_cached_resize == 1);
     blood_gobj_unref((void *)(uintptr_t)scene);
     blood_gobj_unref((void *)(uintptr_t)scene_tex);
 
@@ -701,6 +834,7 @@ static void test_live_gtk_builder_vlist_and_widgets(void) {
 }
 
 int main(void) {
+    test_event_queue_wrap_and_growth();
     test_event_queue_atomic_drain();
     test_utf8_clamp_never_splits();
     test_close_request_survives_flood_and_tick_coalesces();

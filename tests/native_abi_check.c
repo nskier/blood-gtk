@@ -73,8 +73,31 @@ _Static_assert(GTK_PHASE_NONE == 0, "GTK_PHASE_NONE mismatch");
 _Static_assert(GTK_PHASE_CAPTURE == 1, "GTK_PHASE_CAPTURE mismatch");
 _Static_assert(GTK_PHASE_BUBBLE == 2, "GTK_PHASE_BUBBLE mismatch");
 _Static_assert(GTK_PHASE_TARGET == 3, "GTK_PHASE_TARGET mismatch");
+_Static_assert(sizeof(GtkSnapshot *) == sizeof(gpointer), "GtkSnapshot pointer size mismatch");
+_Static_assert(sizeof(GskRenderNode *) == sizeof(gpointer), "GskRenderNode pointer size mismatch");
+_Static_assert(
+    _Generic(&gtk_snapshot_new, GtkSnapshot *(*)(void): 1, default: 0),
+    "gtk_snapshot_new signature mismatch"
+);
+_Static_assert(
+    _Generic(&gtk_snapshot_free_to_node, GskRenderNode *(*)(GtkSnapshot *): 1, default: 0),
+    "gtk_snapshot_free_to_node signature mismatch"
+);
+_Static_assert(
+    _Generic(&gtk_snapshot_append_node, void (*)(GtkSnapshot *, GskRenderNode *): 1, default: 0),
+    "gtk_snapshot_append_node signature mismatch"
+);
+_Static_assert(
+    _Generic(&gsk_render_node_unref, void (*)(GskRenderNode *): 1, default: 0),
+    "gsk_render_node_unref signature mismatch"
+);
 
 int main(void) {
+    GtkSnapshot *(*fn_snap_new)(void) = gtk_snapshot_new;
+    GskRenderNode *(*fn_snap_free)(GtkSnapshot *) = gtk_snapshot_free_to_node;
+    void (*fn_snap_append)(GtkSnapshot *, GskRenderNode *) = gtk_snapshot_append_node;
+    void (*fn_node_unref)(GskRenderNode *) = gsk_render_node_unref;
+    if (!fn_snap_new || !fn_snap_free || !fn_snap_append || !fn_node_unref) return 1;
     printf("native_abi_check: OK (GTK %u.%u.%u, Adw %u.%u.%u)\n",
            gtk_get_major_version(), gtk_get_minor_version(), gtk_get_micro_version(),
            adw_get_major_version(), adw_get_minor_version(), adw_get_micro_version());
