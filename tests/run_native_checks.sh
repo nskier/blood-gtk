@@ -36,6 +36,13 @@ clang -std=c23 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
     -lgobject-2.0 -lgio-2.0 -lglib-2.0 -lgtk-4 -lcairo -ladwaita-1 \
     -o "$TMP/native_shim_asan"
 
+clang -std=c23 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -Wall -Wextra -Wshadow -Werror \
+    "$ROOT/tests/native_vlist.c" "$ROOT/pkg/gobject/shim/blood_gobj_shim.c" \
+    -lgobject-2.0 -lgio-2.0 -lglib-2.0 -lgtk-4 -o "$TMP/native_vlist"
+ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+    G_DEBUG=fatal-criticals,fatal-warnings "$TMP/native_vlist"
+
 run_with_display() {
     if [[ -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ]]; then
         GSK_RENDERER="${GSK_RENDERER:-cairo}" "$@"
