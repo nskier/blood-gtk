@@ -14,6 +14,11 @@ _Static_assert(sizeof(GValue) == 24, "GValue size mismatch");
 _Static_assert(sizeof(GListModelInterface) == 40, "GListModelInterface size mismatch");
 _Static_assert(sizeof(GInterfaceInfo) == 24, "GInterfaceInfo size mismatch");
 _Static_assert(G_TYPE_OBJECT == 80, "G_TYPE_OBJECT mismatch");
+_Static_assert(
+    _Generic(&g_object_new_with_properties,
+             GObject *(*)(GType, guint, const char **, const GValue *): 1,
+             default: 0),
+    "g_object_new_with_properties ABI signature mismatch");
 _Static_assert(GTK_ORIENTATION_HORIZONTAL == 0, "GTK_ORIENTATION_HORIZONTAL mismatch");
 _Static_assert(GTK_ORIENTATION_VERTICAL == 1, "GTK_ORIENTATION_VERTICAL mismatch");
 _Static_assert(GTK_DIALOG_ERROR_FAILED == 0, "GTK_DIALOG_ERROR_FAILED mismatch");

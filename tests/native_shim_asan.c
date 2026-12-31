@@ -244,12 +244,63 @@ static void test_close_request_survives_flood_and_tick_coalesces(void) {
     assert(evs[0].kind == 10 && evs[0].slot == 42 && evs[0].a == 500 * 16667);
 }
 
+extern void *gtk_window_new(void);
+extern void gtk_window_destroy(void *window);
+extern void gtk_window_set_child(void *window, void *child);
+extern void gtk_window_present(void *window);
+extern void *gtk_widget_get_first_child(void *widget);
+extern void *gtk_widget_get_next_sibling(void *widget);
+extern const char *gtk_label_get_text(void *label);
+extern int32_t g_main_context_iteration(void *ctx, int32_t may_block);
+
+static void *find_child(void *root, const char *type) {
+    if (blood_gobj_is_a(root, (const uint8_t *)type, strlen(type))) return root;
+    for (void *w = gtk_widget_get_first_child(root); w; w = gtk_widget_get_next_sibling(w)) {
+        void *found = find_child(w, type);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static void test_vlist_live_labels(void) {
+    void *view = blood_gtk_vlist_new(0);
+    void *win = gtk_window_new();
+    gtk_window_set_child(win, view);
+    gtk_window_present(win);
+    uint8_t row[700];
+    for (unsigned i = 0; i < 600; i += 3) memcpy(row + i, "\xe2\x9c\x93", 3);
+    static const char rest[] = "\tA\0B\ttail\0end\n";
+    memcpy(row + 600, rest, sizeof(rest) - 1);
+    blood_gtk_vlist_set_rows(view, row, 600 + sizeof(rest) - 1);
+    for (int i = 0; i < 100 && g_main_context_iteration(NULL, 0); ++i) {}
+    void *badge = find_child(view, "GtkLabel");
+    assert(badge && strlen(gtk_label_get_text(badge)) == 600);
+    assert(!memcmp(gtk_label_get_text(badge), row, 600));
+    void *title = find_child(gtk_widget_get_next_sibling(badge), "GtkLabel");
+    void *sub = gtk_widget_get_next_sibling(title);
+    assert(title && sub && !strcmp(gtk_label_get_text(title), "A B"));
+    assert(!strcmp(gtk_label_get_text(sub), "tail end"));
+    blood_gtk_vlist_set_rows(view, row, 600 + sizeof(rest) - 1);
+    static const uint8_t short_row[] = "X\0Y\tnew title\tupdated\n";
+    blood_gtk_vlist_set_rows(view, short_row, sizeof(short_row) - 1);
+    assert(!strcmp(gtk_label_get_text(badge), "X Y"));
+    assert(!strcmp(gtk_label_get_text(title), "new title"));
+    assert(!strcmp(gtk_label_get_text(sub), "updated"));
+    blood_gtk_vlist_set_rows(view, NULL, 0);
+    blood_gtk_vlist_set_rows(view, row, 600 + sizeof(rest) - 1);
+    badge = find_child(view, "GtkLabel");
+    assert(badge && strlen(gtk_label_get_text(badge)) == 600);
+    gtk_window_destroy(win);
+    blood_gobj_unref(view);
+}
+
 static void test_live_gtk_builder_vlist_and_widgets(void) {
     if (!gtk_init_check()) {
         fprintf(stderr, "native_shim_asan: skipped live GTK checks (no display)\n");
         return;
     }
     adw_init();
+    test_vlist_live_labels();
 
     /* 1. Recoverable GtkBuilder: invalid XML returns NULL without aborting */
     const char *bad_xml = "<interface><object class=\"NonExistentWidget\" id=\"x\"/></interface>";
@@ -331,20 +382,21 @@ static void test_live_gtk_builder_vlist_and_widgets(void) {
     blood_gobj_unref(item_1);
 
     /* Exercise LZ4 compression path (>2.5 MB dataset) */
-    size_t big_sz = 32000 * 96;
+    size_t big_sz = 50000 * 96;
     char *big_tsv = (char *)malloc(big_sz + 64);
     assert(big_tsv != NULL);
     size_t boff = 0;
-    for (int i = 0; i < 32000; ++i) {
+    for (int i = 0; i < 50000; ++i) {
         int n = snprintf(big_tsv + boff, 128, "INFO\tRow #%05d [blood.vlist] repetitive compressed row\tsub-%d\n", i, i);
         boff += (size_t)n;
     }
+    assert(boff > 2621440);
     blood_gtk_vlist_set_rows(lv, (const uint8_t *)big_tsv, boff);
     free(big_tsv);
-    assert(g_list_model_get_n_items(model) == 32000);
+    assert(g_list_model_get_n_items(model) == 50000);
     void *m0 = g_list_model_get_item(model, 0);
     void *m0b = g_list_model_get_item(model, 0);
-    void *m_last = g_list_model_get_item(model, 31999);
+    void *m_last = g_list_model_get_item(model, 49999);
     assert(m0 == m0b && m_last != NULL);
     blood_gobj_unref(m0);
     blood_gobj_unref(m0b);
