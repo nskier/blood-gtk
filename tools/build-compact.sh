@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a compact Blood 0.0.28 release executable using supported driver flags.
+# Build a compact Blood 0.0.30 release executable using supported driver flags.
 set -euo pipefail
 
 usage() {

@@ -1,6 +1,6 @@
 # Compact Release Builds
 
-`tools/build-compact.sh` is an opt-in Linux release helper for **Blood `0.0.28`**. It wraps standard supported `blood build` flags, builds into a temporary directory alongside the target path, runs `strip --strip-all` (unless `--no-strip` is passed), and atomically replaces the output binary only after both build and strip succeed.
+`tools/build-compact.sh` is an opt-in Linux release helper for **Blood `0.0.30`**. It wraps standard supported `blood build` flags, builds into a temporary directory alongside the target path, runs `strip --strip-all` (unless `--no-strip` is passed), and atomically replaces the output binary only after both build and strip succeed.
 
 ## Usage
 
@@ -47,11 +47,11 @@ blood build "$entry" --release --opt "$opt" --lto full --strip-blame -o "$tmp/ap
 
 ## Measured Binary Sizes
 
-Measured on x86-64 Linux (Fedora 45, Clang 23.1.8, GNU binutils 2.47, Blood `0.0.28`, default `x86-64-v3` target) against plain `blood build <entry> --release`:
+Measured on x86-64 Linux (Fedora 45, Clang 23.1.8, GNU binutils 2.47, Blood `0.0.30`, default `x86-64-v3` target) against plain `blood build <entry> --release`:
 
 | Entry | `blood build --release` | `--opt 3` | `--opt 2` | `--opt s` (default) | `--opt z` | `--opt s` vs `--release` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `plain_gtk.main` | 257,208 B (251.2 KB) | 174,736 B (170.6 KB) | 158,352 B (154.6 KB) | **129,680 B (126.6 KB)** | 121,488 B (118.6 KB) | -49.6% |
-| `gir_gallery.main` | 289,976 B (283.2 KB) | 203,408 B (198.6 KB) | 187,024 B (182.6 KB) | **158,352 B (154.6 KB)** | 146,064 B (142.6 KB) | -45.4% |
-| `counter.main` | 437,432 B (427.2 KB) | 334,480 B (326.6 KB) | 318,096 B (310.6 KB) | **277,136 B (270.6 KB)** | 256,656 B (250.6 KB) | -36.6% |
-| `showcase.main` | 527,624 B (515.3 KB) | 416,480 B (406.7 KB) | 396,000 B (386.7 KB) | **334,560 B (326.7 KB)** | 305,808 B (298.6 KB) | -36.6% |
+| `plain_gtk.main` | 199,944 B (195.3 KB) | 178,912 B (174.7 KB) | 162,528 B (158.7 KB) | **129,760 B (126.7 KB)** | 121,568 B (118.7 KB) | -35.1% |
+| `gir_gallery.main` | 224,520 B (219.3 KB) | 199,392 B (194.7 KB) | 187,104 B (182.7 KB) | **150,240 B (146.7 KB)** | 142,048 B (138.7 KB) | -33.1% |
+| `counter.main` | 367,880 B (359.3 KB) | 338,656 B (330.7 KB) | 322,272 B (314.7 KB) | **281,312 B (274.7 KB)** | 256,736 B (250.7 KB) | -23.5% |
+| `showcase.main` | 445,704 B (435.3 KB) | 408,288 B (398.7 KB) | 391,904 B (382.7 KB) | **334,560 B (326.7 KB)** | 309,984 B (302.7 KB) | -24.9% |

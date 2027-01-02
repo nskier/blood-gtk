@@ -15,7 +15,7 @@ For authoring desktop applications with `blood-gtk`, read [`skills/blood-gtk/SKI
 
 ## Hard Invariants
 
-- **Blood toolchain:** `0.0.28` (keep `workspace.blood`, `skills/blood-gtk/SKILL.md`, `README.md`, `bench/run_benchmarks.py`, and `.github/workflows/ci.yml` synchronized).
+- **Blood toolchain:** `0.0.30` (keep `workspace.blood`, `skills/blood-gtk/SKILL.md`, `README.md`, `bench/run_benchmarks.py`, and `.github/workflows/ci.yml` synchronized).
 - **Zero `std.Unsafe`** in all Blood packages, tools, and examples.
 - **Zero `allow_callbacks`**: all GTK/GLib signals flow through the headerless C23 pull-mode event queue.
 - **Headerless C23 shims:** all six `pkg/*/shim/*.c` files must compile cleanly with `clang -std=c23 -O3 -Wall -Wextra -Wshadow -Werror` without GTK/GLib headers, and match official headers in `tests/native_abi_check.c`.
